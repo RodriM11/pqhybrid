@@ -12,8 +12,9 @@ composite, X-Wing, the TLS hybrid groups, …).
   build time.
 - Every algorithm is tested against the published test vectors of its specification.
 
-**Status:** early development. The library skeleton is in place; components and algorithms are
-being added (see [docs/DESIGN.md](docs/DESIGN.md), section 21.2).
+**Status:** early development. The library skeleton, the OpenSSL backend (classical components
+and symmetric primitives) and the component layer are in place; PQ components and the hybrid
+algorithms are being added (see [docs/DESIGN.md](docs/DESIGN.md), section 21.2).
 
 ## Documentation
 
@@ -24,6 +25,10 @@ being added (see [docs/DESIGN.md](docs/DESIGN.md), section 21.2).
 - [Contributing](CONTRIBUTING.md)
 
 ## Building
+
+Requirements: CMake 3.22 or later, a C11 compiler (GCC or Clang), OpenSSL 3.5 or later (set
+`OPENSSL_ROOT_DIR` if it is not the system's), and Python 3 with PyYAML for the code generator
+and its tests.
 
 ```sh
 cmake -S . -B build

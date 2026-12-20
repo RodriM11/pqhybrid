@@ -14,7 +14,15 @@ Each role is served by exactly one backend, selected at configure time; the back
 
 ## Classical role
 
-No backend implements this role yet.
+| Component | OpenSSL |
+|---|---|
+| X25519 | yes (SEED_KEYGEN) |
+| X448 | yes (SEED_KEYGEN) |
+| ECDH-P256 | yes |
+| ECDH-P384 | yes |
+| Ed25519 | yes (SEED_KEYGEN) |
+| ECDSA-P256-SHA256 | yes |
+| ECDSA-P384-SHA384 | yes |
 
 ## PQ role
 
@@ -22,14 +30,57 @@ No backend implements this role yet.
 
 ## Symmetric role
 
-No backend implements this role yet.
+| Primitive | OpenSSL |
+|---|---|
+| SHA256 | yes |
+| SHA384 | yes |
+| SHA512 | yes |
+| SHA3_256 | yes |
+| SHA3_512 | yes |
+| SHAKE128 | yes |
+| SHAKE256 | yes |
+| HMAC | yes |
+| HKDF | yes |
+| KMAC128 | yes |
+| KMAC256 | yes |
 
 ## Random sources
 
 | `PQH_RAND_SOURCE` | Requires |
 |---|---|
 | `system` | — (operating system) |
+| `openssl` | the OpenSSL backend |
 
 ## Backend notes
 
-No backends yet.
+### OpenSSL
+
+Minimum version: 3.5.0.
+
+<!-- BEGIN NOTES openssl -->
+- **Version.** OpenSSL 3.5 or later: 3.5 is the first release with ML-KEM and ML-DSA (used by the
+  PQ role), and the first long-term-support release with `EVP_DigestSqueeze()` (incremental
+  SHAKE output) and `ERR_count_to_mark()`.
+- **Discovery.** CMake's `find_package(OpenSSL 3.5 COMPONENTS Crypto)`; set `OPENSSL_ROOT_DIR` to
+  choose an installation. Only libcrypto is used. OpenSSL is required in every build, since it
+  is the only symmetric backend.
+- **Isolation.** pqhybrid creates its own `OSSL_LIB_CTX` in `PQH_init()`, loads the default
+  provider into it and frees both in `PQH_destroy()`. The application's default library
+  context, its providers and its configuration file are never used or changed; in particular,
+  a FIPS provider loaded by the application does not apply to pqhybrid (docs/TODO.md, item 7).
+- **Randomness.** Key generation, encapsulation and ECDSA nonces use the DRBG of pqhybrid's
+  library context, as does `PQH_RAND_SOURCE=openssl` (the default).
+- **Errors.** Each backend function records the position of the thread's OpenSSL error queue
+  on entry and removes everything recorded after it before returning, so the application's
+  own errors are kept. With `PQH_LOGGING`, the last OpenSSL error of a failed operation is
+  logged at ERROR, and the rejection of an invalid peer input (point, ciphertext, signature) at
+  DEBUG.
+- **Validation.** EC public keys and ciphertexts must be uncompressed SEC1 points on the curve;
+  EC private keys must be in [1, n−1]. OpenSSL rejects an all-zero X25519/X448 output, so a
+  small-order peer point makes encapsulation or decapsulation fail. ECDSA verification accepts
+  only the canonical DER encoding.
+- **Limits.** KMAC keys of 4 to 512 bytes and customisation strings of up to 512 bytes. No
+  cSHAKE.
+- **Allocation.** OpenSSL allocates its key and context objects internally; pqhybrid frees each
+  before returning, and secret scalars it passes in are cleansed from its own stack.
+<!-- END NOTES openssl -->

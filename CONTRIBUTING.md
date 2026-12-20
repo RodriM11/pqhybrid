@@ -15,6 +15,9 @@ The design of the library, and the requirements every change must follow, are in
 
 ## Building and testing
 
+OpenSSL 3.5 or later is required; point CMake at it with `OPENSSL_ROOT_DIR` when the system
+OpenSSL is older (Ubuntu 24.04 ships 3.0).
+
 ```sh
 cmake -S . -B build -DPQH_WERROR=ON
 cmake --build build

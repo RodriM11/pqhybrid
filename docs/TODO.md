@@ -23,3 +23,4 @@ Work deferred beyond v1, from docs/DESIGN.md, section 21.3. Items move to GitHub
 15. Key combiners from published generic hybrid-KEM specifications (CFRG), once stable.
 16. Per-algorithm hooks (hand-written code in an algorithm's folder), only if a spec ever requires behaviour that neither a construction parameter nor a component can express.
 17. HQC: once FIPS 207 is published, confirm the 32-byte seed as the canonical private-key format and re-evaluate `SEED_KEYGEN` for HQC components (requires a backend implementing seed key generation; liboqs 0.17.0 does not).
+18. cSHAKE128/256 in the symmetric layer, if a construction needs it: OpenSSL has no cSHAKE digest, so it needs another backend (e.g. liboqs's or a portable Keccak, item 1) or a `reference` implementation.
