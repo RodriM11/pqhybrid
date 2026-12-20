@@ -102,6 +102,23 @@ PQH_INTERNAL const EVP_MD *pqh_openssl_md(PQH_OSSL_MD md);
  */
 PQH_INTERNAL EVP_MAC *pqh_openssl_mac(PQH_OSSL_MAC mac);
 
+/* Signature algorithms prefetched when the OpenSSL PQ entries are compiled (PQH_BUILD_PQ_OPENSSL).
+ */
+typedef enum {
+    PQH_OSSL_SIG_ML_DSA_44,
+    PQH_OSSL_SIG_ML_DSA_65,
+    PQH_OSSL_SIG_ML_DSA_87,
+    PQH_OSSL_SIG__COUNT
+} PQH_OSSL_SIG;
+
+/**
+ * A signature algorithm prefetched by pqh_openssl_init(); only with PQH_BUILD_PQ_OPENSSL.
+ *
+ * @param sig which algorithm
+ * @return The algorithm, or NULL when the library is not initialised.
+ */
+PQH_INTERNAL EVP_SIGNATURE *pqh_openssl_signature(PQH_OSSL_SIG sig);
+
 /**
  * HKDF, prefetched by pqh_openssl_init().
  *
@@ -252,5 +269,35 @@ PQH_INTERNAL EVP_PKEY *pqh_openssl_raw_public(const char *type, size_t len, cons
  *         X25519/X448 output) or gives another length.
  */
 PQH_INTERNAL PQH_STATUS pqh_openssl_derive(EVP_PKEY *priv, EVP_PKEY *peer, uint8_t *ss, size_t len);
+
+/**
+ * Generates a key pair of a PQ key type (ML-KEM, ML-DSA), at random or from a seed, and exports
+ * both keys in their FIPS 203/204 encodings (expanded private key).
+ *
+ * @param type OpenSSL key type, e.g. "ML-KEM-768" or "ML-DSA-65"
+ * @param seed seed (ML-KEM: d || z, 64 bytes; ML-DSA: xi, 32 bytes), or NULL for a random key
+ * @param seed_len seed length (0 when seed is NULL)
+ * @param[out] pk public key, exactly pk_len bytes
+ * @param pk_len public-key length
+ * @param[out] sk expanded private key, exactly sk_len bytes
+ * @param sk_len private-key length
+ * @return PQH_SUCCESS, or PQH_ERROR if OpenSSL fails or exports other lengths.
+ */
+PQH_INTERNAL PQH_STATUS pqh_openssl_pq_keygen(const char *type, const uint8_t *seed,
+                                              size_t seed_len, uint8_t *pk, size_t pk_len,
+                                              uint8_t *sk, size_t sk_len);
+
+/**
+ * Imports a PQ key (ML-KEM, ML-DSA) from its FIPS 203/204 encoding with EVP_PKEY_fromdata().
+ * OpenSSL checks the encoding (e.g. the ML-KEM encapsulation-key modulus check).
+ *
+ * @param type OpenSSL key type, e.g. "ML-KEM-768"
+ * @param key the public key, or the expanded private key
+ * @param len its length
+ * @param is_private 1 for a private key, 0 for a public key
+ * @return The key (freed by the caller), or NULL if OpenSSL rejects it.
+ */
+PQH_INTERNAL EVP_PKEY *pqh_openssl_pq_import(const char *type, const uint8_t *key, size_t len,
+                                             int is_private);
 
 #endif /* PQH_OPENSSL_HELPERS_H */
