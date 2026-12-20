@@ -81,6 +81,8 @@ jobs:
           bash /tmp/checkout.sh
       - name: OpenSSL
         uses: ./.github/actions/openssl
+      - name: liboqs
+        uses: ./.github/actions/liboqs
       - name: Build pqh_info
         run: |
           cmake -S . -B build -G Ninja -DPQH_BUILD_TESTS=OFF
