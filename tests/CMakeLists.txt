@@ -30,25 +30,30 @@ set(PQH_INTERNAL_TESTS
     conformance/test_comp_kem
     conformance/test_comp_sig
     conformance/test_classical_kat
-    conformance/test_wycheproof
-    conformance/test_openssl_backend)
+    conformance/test_component_vectors
+    conformance/test_openssl_backend
+    conformance/test_liboqs_backend
+    interop/test_interop_pq)
 foreach(_src IN LISTS PQH_INTERNAL_TESTS)
     get_filename_component(_t ${_src} NAME)
     add_executable(${_t} ${_src}.c)
     target_link_libraries(${_t} PRIVATE pqhybrid_obj pqh_compile_options)
     target_include_directories(${_t} PRIVATE ${PROJECT_SOURCE_DIR}/src)
-    if(NOT _t STREQUAL "test_wycheproof")
+    if(NOT _t STREQUAL "test_component_vectors")
         add_test(NAME ${_t} COMMAND ${_t})
         set_tests_properties(${_t} PROPERTIES SKIP_RETURN_CODE 77)
     endif()
 endforeach()
 
-# One test per imported Wycheproof file; a component not in the build is skipped.
-file(GLOB _pqh_wycheproof_files "${CMAKE_CURRENT_SOURCE_DIR}/vectors/components/wycheproof/*.rsp")
-foreach(_file IN LISTS _pqh_wycheproof_files)
-    get_filename_component(_name ${_file} NAME_WE)
-    add_test(NAME wycheproof_${_name} COMMAND test_wycheproof ${_file})
-    set_tests_properties(wycheproof_${_name} PROPERTIES SKIP_RETURN_CODE 77)
+# One test per imported vector file (Wycheproof, NIST ACVP); a component not in the build, or an
+# operation its backend lacks, is skipped.
+foreach(_source IN ITEMS wycheproof acvp)
+    file(GLOB _pqh_vector_files "${CMAKE_CURRENT_SOURCE_DIR}/vectors/components/${_source}/*.rsp")
+    foreach(_file IN LISTS _pqh_vector_files)
+        get_filename_component(_name ${_file} NAME_WE)
+        add_test(NAME ${_source}_${_name} COMMAND test_component_vectors ${_file})
+        set_tests_properties(${_source}_${_name} PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
 endforeach()
 
 find_package(Python3 COMPONENTS Interpreter)
