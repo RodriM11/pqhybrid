@@ -12,7 +12,8 @@
  *
  * With PQH_TEST_QUICK set, slow components are left out (pqh_test_skip_slow()).
  *
- * Without both backends the test is skipped (exit 77). */
+ * Without both backends the test is skipped (exit 77); components the installed liboqs does not
+ * enable are left out. */
 
 #include <stdio.h>
 #include <string.h>
@@ -31,58 +32,151 @@
 #define MAX_LEN 65536
 
 /* One component in both backends. */
+/* One component in both backends; only the components the installed liboqs enables. */
 typedef struct {
-    const char *name;
+    int id; /* PQH_KEM_COMP_ID or PQH_SIG_COMP_ID */
     const void *liboqs;
     const void *openssl;
 } PAIR;
 
-#define KEM_PAIR(text, id)                                                                         \
-    { text, &pqh_pq_liboqs_##id, &pqh_pq_openssl_##id }
-#define SIG_PAIR(text, id)                                                                         \
-    { text, &pqh_pq_liboqs_##id, &pqh_pq_openssl_##id }
-
-PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_ml_kem_512, pqh_pq_openssl_ml_kem_512,
-    pqh_pq_liboqs_ml_kem_768, pqh_pq_openssl_ml_kem_768, pqh_pq_liboqs_ml_kem_1024,
-    pqh_pq_openssl_ml_kem_1024;
-PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_ml_dsa_44, pqh_pq_openssl_ml_dsa_44,
-    pqh_pq_liboqs_ml_dsa_65, pqh_pq_openssl_ml_dsa_65, pqh_pq_liboqs_ml_dsa_87,
-    pqh_pq_openssl_ml_dsa_87;
+#if defined(OQS_ENABLE_KEM_ml_kem_512)
+PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_ml_kem_512, pqh_pq_openssl_ml_kem_512;
+#endif
+#if defined(OQS_ENABLE_KEM_ml_kem_768)
+PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_ml_kem_768, pqh_pq_openssl_ml_kem_768;
+#endif
+#if defined(OQS_ENABLE_KEM_ml_kem_1024)
+PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_ml_kem_1024, pqh_pq_openssl_ml_kem_1024;
+#endif
+#if defined(OQS_ENABLE_SIG_ml_dsa_44)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_ml_dsa_44, pqh_pq_openssl_ml_dsa_44;
+#endif
+#if defined(OQS_ENABLE_SIG_ml_dsa_65)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_ml_dsa_65, pqh_pq_openssl_ml_dsa_65;
+#endif
+#if defined(OQS_ENABLE_SIG_ml_dsa_87)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_ml_dsa_87, pqh_pq_openssl_ml_dsa_87;
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_sha2_128s)
 PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_sha2_128s,
-    pqh_pq_openssl_slh_dsa_sha2_128s, pqh_pq_liboqs_slh_dsa_sha2_128f,
-    pqh_pq_openssl_slh_dsa_sha2_128f, pqh_pq_liboqs_slh_dsa_sha2_192s,
-    pqh_pq_openssl_slh_dsa_sha2_192s, pqh_pq_liboqs_slh_dsa_sha2_192f,
-    pqh_pq_openssl_slh_dsa_sha2_192f, pqh_pq_liboqs_slh_dsa_sha2_256s,
-    pqh_pq_openssl_slh_dsa_sha2_256s, pqh_pq_liboqs_slh_dsa_sha2_256f,
-    pqh_pq_openssl_slh_dsa_sha2_256f, pqh_pq_liboqs_slh_dsa_shake_128s,
-    pqh_pq_openssl_slh_dsa_shake_128s, pqh_pq_liboqs_slh_dsa_shake_128f,
-    pqh_pq_openssl_slh_dsa_shake_128f, pqh_pq_liboqs_slh_dsa_shake_192s,
-    pqh_pq_openssl_slh_dsa_shake_192s, pqh_pq_liboqs_slh_dsa_shake_192f,
-    pqh_pq_openssl_slh_dsa_shake_192f, pqh_pq_liboqs_slh_dsa_shake_256s,
-    pqh_pq_openssl_slh_dsa_shake_256s, pqh_pq_liboqs_slh_dsa_shake_256f,
+    pqh_pq_openssl_slh_dsa_sha2_128s;
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_sha2_128f)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_sha2_128f,
+    pqh_pq_openssl_slh_dsa_sha2_128f;
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_sha2_192s)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_sha2_192s,
+    pqh_pq_openssl_slh_dsa_sha2_192s;
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_sha2_192f)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_sha2_192f,
+    pqh_pq_openssl_slh_dsa_sha2_192f;
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_sha2_256s)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_sha2_256s,
+    pqh_pq_openssl_slh_dsa_sha2_256s;
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_sha2_256f)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_sha2_256f,
+    pqh_pq_openssl_slh_dsa_sha2_256f;
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_shake_128s)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_shake_128s,
+    pqh_pq_openssl_slh_dsa_shake_128s;
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_shake_128f)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_shake_128f,
+    pqh_pq_openssl_slh_dsa_shake_128f;
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_shake_192s)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_shake_192s,
+    pqh_pq_openssl_slh_dsa_shake_192s;
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_shake_192f)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_shake_192f,
+    pqh_pq_openssl_slh_dsa_shake_192f;
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_shake_256s)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_shake_256s,
+    pqh_pq_openssl_slh_dsa_shake_256s;
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_shake_256f)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_shake_256f,
     pqh_pq_openssl_slh_dsa_shake_256f;
+#endif
 
 static const PAIR kems[] = {
-    KEM_PAIR("ML-KEM-512", ml_kem_512),
-    KEM_PAIR("ML-KEM-768", ml_kem_768),
-    KEM_PAIR("ML-KEM-1024", ml_kem_1024),
+#if defined(OQS_ENABLE_KEM_ml_kem_512)
+    {PQH_COMP_ML_KEM_512, &pqh_pq_liboqs_ml_kem_512, &pqh_pq_openssl_ml_kem_512},
+#endif
+#if defined(OQS_ENABLE_KEM_ml_kem_768)
+    {PQH_COMP_ML_KEM_768, &pqh_pq_liboqs_ml_kem_768, &pqh_pq_openssl_ml_kem_768},
+#endif
+#if defined(OQS_ENABLE_KEM_ml_kem_1024)
+    {PQH_COMP_ML_KEM_1024, &pqh_pq_liboqs_ml_kem_1024, &pqh_pq_openssl_ml_kem_1024},
+#endif
+    {PQH_KEM_COMP__COUNT, NULL, NULL}, /* end */
 };
 static const PAIR sigs[] = {
-    SIG_PAIR("ML-DSA-44", ml_dsa_44),
-    SIG_PAIR("ML-DSA-65", ml_dsa_65),
-    SIG_PAIR("ML-DSA-87", ml_dsa_87),
-    SIG_PAIR("SLH-DSA-SHA2-128s", slh_dsa_sha2_128s),
-    SIG_PAIR("SLH-DSA-SHA2-128f", slh_dsa_sha2_128f),
-    SIG_PAIR("SLH-DSA-SHA2-192s", slh_dsa_sha2_192s),
-    SIG_PAIR("SLH-DSA-SHA2-192f", slh_dsa_sha2_192f),
-    SIG_PAIR("SLH-DSA-SHA2-256s", slh_dsa_sha2_256s),
-    SIG_PAIR("SLH-DSA-SHA2-256f", slh_dsa_sha2_256f),
-    SIG_PAIR("SLH-DSA-SHAKE-128s", slh_dsa_shake_128s),
-    SIG_PAIR("SLH-DSA-SHAKE-128f", slh_dsa_shake_128f),
-    SIG_PAIR("SLH-DSA-SHAKE-192s", slh_dsa_shake_192s),
-    SIG_PAIR("SLH-DSA-SHAKE-192f", slh_dsa_shake_192f),
-    SIG_PAIR("SLH-DSA-SHAKE-256s", slh_dsa_shake_256s),
-    SIG_PAIR("SLH-DSA-SHAKE-256f", slh_dsa_shake_256f),
+#if defined(OQS_ENABLE_SIG_ml_dsa_44)
+    {PQH_COMP_ML_DSA_44, &pqh_pq_liboqs_ml_dsa_44, &pqh_pq_openssl_ml_dsa_44},
+#endif
+#if defined(OQS_ENABLE_SIG_ml_dsa_65)
+    {PQH_COMP_ML_DSA_65, &pqh_pq_liboqs_ml_dsa_65, &pqh_pq_openssl_ml_dsa_65},
+#endif
+#if defined(OQS_ENABLE_SIG_ml_dsa_87)
+    {PQH_COMP_ML_DSA_87, &pqh_pq_liboqs_ml_dsa_87, &pqh_pq_openssl_ml_dsa_87},
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_sha2_128s)
+    {PQH_COMP_SLH_DSA_SHA2_128S, &pqh_pq_liboqs_slh_dsa_sha2_128s,
+     &pqh_pq_openssl_slh_dsa_sha2_128s},
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_sha2_128f)
+    {PQH_COMP_SLH_DSA_SHA2_128F, &pqh_pq_liboqs_slh_dsa_sha2_128f,
+     &pqh_pq_openssl_slh_dsa_sha2_128f},
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_sha2_192s)
+    {PQH_COMP_SLH_DSA_SHA2_192S, &pqh_pq_liboqs_slh_dsa_sha2_192s,
+     &pqh_pq_openssl_slh_dsa_sha2_192s},
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_sha2_192f)
+    {PQH_COMP_SLH_DSA_SHA2_192F, &pqh_pq_liboqs_slh_dsa_sha2_192f,
+     &pqh_pq_openssl_slh_dsa_sha2_192f},
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_sha2_256s)
+    {PQH_COMP_SLH_DSA_SHA2_256S, &pqh_pq_liboqs_slh_dsa_sha2_256s,
+     &pqh_pq_openssl_slh_dsa_sha2_256s},
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_sha2_256f)
+    {PQH_COMP_SLH_DSA_SHA2_256F, &pqh_pq_liboqs_slh_dsa_sha2_256f,
+     &pqh_pq_openssl_slh_dsa_sha2_256f},
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_shake_128s)
+    {PQH_COMP_SLH_DSA_SHAKE_128S, &pqh_pq_liboqs_slh_dsa_shake_128s,
+     &pqh_pq_openssl_slh_dsa_shake_128s},
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_shake_128f)
+    {PQH_COMP_SLH_DSA_SHAKE_128F, &pqh_pq_liboqs_slh_dsa_shake_128f,
+     &pqh_pq_openssl_slh_dsa_shake_128f},
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_shake_192s)
+    {PQH_COMP_SLH_DSA_SHAKE_192S, &pqh_pq_liboqs_slh_dsa_shake_192s,
+     &pqh_pq_openssl_slh_dsa_shake_192s},
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_shake_192f)
+    {PQH_COMP_SLH_DSA_SHAKE_192F, &pqh_pq_liboqs_slh_dsa_shake_192f,
+     &pqh_pq_openssl_slh_dsa_shake_192f},
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_shake_256s)
+    {PQH_COMP_SLH_DSA_SHAKE_256S, &pqh_pq_liboqs_slh_dsa_shake_256s,
+     &pqh_pq_openssl_slh_dsa_shake_256s},
+#endif
+#if defined(OQS_ENABLE_SIG_slh_dsa_pure_shake_256f)
+    {PQH_COMP_SLH_DSA_SHAKE_256F, &pqh_pq_liboqs_slh_dsa_shake_256f,
+     &pqh_pq_openssl_slh_dsa_shake_256f},
+#endif
+    {PQH_SIG_COMP__COUNT, NULL, NULL}, /* end */
 };
 
 static uint8_t pk[2][MAX_LEN], sk[2][MAX_LEN], ct[MAX_LEN], ss[2][64], sig[MAX_LEN];
@@ -158,20 +252,19 @@ static void sig_interop(const PAIR *p, const PQH_SIG_COMP_META *m) {
 
 int main(void) {
     CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
-    for (size_t i = 0; i < sizeof(kems) / sizeof(kems[0]); i++) {
-        PQH_KEM_COMP_ID id = (PQH_KEM_COMP_ID)(PQH_COMP_ML_KEM_512 + i);
-        kem_interop(&kems[i], pqh_kem_comp_meta(id));
-        printf("%s: liboqs and OpenSSL interoperate\n", kems[i].name);
+    for (const PAIR *p = kems; p->liboqs != NULL; p++) {
+        const PQH_KEM_COMP_META *m = pqh_kem_comp_meta((PQH_KEM_COMP_ID)p->id);
+        kem_interop(p, m);
+        printf("%s: liboqs and OpenSSL interoperate\n", m->name);
     }
-    for (size_t i = 0; i < sizeof(sigs) / sizeof(sigs[0]); i++) {
-        PQH_SIG_COMP_ID id = (PQH_SIG_COMP_ID)(PQH_COMP_ML_DSA_44 + i);
-        CHECK(strcmp(pqh_sig_comp_meta(id)->name, sigs[i].name) == 0);
-        if (pqh_test_skip_slow(sigs[i].name)) {
-            printf("%s: left out (PQH_TEST_QUICK)\n", sigs[i].name);
+    for (const PAIR *p = sigs; p->liboqs != NULL; p++) {
+        const PQH_SIG_COMP_META *m = pqh_sig_comp_meta((PQH_SIG_COMP_ID)p->id);
+        if (pqh_test_skip_slow(m->name)) {
+            printf("%s: left out (PQH_TEST_QUICK)\n", m->name);
             continue;
         }
-        sig_interop(&sigs[i], pqh_sig_comp_meta(id));
-        printf("%s: liboqs and OpenSSL interoperate\n", sigs[i].name);
+        sig_interop(p, m);
+        printf("%s: liboqs and OpenSSL interoperate\n", m->name);
     }
     PQH_destroy();
     return TEST_RESULT();

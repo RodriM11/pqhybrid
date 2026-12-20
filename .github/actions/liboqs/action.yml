@@ -20,7 +20,7 @@ runs:
       uses: actions/cache@v4
       with:
         path: ~/.cache/pqh-liboqs-${{ inputs.version }}
-        key: liboqs-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}-v1
+        key: liboqs-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}-v2
     - name: Build liboqs ${{ inputs.version }}
       if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
@@ -30,7 +30,7 @@ runs:
         cmake -S "$src" -B "$RUNNER_TEMP/liboqs-build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_INSTALL_PREFIX="$HOME/.cache/pqh-liboqs-${{ inputs.version }}" \
           -DBUILD_SHARED_LIBS=ON -DOQS_BUILD_ONLY_LIB=ON -DOQS_USE_OPENSSL=OFF -DOQS_DIST_BUILD=ON \
-          "-DOQS_MINIMAL_BUILD=KEM_ml_kem_512;KEM_ml_kem_768;KEM_ml_kem_1024;KEM_hqc_1;KEM_hqc_3;KEM_hqc_5;SIG_ml_dsa_44;SIG_ml_dsa_65;SIG_ml_dsa_87"
+          "-DOQS_MINIMAL_BUILD=KEM_ml_kem_512;KEM_ml_kem_768;KEM_ml_kem_1024;KEM_hqc_1;KEM_hqc_3;KEM_hqc_5;SIG_ml_dsa_44;SIG_ml_dsa_65;SIG_ml_dsa_87;SIG_slh_dsa_pure_sha2_128s;SIG_slh_dsa_pure_sha2_128f;SIG_slh_dsa_pure_sha2_192s;SIG_slh_dsa_pure_sha2_192f;SIG_slh_dsa_pure_sha2_256s;SIG_slh_dsa_pure_sha2_256f;SIG_slh_dsa_pure_shake_128s;SIG_slh_dsa_pure_shake_128f;SIG_slh_dsa_pure_shake_192s;SIG_slh_dsa_pure_shake_192f;SIG_slh_dsa_pure_shake_256s;SIG_slh_dsa_pure_shake_256f"
         cmake --build "$RUNNER_TEMP/liboqs-build"
         cmake --install "$RUNNER_TEMP/liboqs-build"
     - name: Use liboqs ${{ inputs.version }}
