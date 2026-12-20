@@ -31,10 +31,25 @@
 
 #if defined(PQH_LOGGING)
 
-/* 1 if a record of this level would be delivered (a callback is set and the level allows it). */
+/**
+ * Whether a record of a level would be delivered: a callback is set and the configured level
+ * includes it. Checked before formatting, so disabled records cost one atomic load.
+ *
+ * @param level level of the record
+ * @return 1 if it would be delivered, 0 otherwise (always 0 for PQH_LOG_NONE).
+ */
 PQH_INTERNAL int pqh_log_enabled(PQH_LOG_LEVEL level);
 
-/* Formats the record into a stack buffer and delivers it. */
+/**
+ * Formats a record into a stack buffer of PQH_LOG_MESSAGE_MAX bytes (longer text is cut) and
+ * delivers it to the callback, if one is set and the level is enabled.
+ *
+ * @param level level of the record
+ * @param component part of the library, e.g. "kem"; NULL becomes ""
+ * @param function producing function (__func__); NULL becomes ""
+ * @param format printf format; arguments must never be secret data (see above)
+ * @param ... arguments of the format
+ */
 PQH_INTERNAL void pqh_log_emit(PQH_LOG_LEVEL level, const char *component, const char *function,
                                const char *format, ...) PQH_PRINTF_FORMAT(4, 5);
 
@@ -47,7 +62,20 @@ PQH_INTERNAL void pqh_log_emit(PQH_LOG_LEVEL level, const char *component, const
 
 #else
 
+/**
+ * Never called: lets the compiler check the format and arguments of disabled logging calls.
+ *
+ * @param format printf format
+ * @param ... arguments of the format
+ */
 static inline void pqh_log_format_check(const char *format, ...) PQH_PRINTF_FORMAT(1, 2);
+
+/**
+ * Definition of the format check above; does nothing.
+ *
+ * @param format printf format
+ * @param ... arguments of the format
+ */
 static inline void pqh_log_format_check(const char *format, ...) {
     (void)format;
 }

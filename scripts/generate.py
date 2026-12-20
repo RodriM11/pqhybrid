@@ -10,6 +10,7 @@ Inputs, relative to the repository root:
 
 Outputs (committed; `--check` verifies they are up to date):
   src/common/components/comp_ids.{h,c}
+  src/common/component_kem/component_kem_table.c, src/common/component_sig/component_sig_table.c
   src/kem/kem_table.c, src/sig/sig_table.c
   src/{kem,sig}/<construction>/<algorithm>/variant.c
   cmake/alg_support_generated.cmake
@@ -33,14 +34,26 @@ ROLES = ("CLASSICAL", "PQ")
 FLAGS = ("SEED_KEYGEN", "CTX_STR", "VARLEN_SIG")
 PARAM_TYPES = ("BYTES", "HASH")
 CONSTRUCTION_FLAGS = ("DEFINITIONS_ALLOWED", "RAW_SHARED_SECRET")
+# Values of HASH parameters: the PQH_HASH_ID enumerators of src/common/symmetric/symmetric.h.
+HASH_IDS = ("SHA256", "SHA384", "SHA512", "SHA3_256", "SHA3_384", "SHA3_512")
+# Symmetric primitives a backend can declare with PQH_BACKEND_SYMMETRIC (docs/DESIGN.md, 8).
+SYMMETRIC_PRIMITIVES = ("SHA256", "SHA384", "SHA512", "SHA3_256", "SHA3_384", "SHA3_512",
+                        "SHAKE128", "SHAKE256", "HMAC", "HKDF", "KMAC128", "KMAC256")
 
 
 class GenError(Exception):
-    pass
+    """Invalid generator input; reported with the file and line it comes from."""
 
 
 def read_text(path):
-    """Contents of path, or None if it does not exist."""
+    """Contents of a text file.
+
+    Args:
+        path: the file.
+
+    Returns:
+        Its content, or None if it does not exist.
+    """
     if not os.path.exists(path):
         return None
     with open(path, encoding="utf-8") as f:
@@ -52,7 +65,14 @@ def read_text(path):
 
 
 def _split_args(text):
-    """Splits a macro argument list at top-level commas, keeping string literals intact."""
+    """Splits a macro argument list at top-level commas, keeping string literals intact.
+
+    Args:
+        text: the text between the macro's parentheses.
+
+    Returns:
+        The arguments, stripped.
+    """
     args, cur, depth, in_str, esc = [], [], 0, False, False
     for ch in text:
         if in_str:
@@ -84,7 +104,15 @@ def _split_args(text):
 
 
 def parse_def(path, allowed):
-    """Returns [(macro, [args], line)] for the macros of a .def file, ignoring comments."""
+    """Reads the macros of a .def file, ignoring comments.
+
+    Args:
+        path: the .def file.
+        allowed: macro names accepted; any other PQH_* macro is an error.
+
+    Returns:
+        [(macro, [arguments], line)] in file order.
+    """
     with open(path, encoding="utf-8") as f:
         text = f.read()
     text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
@@ -121,6 +149,15 @@ def parse_def(path, allowed):
 
 
 def _int(value, where):
+    """Parses an integer argument of a .def macro (decimal or 0x-prefixed).
+
+    Args:
+        value: the argument text.
+        where: location (file:line or entry) used in error messages.
+
+    Returns:
+        The integer.
+    """
     try:
         return int(value, 0)
     except ValueError:
@@ -128,6 +165,15 @@ def _int(value, where):
 
 
 def _flags(value, where):
+    """Parses a flag argument of a .def macro: 0, or FLAG|FLAG|...
+
+    Args:
+        value: the argument text.
+        where: location (file:line or entry) used in error messages.
+
+    Returns:
+        The list of flag names (empty for 0).
+    """
     value = value.strip()
     if value == "0":
         return []
@@ -139,6 +185,15 @@ def _flags(value, where):
 
 
 def _cstring(value, where):
+    """Parses a C string literal argument of a .def macro.
+
+    Args:
+        value: the argument text, including the quotes.
+        where: location (file:line or entry) used in error messages.
+
+    Returns:
+        Its bytes, with escapes decoded.
+    """
     m = re.fullmatch(r'"((?:[^"\\]|\\.)*)"', value.strip())
     if not m:
         raise GenError(f"{where}: expected a string literal, got {value}")
@@ -146,6 +201,15 @@ def _cstring(value, where):
 
 
 def _bytes_arg(value, where):
+    """Parses a BYTES argument of a .def macro: a string literal or HEX("...").
+
+    Args:
+        value: the argument text.
+        where: location (file:line or entry) used in error messages.
+
+    Returns:
+        The bytes.
+    """
     value = value.strip()
     m = re.fullmatch(r'HEX\(\s*"([0-9a-fA-F]*)"\s*\)', value)
     if m:
@@ -155,7 +219,30 @@ def _bytes_arg(value, where):
     return _cstring(value, where)
 
 
+def _hash_id(value, where):
+    """Validates a HASH parameter value against HASH_IDS.
+
+    Args:
+        value: the hash name, e.g. SHA512.
+        where: location (file:line or entry) used in error messages.
+
+    Returns:
+        The value, unchanged.
+    """
+    if value not in HASH_IDS:
+        raise GenError(f"{where}: unknown hash '{value}'; expected one of {list(HASH_IDS)}")
+    return value
+
+
 def load_components(root):
+    """Reads components.def.
+
+    Args:
+        root: repository root.
+
+    Returns:
+        {ID: component}, each with type, name, role, family, sizes and flags, in catalogue order.
+    """
     path = os.path.join(root, "src/common/components/components.def")
     comps = {}
     for macro, args, line in parse_def(path, {"PQH_KEM_COMPONENT", "PQH_SIG_COMPONENT"}):
@@ -192,6 +279,14 @@ def load_components(root):
 
 
 def load_constructions(root):
+    """Reads every construction.def under src/kem and src/sig.
+
+    Args:
+        root: repository root.
+
+    Returns:
+        {(type, name): construction}, each with its slots, parameters and spec table.
+    """
     constructions = {}
     for ctype in TYPES:
         base = os.path.join(root, "src", ctype.lower())
@@ -207,6 +302,16 @@ def load_constructions(root):
 
 
 def _parse_construction(path, folder, ctype):
+    """Parses one construction.def: construction, slots, parameters and spec table.
+
+    Args:
+        path: the construction.def file.
+        folder: name of the construction's folder, which must equal its name.
+        ctype: KEM or SIG, from the folder it is in.
+
+    Returns:
+        The construction.
+    """
     allowed = {"PQH_CONSTRUCTION", "PQH_SLOT", "PQH_PARAM", "PQH_SPEC_ALG"}
     c = None
     slots, params, spec = [], [], []
@@ -274,12 +379,24 @@ def _parse_construction(path, folder, ctype):
         comps = dict(zip([s["name"] for s in slots], args[1:1 + len(slots)]))
         pvals = {}
         for p, a in zip(params, args[1 + len(slots):]):
-            pvals[p["name"]] = _bytes_arg(a, where) if p["type"] == "BYTES" else a.strip()
+            if p["type"] == "BYTES":
+                pvals[p["name"]] = _bytes_arg(a, where)
+            else:
+                pvals[p["name"]] = _hash_id(a.strip(), f"{where}: {p['name']}")
         c["spec_algs"][name] = {"slots": comps, "params": pvals, "where": where}
     return c
 
 
 def load_backends(root):
+    """Reads every backend .def in src/common/backend.
+
+    Args:
+        root: repository root.
+
+    Returns:
+        {name: backend}, each with display name, minimum version, component implementations
+        (role, ID, flags), symmetric primitives and whether it is a random source.
+    """
     base = os.path.join(root, "src/common/backend")
     backends = {}
     if not os.path.isdir(base):
@@ -308,11 +425,20 @@ def load_backends(root):
                 impls.append({"type": macro[12:15], "role": args[0].upper(), "id": args[1],
                               "flags": _flags(args[2], where), "where": where})
             elif macro == "PQH_BACKEND_SYMMETRIC":
-                symmetric.extend(a.strip() for a in args)
+                for a in args:
+                    if a.strip() not in SYMMETRIC_PRIMITIVES:
+                        raise GenError(f"{where}: unknown symmetric primitive '{a.strip()}'; "
+                                       f"expected one of {list(SYMMETRIC_PRIMITIVES)}")
+                    symmetric.append(a.strip())
             else:
                 rand = True
         if b is None:
             raise GenError(f"{path}: missing PQH_BACKEND")
+        seen = set()
+        for impl in impls:
+            if impl["id"] in seen:
+                raise GenError(f"{impl['where']}: '{impl['id']}' declared twice")
+            seen.add(impl["id"])
         b.update(impls=impls, symmetric=symmetric, rand=rand)
         backends[b["name"]] = b
     return backends
@@ -323,10 +449,27 @@ def load_backends(root):
 
 
 def dir_name(alg_name):
+    """Folder name of an algorithm: lowercase, runs of other characters replaced by "_".
+
+    Args:
+        alg_name: the algorithm's name.
+
+    Returns:
+        The folder name.
+    """
     return re.sub(r"[^a-z0-9]+", "_", alg_name.lower()).strip("_")
 
 
 def _yaml_bytes(value, where):
+    """Parses a BYTES parameter value from algorithms.yml: a string or {hex: "..."}.
+
+    Args:
+        value: the YAML value.
+        where: location (file:line or entry) used in error messages.
+
+    Returns:
+        The bytes.
+    """
     if isinstance(value, str):
         return value.encode("utf-8")
     if isinstance(value, dict) and set(value) == {"hex"} and isinstance(value["hex"], str):
@@ -338,7 +481,18 @@ def _yaml_bytes(value, where):
 
 
 def _assign_slots(c, comp_ids, comps, where):
-    """Assigns a definition's components to the construction's slots by type, role, family."""
+    """Assigns a definition's components to the construction's slots by type, role and family;
+    the assignment must be unique.
+
+    Args:
+        c: the construction.
+        comp_ids: the component IDs listed by the definition, in any order.
+        comps: the component catalogue.
+        where: location (file:line or entry) used in error messages.
+
+    Returns:
+        {slot name: component ID}.
+    """
     for cid in comp_ids:
         if cid not in comps:
             raise GenError(f"{where}: unknown component '{cid}'")
@@ -369,6 +523,15 @@ def _assign_slots(c, comp_ids, comps, where):
 
 
 def _check_slots(c, assign, comps, where):
+    """Checks a slot assignment against the construction: required slots filled, type, role,
+    family and flags of each component, and at most one VARLEN_SIG component.
+
+    Args:
+        c: the construction.
+        assign: {slot name: component ID}.
+        comps: the component catalogue.
+        where: location (file:line or entry) used in error messages.
+    """
     for s in c["slots"]:
         cid = assign.get(s["name"])
         if cid is None:
@@ -394,6 +557,16 @@ def _check_slots(c, assign, comps, where):
 
 
 def load_algorithms(root, comps, constructions):
+    """Reads algorithms.yml and resolves every entry.
+
+    Args:
+        root: repository root.
+        comps: the component catalogue.
+        constructions: the constructions, as returned by load_constructions().
+
+    Returns:
+        The selected and defined algorithms, validated, in file order.
+    """
     path = os.path.join(root, "algorithms.yml")
     with open(path, encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
@@ -442,6 +615,18 @@ def load_algorithms(root, comps, constructions):
 
 
 def _load_entry(c, entry, comps, where):
+    """Resolves one algorithms.yml entry: a name from the construction's spec table, or a
+    definition (name, components and parameters) where the construction allows definitions.
+
+    Args:
+        c: the construction.
+        entry: the YAML entry (a string or a mapping).
+        comps: the component catalogue.
+        where: location (file:line or entry) used in error messages.
+
+    Returns:
+        The algorithm: name, construction, slot assignment, parameters and whether it is standard.
+    """
     if isinstance(entry, str):
         if entry.strip() in ("all", "*"):
             raise GenError(f"{where}: wildcards are not allowed; list every algorithm")
@@ -479,9 +664,9 @@ def _load_entry(c, entry, comps, where):
         if p["type"] == "BYTES":
             params[p["name"]] = _yaml_bytes(v, f"{where}: {p['name']}")
         else:
-            if not isinstance(v, str) or not re.fullmatch(r"[A-Z0-9_]+", v):
+            if not isinstance(v, str):
                 raise GenError(f"{where}: {p['name']} must be a {p['type']} identifier")
-            params[p["name"]] = v
+            params[p["name"]] = _hash_id(v, f"{where}: {p['name']}")
     return {"name": name, "construction": c, "slots": assign, "params": params,
             "standard": False}
 
@@ -491,6 +676,14 @@ def _load_entry(c, entry, comps, where):
 
 
 def _c_bytes(b):
+    """C initializer of a byte string.
+
+    Args:
+        b: the bytes.
+
+    Returns:
+        "{0x.., ...}" over several lines, or "{0}" when empty.
+    """
     if not b:
         return "{0}"
     items = [f"0x{x:02x}" for x in b]
@@ -501,10 +694,26 @@ def _c_bytes(b):
 
 
 def _c_str(s):
+    """C string literal of a text.
+
+    Args:
+        s: the text.
+
+    Returns:
+        The literal, with backslashes and quotes escaped.
+    """
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 def gen_comp_ids(comps):
+    """Generates comp_ids.h and comp_ids.c: component identifiers, counts and metadata tables.
+
+    Args:
+        comps: the component catalogue.
+
+    Returns:
+        (header text, source text).
+    """
     kem = [c for c in comps.values() if c["type"] == "KEM"]
     sig = [c for c in comps.values() if c["type"] == "SIG"]
     families = sorted({c["family"] for c in comps.values()})
@@ -562,15 +771,82 @@ def gen_comp_ids(comps):
     return "\n".join(h), "\n".join(s).rstrip("\n") + "\n"
 
 
+def gen_comp_table(ctype, comps, backends):
+    """Generates component_{kem,sig}_table.c: for each component, the entry of the backend
+    configured for its role (docs/DESIGN.md, section 7.4), compiled only for enabled components.
+
+    Args:
+        ctype: KEM or SIG.
+        comps: the component catalogue.
+        backends: the backends.
+
+    Returns:
+        The file's text.
+    """
+    lt = ctype.lower()
+    impl_t = f"PQH_COMP_{ctype}_IMPL"
+    lst = [c for c in comps.values() if c["type"] == ctype]
+    srcs = "src/common/components/components.def, src/common/backend/<backend>.def"
+    out = [SPDX_C, f"/* {GENERATED} Source: {srcs} */", "", f'#include "component_{lt}.h"', ""]
+    entries = []
+    for c in lst:
+        impls = [(n, i) for n, b in sorted(backends.items()) for i in b["impls"]
+                 if i["id"] == c["id"]]
+        for n, i in impls:
+            cond = (f"defined(PQH_{i['role']}_BACKEND_{n.upper()}) && "
+                    f"defined(PQH_COMP_ENABLED_{c['id']})")
+            sym = f"pqh_{i['role'].lower()}_{n}_{c['id'].lower()}"
+            entries.append((c, cond, sym))
+    for _, cond, sym in entries:
+        out += [f"#if {cond}", f"PQH_INTERNAL extern const {impl_t} {sym};", "#endif"]
+    if entries:
+        out.append("")
+    out.append("/* One extra element, so that the array is never empty. */")
+    out.append(f"const {impl_t} *const pqh_comp_{lt}_table[PQH_{ctype}_COMP__COUNT + 1] = {{")
+    for c in lst:
+        mine = [(cond, sym) for cc, cond, sym in entries if cc is c]
+        for k, (cond, sym) in enumerate(mine):
+            out.append(f"#{'if' if k == 0 else 'elif'} {cond}")
+            out.append(f"    [PQH_COMP_{c['id']}] = &{sym},")
+        if mine:
+            out.append("#endif")
+    out += ["    NULL,", "};", ""]
+    return "\n".join(out)
+
+
 def symbol(alg):
+    """C symbol suffix of an algorithm.
+
+    Args:
+        alg: the algorithm.
+
+    Returns:
+        "<construction>_<dir name>".
+    """
     return f"{alg['construction']['name']}_{dir_name(alg['name'])}"
 
 
 def cmake_name(alg):
+    """CMake name of an algorithm, used in PQH_ENABLE_<name> and the generated variables.
+
+    Args:
+        alg: the algorithm.
+
+    Returns:
+        "<TYPE>_<construction>_<dir name>".
+    """
     return f"{alg['construction']['type']}_{symbol(alg)}"
 
 
 def gen_variant(alg):
+    """Generates the variant.c of one algorithm: parameters, checks, size macros and its template.
+
+    Args:
+        alg: the algorithm.
+
+    Returns:
+        The file's text.
+    """
     c = alg["construction"]
     ctype = c["type"]
     cname = c["name"]
@@ -651,6 +927,15 @@ def gen_variant(alg):
 
 
 def gen_table(ctype, algs):
+    """Generates kem_table.c or sig_table.c: the NULL-terminated table of algorithm templates.
+
+    Args:
+        ctype: KEM or SIG.
+        algs: all algorithms; those of the other type are ignored.
+
+    Returns:
+        The file's text.
+    """
     lt = ctype.lower()
     sel = [a for a in algs if a["construction"]["type"] == ctype]
     out = [SPDX_C, f"/* {GENERATED} Source: algorithms.yml */", "",
@@ -670,8 +955,42 @@ def gen_table(ctype, algs):
     return "\n".join(out)
 
 
-def gen_cmake(algs):
-    out = [SPDX_HASH, f"# {GENERATED} Source: algorithms.yml", ""]
+def gen_cmake(algs, comps, backends):
+    """Generates alg_support_generated.cmake: components, backend capabilities and algorithms.
+
+    Args:
+        algs: the algorithms.
+        comps: the component catalogue.
+        backends: the backends.
+
+    Returns:
+        The file's text.
+    """
+    out = [SPDX_HASH, f"# {GENERATED} Source: algorithms.yml, components.def, backend .def files",
+           ""]
+    out.append("# Components: type and role")
+    out.append("set(PQH_ALL_COMPONENTS")
+    out += [f"    {cid}" for cid in comps]
+    out += [")"]
+    for cid, c in comps.items():
+        out.append(f"set(PQH_COMP_TYPE_{cid} {c['type']})")
+        out.append(f"set(PQH_COMP_ROLE_{cid} {c['role']})")
+    out.append("")
+    out.append("# Backends: minimum version, components per role with the flags supported, "
+               "symmetric primitives, random source")
+    out.append("set(PQH_ALL_BACKENDS " + " ".join(sorted(backends)) + ")")
+    for n, b in sorted(backends.items()):
+        out.append(f"set(PQH_BACKEND_MIN_VERSION_{n} {b['min_version']})")
+        for role in ROLES:
+            ids = [i["id"] for i in b["impls"] if i["role"] == role]
+            out.append(f"set(PQH_BACKEND_COMPONENTS_{n}_{role} {' '.join(ids)})".replace(" )", ")"))
+        for i in b["impls"]:
+            if i["flags"]:
+                out.append(f"set(PQH_BACKEND_FLAGS_{n}_{i['id']} {' '.join(i['flags'])})")
+        out.append(f"set(PQH_BACKEND_SYMMETRIC_{n} {' '.join(b['symmetric'])})".replace(" )", ")"))
+        out.append(f"set(PQH_BACKEND_RAND_{n} {'ON' if b['rand'] else 'OFF'})")
+    out.append("")
+    out.append("# Algorithms: construction, source, components, and the flags each slot requires")
     names = [cmake_name(a) for a in algs]
     out.append("set(PQH_ALL_ALGORITHMS")
     out += [f"    {n}" for n in names]
@@ -683,6 +1002,10 @@ def gen_cmake(algs):
         out.append(f"set(PQH_ALG_SOURCE_{n} "
                    f"{c['type'].lower()}/{c['name']}/{dir_name(a['name'])}/variant.c)")
         out.append(f"set(PQH_ALG_COMPONENTS_{n} {' '.join(a['slots'].values())})")
+        for s in c["slots"]:
+            cid = a["slots"].get(s["name"])
+            if cid and s["flags"]:
+                out.append(f"set(PQH_ALG_REQUIRED_FLAGS_{n}_{cid} {' '.join(s['flags'])})")
     return "\n".join(out).rstrip("\n") + "\n"
 
 
@@ -691,7 +1014,25 @@ NOTES_END = "<!-- END NOTES {} -->"
 
 
 def gen_backends_md(backends, comps, existing):
+    """Generates docs/BACKENDS.md from the backend declarations, keeping the hand-written notes.
+
+    Args:
+        backends: the backends.
+        comps: the component catalogue.
+        existing: the current docs/BACKENDS.md, or None.
+
+    Returns:
+        The file's text.
+    """
     def notes(name):
+        """The hand-written notes of a backend in the existing file.
+
+        Args:
+            name: the backend's name.
+
+        Returns:
+            The notes, or a placeholder if there are none yet.
+        """
         if existing:
             m = re.search(re.escape(NOTES_BEGIN.format(name)) + r"\n(.*?)\n?"
                           + re.escape(NOTES_END.format(name)), existing, re.S)
@@ -713,8 +1054,8 @@ def gen_backends_md(backends, comps, existing):
     names = sorted(backends)
     for role, title in (("CLASSICAL", "Classical role"), ("PQ", "PQ role")):
         out += [f"## {title}", ""]
-        ids = sorted({i["id"] for b in backends.values() for i in b["impls"]
-                      if i["role"] == role})
+        provided = {i["id"] for b in backends.values() for i in b["impls"] if i["role"] == role}
+        ids = [cid for cid in comps if cid in provided]  # catalogue order
         if not ids:
             out += ["No backend implements this role yet.", ""]
             continue
@@ -731,7 +1072,7 @@ def gen_backends_md(backends, comps, existing):
             out.append(f"| {label} | " + " | ".join(cells) + " |")
         out.append("")
     out += ["## Symmetric role", ""]
-    prims = sorted({p for b in backends.values() for p in b["symmetric"]})
+    prims = [p for p in SYMMETRIC_PRIMITIVES if any(p in b["symmetric"] for b in backends.values())]
     if not prims:
         out += ["No backend implements this role yet.", ""]
     else:
@@ -757,6 +1098,14 @@ def gen_backends_md(backends, comps, existing):
 
 
 def outputs(root):
+    """Reads and validates every input, and generates every output.
+
+    Args:
+        root: repository root.
+
+    Returns:
+        ({path relative to root: content}, constructions).
+    """
     comps = load_components(root)
     constructions = load_constructions(root)
     backends = load_backends(root)
@@ -777,13 +1126,15 @@ def outputs(root):
     h, c = gen_comp_ids(comps)
     files["src/common/components/comp_ids.h"] = h
     files["src/common/components/comp_ids.c"] = c
+    files["src/common/component_kem/component_kem_table.c"] = gen_comp_table("KEM", comps, backends)
+    files["src/common/component_sig/component_sig_table.c"] = gen_comp_table("SIG", comps, backends)
     files["src/kem/kem_table.c"] = gen_table("KEM", algs)
     files["src/sig/sig_table.c"] = gen_table("SIG", algs)
     for a in algs:
         c = a["construction"]
         files[f"src/{c['type'].lower()}/{c['name']}/{dir_name(a['name'])}/variant.c"] = \
             gen_variant(a)
-    files["cmake/alg_support_generated.cmake"] = gen_cmake(algs)
+    files["cmake/alg_support_generated.cmake"] = gen_cmake(algs, comps, backends)
     md_path = os.path.join(root, "docs/BACKENDS.md")
     existing = read_text(md_path)
     files["docs/BACKENDS.md"] = gen_backends_md(backends, comps, existing)
@@ -791,7 +1142,16 @@ def outputs(root):
 
 
 def stale_variants(root, files, constructions):
-    """variant.c files on disk that no longer correspond to an algorithm in algorithms.yml."""
+    """Finds variant.c files on disk that no longer correspond to an algorithm in algorithms.yml.
+
+    Args:
+        root: repository root.
+        files: the generated files, as returned by outputs().
+        constructions: the constructions.
+
+    Returns:
+        Their paths, relative to root.
+    """
     stale = []
     for (ctype, cname) in constructions:
         base = os.path.join(root, "src", ctype.lower(), cname)
@@ -803,6 +1163,14 @@ def stale_variants(root, files, constructions):
 
 
 def main(argv=None):
+    """Command-line entry point: writes the generated files, or checks them with --check.
+
+    Args:
+        argv: command-line arguments; None for sys.argv.
+
+    Returns:
+        The exit code: 0 (success), 1 (--check found differences) or 2 (invalid input).
+    """
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                     help="repository root (default: the checkout containing this script)")

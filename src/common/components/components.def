@@ -14,3 +14,21 @@
  *
  * Components are added with the backends implementing them.
  */
+
+/* Classical KEMs. Key agreement as a KEM: the ciphertext is an ephemeral public key and the
+ * shared secret the DH output (section 7.2). XDH keys are RFC 7748 byte strings and the seed is
+ * the private key itself; ECDH public keys are SEC1 uncompressed points, private keys
+ * fixed-length big-endian scalars, shared secrets the fixed-length x-coordinate. */
+/*                ID         name         role       family pk  sk  ct  ss  seed flags */
+PQH_KEM_COMPONENT(X25519,    "X25519",    CLASSICAL, XDH,   32, 32, 32, 32, 32,  SEED_KEYGEN)
+PQH_KEM_COMPONENT(X448,      "X448",      CLASSICAL, XDH,   56, 56, 56, 56, 56,  SEED_KEYGEN)
+PQH_KEM_COMPONENT(ECDH_P256, "ECDH-P256", CLASSICAL, ECDH,  65, 32, 65, 32, 0,   0)
+PQH_KEM_COMPONENT(ECDH_P384, "ECDH-P384", CLASSICAL, ECDH,  97, 48, 97, 48, 0,   0)
+
+/* Classical signatures. Ed25519 (RFC 8032, pure): raw public key, the 32-byte private key as
+ * seed, raw signature. ECDSA: SEC1 uncompressed public key, fixed-length big-endian private
+ * scalar, DER signature (8 bytes minimum: one-byte r and s). */
+/*                ID                 name                 role       family pk  sk  sig_min sig_max seed flags */
+PQH_SIG_COMPONENT(ED25519,           "Ed25519",           CLASSICAL, EDDSA, 32, 32, 64,     64,     32,  SEED_KEYGEN)
+PQH_SIG_COMPONENT(ECDSA_P256_SHA256, "ECDSA-P256-SHA256", CLASSICAL, ECDSA, 65, 32, 8,      72,     0,   VARLEN_SIG)
+PQH_SIG_COMPONENT(ECDSA_P384_SHA384, "ECDSA-P384-SHA384", CLASSICAL, ECDSA, 97, 48, 8,      104,    0,   VARLEN_SIG)

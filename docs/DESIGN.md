@@ -41,9 +41,9 @@ Every part of the design follows these requirements; a change that conflicts wit
 
 **Security and efficiency**
 
-- **Secret hygiene.** No heap allocation in hybrid code paths; every secret temporary is cleansed; outputs are cleansed on failure; constructions never branch on secret data; signature verification always runs every component (§13).
+- **Secret hygiene.** Every secret temporary is cleansed, on the stack or on the heap; outputs are cleansed on failure; constructions never branch on secret data; signature verification always runs every component (§13).
 - **Diagnostics without leakage.** Optional logging, compiled out by default, delivers records only to an application callback and never includes secrets or timing that depends on them (§13.1).
-- **Efficiency.** Backend implementations resolved at compile time; no per-call allocation or name lookup; component values addressed as slices of composite buffers; incremental hashing (§14).
+- **Efficiency.** Backend implementations resolved at compile time; name lookup only when an object is created; no unnecessary allocation or copying; component values addressed as slices of composite buffers; incremental hashing (§14).
 
 **Quality**
 
@@ -97,6 +97,7 @@ pqhybrid/
 ├── algorithms.yml                                                    hybrid algorithms shipped by the library (§12)
 ├── cmake/
 │   ├── options.cmake                                                 user-facing options
+│   ├── backends.cmake                                                backend of each role, components they provide (§11.2, step 1)
 │   ├── backends/
 │   │   ├── openssl.cmake                                             dependency, version check, available components per role
 │   │   └── liboqs.cmake
@@ -147,8 +148,9 @@ pqhybrid/
 │   │   └── symmetric/
 │   │       ├── symmetric.h                                           umbrella header
 │   │       ├── digest/
+│   │       │   ├── digest.{h,c}                                      PQH_HASH_ID, one-shot hash by identifier
 │   │       │   ├── sha2.{h,c}                                        generic API + compile-time dispatch
-│   │       │   ├── sha3.{h,c}                                        (SHA3, SHAKE, cSHAKE)
+│   │       │   ├── sha3.{h,c}                                        (SHA3, SHAKE)
 │   │       │   └── openssl/  sha2_openssl.c  sha3_openssl.c
 │   │       └── kdf/
 │   │           ├── hkdf.{h,c}                                        (includes HMAC)
@@ -199,8 +201,10 @@ pqhybrid/
 ├── scripts/
 │   ├── generate.py                                                   code generator (§12)
 │   ├── format.sh                                                     clang-format check/fix
-│   ├── check_spdx.sh
-│   └── vectors/                                                      importers for upstream test vectors
+│   ├── check_spdx.sh                                                 SPDX header in every file
+│   ├── check_commits.sh                                              DCO sign-off and Conventional Commits
+│   ├── check_docs.py                                                 every function documented, with parameters and result (§18)
+│   └── vectors/                                                      importers for upstream test vectors (wycheproof.py, …)
 ├── docs/
 │   ├── DESIGN.md  TODO.md
 │   ├── ALGORITHMS.md                                                 catalogue of constructions and algorithms (generated, §19)
@@ -210,7 +214,8 @@ pqhybrid/
 │   │   ├── lamps_composite_kem.md                                    one document per construction (§19)
 │   │   └── lamps_composite_sig.md  xwing.md  rfc10024.md  tls_mlkem_x448_04.md  tls_hqckem_03.md
 │   └── ADDING_AN_ALGORITHM.md  ADDING_A_CONSTRUCTION.md  ADDING_A_BACKEND.md
-├── .github/workflows/
+├── .github/workflows/                                                one workflow per concern (§17)
+├── .github/actions/openssl/                                          OpenSSL >= 3.5 for CI: built and cached (Linux), Homebrew (macOS)
 ├── .clang-format
 ├── LICENSE  README.md
 ```
@@ -596,14 +601,14 @@ Where a pinned spec requires a particular encoding, the component's format is th
 
 | Component | Public key | Secret key | Ciphertext / signature | Shared secret |
 |---|---|---|---|---|
-| X25519 / X448 | raw, RFC 7748 (32 / 56) | raw scalar (32 / 56) | ephemeral public key | raw DH output |
-| ECDH P-256/384/521 | SEC1 uncompressed point | fixed-length big-endian scalar¹ | ephemeral public key | x-coordinate, fixed length |
-| ECDSA P-256/384 | SEC1 uncompressed point | per pinned LAMPS spec¹ | DER, variable length | — |
+| X25519 / X448 | raw, RFC 7748 (32 / 56) | raw scalar (32 / 56), unclamped | ephemeral public key | raw DH output; an all-zero output (small-order peer point) is rejected |
+| ECDH P-256/384/521 | SEC1 uncompressed point, checked on the curve | fixed-length big-endian scalar in [1, n−1]¹ | ephemeral public key | x-coordinate, fixed length |
+| ECDSA P-256/384 | SEC1 uncompressed point, checked on the curve | fixed-length big-endian scalar in [1, n−1]¹ | DER, variable length; only the canonical encoding verifies | — |
 | Ed25519 | raw (32) | raw seed (32) | raw (64) | — |
 | ML-KEM / ML-DSA | FIPS 203 / 204 | per pinned spec (seed or expanded)¹ | FIPS 203 / 204 | FIPS 203 |
 | HQC-1 / HQC-3 / HQC-5 | ek: 2241 / 4514 / 7237 | 32-byte seed, as in liboqs 0.17.0 (FIPS 207 pending) | 4433 / 8978 / 14421 | 32 |
 
-¹ Final choice fixed when each construction's spec version is pinned.
+¹ Final choice fixed when each construction's spec version is pinned. The classical components implemented so far use fixed-length scalars; a construction whose spec stores the classical private key in another form (e.g. an RFC 5915 `ECPrivateKey`) gets its own component ID or converts in the construction.
 
 HQC parameter sets are named HQC-1, HQC-3 and HQC-5 (security categories 1, 3 and 5), with sizes from the current HQC specification pending FIPS 207. Constructions may use other names for them (draft-preussmattsson-tls-hqckem-03 writes HQC-KEM-128/192/256); algorithm names keep the spec's identifiers (e.g. HQCKEM192MLKEM768), while component IDs use the HQC specification's names (`HQC_1`, `HQC_3`, `HQC_5`). liboqs 0.17.0 implements these parameter sets as `hqc_1`, `hqc_3` and `hqc_5`, with exactly these sizes and the 32-byte seed as secret key.
 
@@ -771,11 +776,14 @@ PQH_STATUS pqh_comp_sig_sign(PQH_SIG_COMP_ID id, uint8_t *sig, size_t *sig_len,
 | Files | Primitives | Backends |
 |---|---|---|
 | `digest/sha2.{h,c}` | SHA-256, SHA-384, SHA-512 (one-shot and incremental) | openssl |
-| `digest/sha3.{h,c}` | SHA3-256/512, SHAKE128/256, cSHAKE (one-shot and incremental) | openssl |
+| `digest/digest.{h,c}` | `PQH_HASH_ID` (SHA-256/384/512, SHA3-256/384/512), output length and one-shot hash by identifier, for `HASH` construction parameters | — (uses sha2/sha3) |
+| `digest/sha3.{h,c}` | SHA3-256/384/512, SHAKE128/256 (one-shot and incremental; SHAKE output squeezed incrementally) | openssl |
 | `kdf/hkdf.{h,c}` | HMAC, HKDF-Extract, HKDF-Expand | openssl |
 | `kdf/kmac.{h,c}` | KMAC128/256 | openssl |
 
-A second symmetric backend adds a `<backend>/` folder in `digest/` and in `kdf/`, with a file `<primitive>_<backend>.c` for each primitive it provides, and an `#elif` branch in each dispatch file. Incremental contexts (`pqh_sha3_ctx`, …) are declared in the primitive's header as storage sized for the backend selected in the build; each backend's file interprets it.
+A second symmetric backend adds a `<backend>/` folder in `digest/` and in `kdf/`, with a file `<primitive>_<backend>.c` for each primitive it provides, and an `#elif` branch in each dispatch file. Incremental contexts (`pqh_sha2_ctx`, `pqh_sha3_ctx`) hold a pointer to state owned by the backend selected in the build (OpenSSL: an `EVP_MD_CTX`); each backend's file interprets it, and every context ends with a `final` or `release` call that frees it.
+
+cSHAKE is not provided: no v1 construction uses it (KMAC, which is built on cSHAKE, comes from OpenSSL's `EVP_MAC`), and OpenSSL provides cSHAKE digests (`CSHAKE-128`, `CSHAKE-256`) only from 4.0. When a construction needs it, it is added to the OpenSSL backend under `OPENSSL_VERSION_NUMBER >= 0x40000000L`, and the constructions using it are available only when building against OpenSSL 4.0 or later (§21.3). OpenSSL's KMAC accepts keys of 4 to 512 bytes and customisation strings of up to 512 bytes; `pqh_kmac` returns `PQH_ERR_UNSUPPORTED` outside these limits.
 
 Each KDF type has its own API, because their inputs differ and constructions always call the KDF their spec names:
 
@@ -832,7 +840,7 @@ PQH_BACKEND_SIG_IMPL(pq, ML_DSA_65,   SEED_KEYGEN | CTX_STR)
 
 ### 9.3 Backends in v1
 
-- **openssl** (≥ 3.5): classical, PQ (ML-KEM, ML-DSA) and symmetric roles. Uses a library-owned `OSSL_LIB_CTX`, isolated from the application's default context and providers. Algorithm objects (`EVP_KEM`, `EVP_SIGNATURE`, `EVP_MD`, `EVP_KDF`, `EVP_MAC`, `EVP_KEYMGMT`) are fetched once in `PQH_init()` and freed in `PQH_destroy()`.
+- **openssl** (≥ 3.5): classical, PQ (ML-KEM, ML-DSA) and symmetric roles, and the `openssl` random source. The minimum is enforced at configure time (the installation found), at compile time (an `#error` against the headers used) and in `PQH_init()` (the libcrypto loaded, which can differ from the one built against). Uses a library-owned `OSSL_LIB_CTX` with the default provider loaded, isolated from the application's default context and providers, created in `PQH_init()` and freed in `PQH_destroy()`. Digest, MAC and KDF objects (`EVP_MD`, `EVP_MAC`, `EVP_KDF`) are fetched once in `PQH_init()`. Key operations create their contexts by name in pqhybrid's library context (`EVP_PKEY_CTX_new_from_name`, `EVP_DigestSignInit_ex`), whose method store caches the fetched implementations; OpenSSL has no API that creates these contexts from a prefetched `EVP_KEYMGMT`. Errors are reported through the thread's error queue between a mark set by each backend function and the end of that function, and removed there, so the application's own entries are left untouched (§13.1). The marks cost about 25 ns per call and can be compiled out with `PQH_OPENSSL_ERROR_MARKS=OFF`: OpenSSL's errors then stay in the thread's queue, as after a direct OpenSSL call, for the application to handle; failures are still logged.
 - **liboqs** (≥ 0.17.0): PQ role.
 
 ### 9.4 Adding a backend
@@ -859,7 +867,6 @@ The library exposes no interface to generate random bytes or to change their sou
 Structured as liboqs's `OQS_randombytes`, with the source fixed at build time:
 
 | `PQH_RAND_SOURCE` | Source |
-| `PQH_THREADS` | `auto` | synchronisation making `PQH_init()`/`PQH_destroy()` thread-safe: `pthread` (POSIX mutex), `c11` (C11 atomic spin lock, no threads library), or `auto` (POSIX threads if found, else C11 atomics) |
 |---|---|
 | `openssl` | `RAND_bytes_ex()` on pqhybrid's library context (OpenSSL's SP 800-90A DRBG); requires the OpenSSL backend in the build |
 | `system` | Linux: `getrandom()` (retried on `EINTR`, looped for short reads); macOS: `getentropy()` in chunks of at most 256 bytes |
@@ -896,7 +903,9 @@ The entry point is declared in a non-installed header, has hidden visibility in 
 | `PQH_BUILD_TESTS` / `PQH_BUILD_BENCHMARKS` | ON / ON | |
 | `PQH_TEST_INTEROP` | ON with tests | compile component implementations of non-selected, already-linked backends, for interop tests only (§7.4) |
 | `PQH_USE_SANITIZER` | empty | e.g. `Address;Undefined` |
+| `PQH_OPENSSL_ERROR_MARKS` | ON | OpenSSL backend: remove pqhybrid's errors from the thread's OpenSSL error queue with a mark per call (§9.3); OFF leaves them in the queue for the application |
 | `PQH_LOGGING` | OFF | compile in diagnostic logging (§13.1); off, the logging calls generate no code |
+| `PQH_THREADS` | `auto` | synchronisation making `PQH_init()`/`PQH_destroy()` thread-safe: `pthread` (POSIX mutex), `c11` (C11 atomic spin lock, no threads library), or `auto` (POSIX threads if found, else C11 atomics) |
 
 ### 11.2 Resolution
 
@@ -907,8 +916,8 @@ At configure time:
 3. For each algorithm, check that every component is available from the backend of its role, that this backend implements every capability the component's slot requires (e.g. `SEED_KEYGEN`, §7.3.2), and that every symmetric primitive is available from the symmetric backend.
    - Explicitly requested and unsatisfiable → configuration error naming the missing piece.
    - Enabled only by default → disabled with a status message.
-4. Enable exactly the components, implementation files, symmetric primitives and constructions used by enabled algorithms.
-5. Generate `pqhybrid_config.h` (version, backend macros, `PQH_ENABLE_*` per variant, component and primitive).
+4. Enable the components, implementation files, symmetric primitives and constructions: in a minimal build (`PQH_MINIMAL_BUILD`), exactly those used by its algorithms; in any other build, every component the selected backends provide, so that the conformance suite (§15) covers each of them. A backend's implementation files are always compiled; each guards its entries with the component's `PQH_COMP_ENABLED_<ID>` macro.
+5. Generate `pqhybrid_config.h` (version, backend macros `PQH_HAVE_BACKEND_<NAME>` and `PQH_<ROLE>_BACKEND_<NAME>`, `PQH_COMP_ENABLED_<ID>` per component, `PQH_ENABLE_*` per variant).
 6. Print a summary: backends and versions per role, then every variant as enabled or unavailable, with the reason.
 
 The library is installed with a CMake package config (`find_package(pqhybrid)`) and a pkg-config file.
@@ -1044,7 +1053,7 @@ Generated files carry a "do not edit" header and are committed. Their layout is 
 ## 13. Errors, memory and secrets
 
 - All internal functions return `PQH_STATUS`; backend errors are mapped to it, and backend error queues (OpenSSL) are cleared.
-- No heap allocation in hybrid code paths: temporaries are on the stack, sized by generated maximum-length constants.
+- Memory is allocated where it is needed and not otherwise (§14): objects that outlive a call (`PQH_KEM`, `PQH_SIG`, a combiner's domain separator) are on the heap; per-operation temporaries of bounded size are on the stack, sized by generated maximum-length constants. Backend libraries allocate internally as their APIs require (OpenSSL's `EVP_PKEY`, `EVP_MD_CTX` and similar objects, including the state of incremental hash contexts, §8); pqhybrid frees every such object before returning, and heap memory holding secrets with `PQH_MEM_secure_free()`.
 - Every secret temporary (component shared secrets, KDF inputs, expanded keys from seeds) is cleansed before return, on success and failure.
 - On failure, output secret buffers (`ss`, `sk`) are cleansed; no partial results are returned.
 - Constructions never branch on secret data; KEM decapsulation behaviour on invalid input (implicit rejection vs error) follows each spec exactly.
@@ -1081,6 +1090,7 @@ const char *PQH_log_level_string(PQH_LOG_LEVEL level);
 - Backend implementations resolved at compile time; component dispatch is one array lookup and one indirect call; liboqs called through its per-algorithm functions.
 - OpenSSL algorithm objects prefetched once in `PQH_init()`.
 - Component values addressed as slices of the composite buffers; no copies.
+- No unnecessary allocation: the heap holds objects whose lifetime spans calls, created once by `PQH_KEM_new()` / `PQH_SIG_new()`; the operations themselves use stack temporaries of bounded size (§13). Allocations made inside backends are the backends' own cost and are measured by the benchmarks.
 - Hashing in combiners and prehashes is incremental; inputs are not concatenated into temporary buffers.
 - Release builds use `-O3`; optional LTO; `PQH_OPT_TARGET` as in liboqs.
 - Known cost: with a byte-based API, OpenSSL rebuilds `EVP_PKEY` objects from bytes on every call. Benchmarks report key-import time separately; a prepared-key API is deferred until the numbers justify it.
@@ -1091,14 +1101,16 @@ const char *PQH_log_level_string(PQH_LOG_LEVEL level);
 
 ```
 tests/
-├── common/          test DRBG, .rsp parser, hex helpers, test macros
+├── common/          test DRBG, .rsp parser (rsp.h), hex helpers (hex.h), test macros
 ├── unit/            dispatch, metadata, encodings, slicing, config macros
-├── conformance/     component KEM/SIG suite, run against the selected backend per role
+├── conformance/     component KEM/SIG suite, run against the selected backend per role;
+│                    classical known answers; Wycheproof runner; backend-specific tests
 ├── symmetric/       hash, XOF, HMAC, HKDF, KMAC
 ├── hybrid/          per-algorithm tests
 ├── interop/         cross-backend component tests (PQH_TEST_INTEROP)
 ├── kat_regression/  deterministic-mode output hashes
 ├── vectors/         imported upstream vectors (.rsp), per construction/variant and per component
+│                    (components/wycheproof/: X25519, X448, ECDH and ECDSA P-256/384, Ed25519)
 ├── speed_kem.c  speed_sig.c
 └── CMakeLists.txt   CTest registration
 ```
@@ -1152,7 +1164,7 @@ GitHub Actions, on every PR, with one workflow file per concern in `.github/work
 | `sanitizers.yml` | ASan + UBSan, with and without `PQH_LOGGING` |
 | `valgrind.yml` | Valgrind memcheck of every unit test, with and without `PQH_LOGGING` |
 | `clang-format.yml` | clang-format 18 |
-| `repo-checks.yml` | SPDX headers; generated files up to date; `docs/ALGORITHMS.md` up to date |
+| `repo-checks.yml` | SPDX headers; function descriptions (`scripts/check_docs.py`); generated files up to date; `docs/ALGORITHMS.md` up to date |
 | `commits.yml` | DCO sign-off and Conventional Commits, for every commit and the PR title |
 
 Workflows added by later PRs:
@@ -1164,7 +1176,7 @@ Workflows added by later PRs:
 | Analysis | constant-time check; coverage |
 | Benchmarks | build + smoke run (`--duration 0.01`), no measurements kept |
 
-OpenSSL 3.5 and liboqs 0.17.0 are built from source and cached where the runner image lacks them.
+OpenSSL 3.5 and liboqs 0.17.0 are built from source and cached where the runner image lacks them: `.github/actions/openssl` builds OpenSSL 3.5.10 on Linux (Ubuntu 24.04 ships 3.0) and caches it per architecture, and uses Homebrew's `openssl@3` on macOS.
 
 ## 18. Conventions
 
@@ -1174,6 +1186,7 @@ OpenSSL 3.5 and liboqs 0.17.0 are built from source and cached where the runner 
 - DCO: `Signed-off-by` on every commit.
 - Conventional Commits for commit messages and PR titles.
 - Naming: public `PQH_*`; internal `pqh_*`; backend-specific files `<name>_<backend>.c`.
+- Every function is documented, including each input and its result: in C, a `/** ... */` comment above its definition or its header declaration with `@param` for every parameter and `@return` for every non-void function; in Python, a docstring with `Args:` and `Returns:` sections. `scripts/check_docs.py` checks it in CI, and Clang builds use `-Wdocumentation`, which rejects `@param` names that do not match the function.
 - Work goes through pull requests; only the maintainer merges to `main`. Automated contributors (e.g. Claude, acting as a collaborator account without admin rights) open and update pull requests and reply to reviews, but never merge or enable auto-merge. GitHub does not enforce this (the repository has no rulesets, branch protection or required status checks, and will not get them), so CI results are checked by the maintainer before merging and the rule is binding on automated contributors through `CLAUDE.md`.
 
 ## 19. Documentation
@@ -1284,3 +1297,4 @@ Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix
 15. Key combiners from published generic hybrid-KEM specifications (CFRG), once stable.
 16. Per-algorithm hooks (hand-written code in an algorithm's folder), only if a spec ever requires behaviour that neither a construction parameter nor a component can express.
 17. HQC: once FIPS 207 is published, confirm the 32-byte seed as the canonical private-key format and re-evaluate `SEED_KEYGEN` for HQC components (requires a backend implementing seed key generation; liboqs 0.17.0 does not).
+18. cSHAKE128/256 in the symmetric layer, if a construction needs it: OpenSSL provides `CSHAKE-128`/`CSHAKE-256` from 4.0, so the OpenSSL implementation is compiled only against OpenSSL >= 4.0 (`OPENSSL_VERSION_NUMBER >= 0x40000000L`). This needs version-dependent symmetric primitives in the backend declarations, so that algorithms using cSHAKE are disabled (§11.2, step 3) when building against OpenSSL 3.x.

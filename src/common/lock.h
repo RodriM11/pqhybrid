@@ -16,11 +16,21 @@
 typedef pthread_mutex_t pqh_lock;
 #define PQH_LOCK_INIT PTHREAD_MUTEX_INITIALIZER
 
-/* Returns 1 once the lock is held, 0 if it could not be acquired. */
+/**
+ * Acquires a lock, blocking until it is held.
+ *
+ * @param lock the lock
+ * @return 1 once the lock is held, 0 if it could not be acquired.
+ */
 static inline int pqh_lock_acquire(pqh_lock *lock) {
     return pthread_mutex_lock(lock) == 0;
 }
 
+/**
+ * Releases a lock.
+ *
+ * @param lock a lock held by the caller
+ */
 static inline void pqh_lock_release(pqh_lock *lock) {
     pthread_mutex_unlock(lock);
 }
@@ -33,12 +43,23 @@ static inline void pqh_lock_release(pqh_lock *lock) {
 typedef atomic_flag pqh_lock;
 #define PQH_LOCK_INIT ATOMIC_FLAG_INIT
 
+/**
+ * Acquires a lock, spinning until it is held.
+ *
+ * @param lock the lock
+ * @return 1, once the lock is held.
+ */
 static inline int pqh_lock_acquire(pqh_lock *lock) {
     while (atomic_flag_test_and_set_explicit(lock, memory_order_acquire)) {
     }
     return 1;
 }
 
+/**
+ * Releases a lock.
+ *
+ * @param lock a lock held by the caller
+ */
 static inline void pqh_lock_release(pqh_lock *lock) {
     atomic_flag_clear_explicit(lock, memory_order_release);
 }

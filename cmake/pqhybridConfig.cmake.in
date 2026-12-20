@@ -3,6 +3,7 @@
 @PACKAGE_INIT@
 
 include(CMakeFindDependencyMacro)
+find_dependency(OpenSSL @PQH_BACKEND_MIN_VERSION_openssl@ COMPONENTS Crypto)
 if("@PQH_THREADS_IMPL@" STREQUAL "pthread")
     find_dependency(Threads)
 endif()

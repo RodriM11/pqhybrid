@@ -16,7 +16,7 @@ invalid input listed in DESIGN.md section 12.3 is rejected with a precise error 
 
 How the tests work
 ------------------
-The real repository has no components or constructions yet, so the tests never touch it.
+The tests never touch the real repository, whose inputs change as the library grows.
 Instead, each test builds a small, self-contained repository in a temporary directory (a
 "fixture tree", class `Tree` below), runs the generator on it with `--root`, and inspects the
 files it wrote or the error it raised. The temporary directory is removed afterwards.
@@ -52,6 +52,9 @@ Valid inputs (test_empty ... test_generated_code_compiles):
     parameters), template tables and CMake data;
   - `--check` reports out-of-date and stale files, and regeneration removes stale ones;
   - docs/BACKENDS.md is generated from the backend declarations and keeps its hand-written notes;
+  - the component tables pick, per component, the entry of the backend configured for its role
+    (an #if/#elif chain when several backends implement it), and the CMake data lists the
+    components, what each backend provides and the flags each algorithm requires;
   - generated C compiles with -Wall -Wextra -Werror against the fixture's construction header.
 
 Rejected inputs (test_unknown_construction ... test_component_consistency), one test per rule of
@@ -59,7 +62,9 @@ DESIGN.md section 12.3: unknown construction or spec algorithm, wildcards, defin
 allowed, missing or unexpected definition fields, unknown components, unassignable slots,
 missing required flags, reused UNIQUE parameters (against the spec table and between
 definitions), duplicate names, more than one VARLEN_SIG component, a backend claiming a flag the
-component's standard does not define, and inconsistent component declarations.
+component's standard does not define, a backend declaring a component twice or an unknown
+symmetric primitive, an unknown hash in a HASH parameter, and inconsistent component
+declarations.
 
 Running
 -------
@@ -161,6 +166,14 @@ class Tree:
     """
 
     def __init__(self, algorithms, stages=ALL_STAGES, components=COMPONENTS, backend=BACKEND):
+        """Creates the tree and writes the selected fixture inputs and algorithms.yml.
+
+        Args:
+            algorithms: content of algorithms.yml (dedented).
+            stages: which fixture inputs to write (see ALL_STAGES).
+            components: content of components.def.
+            backend: content of the test backend's .def file.
+        """
         self.root = tempfile.mkdtemp(prefix="pqh-gen-")
         self.write("src/common/components/components.def", components)
         if "kem" in stages:
@@ -175,37 +188,80 @@ class Tree:
         self.write("algorithms.yml", textwrap.dedent(algorithms))
 
     def write(self, rel, content):
+        """Writes a file of the tree, creating its folders.
+
+        Args:
+            rel: path relative to the tree's root.
+            content: the text to write.
+        """
         path = os.path.join(self.root, rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             f.write(content)
 
     def read(self, rel):
+        """Reads a file of the tree.
+
+        Args:
+            rel: path relative to the tree's root.
+
+        Returns:
+            The file's text.
+        """
         with open(os.path.join(self.root, rel), encoding="utf-8") as f:
             return f.read()
 
     def exists(self, rel):
+        """Whether a file of the tree exists.
+
+        Args:
+            rel: path relative to the tree's root.
+
+        Returns:
+            True if it exists.
+        """
         return os.path.exists(os.path.join(self.root, rel))
 
     def run(self, *args):
-        """Runs the generator's command-line entry point on this tree; returns its exit code
-        (0: success, 1: --check found differences, 2: invalid input)."""
+        """Runs the generator's command-line entry point on this tree.
+
+        Args:
+            *args: extra command-line arguments, e.g. "--check".
+
+        Returns:
+            The exit code: 0 (success), 1 (--check found differences) or 2 (invalid input).
+        """
         return generate.main(["--root", self.root, *args])
 
     def cleanup(self):
+        """Removes the tree."""
         shutil.rmtree(self.root, ignore_errors=True)
 
 
 class GeneratorTest(unittest.TestCase):
+    """The generator tests; each builds its own fixture tree (see the module docstring)."""
     def tree(self, algorithms, **kw):
-        """Creates a fixture tree, removed automatically at the end of the test."""
+        """Creates a fixture tree, removed automatically at the end of the test.
+
+        Args:
+            algorithms: content of its algorithms.yml.
+            **kw: other arguments of Tree.
+
+        Returns:
+            The tree.
+        """
         t = Tree(algorithms, **kw)
         self.addCleanup(t.cleanup)
         return t
 
     def assertError(self, algorithms, fragment, **kw):
-        """Asserts that generating from this configuration fails with a message containing
-        `fragment`."""
+        """Asserts that generating from a configuration fails with a given message.
+
+        Args:
+            algorithms: content of algorithms.yml.
+            fragment: text the error message must contain.
+            **kw: other arguments of Tree.
+        """
         t = self.tree(algorithms, **kw)
         with self.assertRaises(generate.GenError) as cm:
             generate.outputs(t.root)
@@ -285,6 +341,50 @@ class GeneratorTest(unittest.TestCase):
         t.write("docs/BACKENDS.md", md)
         self.assertEqual(t.run(), 0)
         self.assertIn("Hand-written note.", t.read("docs/BACKENDS.md"))
+
+    def test_component_tables(self):
+        """Component tables select the entry of the backend configured for each component's role,
+        guarded by the backend macro and the component's enablement macro."""
+        t = self.tree("kem: {}\n")
+        self.assertEqual(t.run(), 0)
+        kem = t.read("src/common/component_kem/component_kem_table.c")
+        self.assertIn("#if defined(PQH_PQ_BACKEND_TESTBE) && defined(PQH_COMP_ENABLED_PQ_A)", kem)
+        self.assertIn("    [PQH_COMP_PQ_A] = &pqh_pq_testbe_pq_a,", kem)
+        self.assertIn("    [PQH_COMP_CL_X] = &pqh_classical_testbe_cl_x,", kem)
+        self.assertNotIn("PQH_COMP_PQ_B]", kem)  # no backend implements PQ_B
+        self.assertIn("pqh_comp_kem_table[PQH_KEM_COMP__COUNT + 1]", kem)
+        sig = t.read("src/common/component_sig/component_sig_table.c")
+        self.assertIn("    [PQH_COMP_PQ_S] = &pqh_pq_testbe_pq_s,", sig)
+
+    def test_component_table_two_backends(self):
+        """A component implemented by two backends gets one #if/#elif chain."""
+        t = self.tree("kem: {}\n")
+        t.write("src/common/backend/otherbe.def",
+                'PQH_BACKEND(otherbe, "Other", "2.0")\nPQH_BACKEND_KEM_IMPL(pq, PQ_A, 0)\n')
+        self.assertEqual(t.run(), 0)
+        kem = t.read("src/common/component_kem/component_kem_table.c")
+        self.assertIn("#if defined(PQH_PQ_BACKEND_OTHERBE) && defined(PQH_COMP_ENABLED_PQ_A)\n"
+                      "    [PQH_COMP_PQ_A] = &pqh_pq_otherbe_pq_a,\n"
+                      "#elif defined(PQH_PQ_BACKEND_TESTBE) && defined(PQH_COMP_ENABLED_PQ_A)\n"
+                      "    [PQH_COMP_PQ_A] = &pqh_pq_testbe_pq_a,\n#endif", kem)
+
+    def test_cmake_backend_data(self):
+        """The CMake data lists components with type and role, each backend's components per
+        role with their flags, symmetric primitives and random source, and the flags each
+        algorithm's slots require."""
+        t = self.tree("kem:\n  test_kem:\n    - TESTKEM-A-X\n")
+        self.assertEqual(t.run(), 0)
+        cm = t.read("cmake/alg_support_generated.cmake")
+        for line in ("set(PQH_COMP_TYPE_PQ_A KEM)", "set(PQH_COMP_ROLE_CL_X CLASSICAL)",
+                     "set(PQH_ALL_BACKENDS testbe)", "set(PQH_BACKEND_MIN_VERSION_testbe 1.0)",
+                     "set(PQH_BACKEND_COMPONENTS_testbe_PQ PQ_A PQ_S)",
+                     "set(PQH_BACKEND_COMPONENTS_testbe_CLASSICAL CL_X)",
+                     "set(PQH_BACKEND_FLAGS_testbe_PQ_A SEED_KEYGEN)",
+                     "set(PQH_BACKEND_SYMMETRIC_testbe SHA512 SHA3_256)",
+                     "set(PQH_BACKEND_RAND_testbe ON)",
+                     "set(PQH_ALG_REQUIRED_FLAGS_KEM_test_kem_testkem_a_x_PQ_A SEED_KEYGEN)"):
+            self.assertIn(line + "\n", cm)
+        self.assertNotIn("PQH_ALG_REQUIRED_FLAGS_KEM_test_kem_testkem_a_x_CL_X", cm)
 
     @unittest.skipIf(shutil.which("cc") is None, "no C compiler")
     def test_generated_code_compiles(self):
@@ -420,6 +520,33 @@ class GeneratorTest(unittest.TestCase):
                   label: x
                   prehash: SHA512
         """, "cannot be assigned")
+
+    def test_unknown_hash(self):
+        """A HASH parameter must name a PQH_HASH_ID, in a definition and in the spec table."""
+        self.assertError("""
+            sig:
+              test_sig:
+                - name: DEF
+                  components: [PQ_S, CL_S2]
+                  label: "DEF"
+                  prehash: MD5
+        """, "unknown hash 'MD5'")
+        t = self.tree("sig: {}\n")
+        t.write("src/sig/test_sig/construction.def",
+                SIG_CONSTRUCTION.replace("SHA512)", "SHA1)"))
+        with self.assertRaises(generate.GenError) as cm:
+            generate.outputs(t.root)
+        self.assertIn("unknown hash 'SHA1'", str(cm.exception))
+
+    def test_unknown_symmetric_primitive(self):
+        """A backend may only declare known symmetric primitives."""
+        self.assertError("kem: {}\n", "unknown symmetric primitive 'MD5'",
+                         backend=BACKEND.replace("SHA3_256)", "MD5)"))
+
+    def test_backend_component_declared_twice(self):
+        """A backend declares each component once."""
+        self.assertError("kem: {}\n", "'CL_X' declared twice",
+                         backend=BACKEND + "PQH_BACKEND_KEM_IMPL(classical, CL_X, 0)\n")
 
     def test_backend_flag_beyond_standard(self):
         """A backend may not claim a flag the component's standard does not define."""

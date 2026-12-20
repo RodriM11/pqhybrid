@@ -10,6 +10,10 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         -Wall -Wextra -Wpedantic -Wshadow -Wstrict-prototypes -Wmissing-prototypes
         -Wformat=2 -Wundef -Wcast-qual -Wvla
         $<$<CONFIG:Release>:-O3>)
+    if(CMAKE_C_COMPILER_ID MATCHES "Clang")
+        # Doc comments must name the parameters of the function they document (CONTRIBUTING.md).
+        target_compile_options(pqh_compile_options INTERFACE -Wdocumentation)
+    endif()
     if(PQH_WERROR)
         target_compile_options(pqh_compile_options INTERFACE -Werror)
     endif()

@@ -18,6 +18,7 @@ include(GNUInstallDirs)
 
 include(options)
 include(compiler)
+include(backends)
 include(alg_support)
 
 configure_file(cmake/pqhybrid_config.h.cmake

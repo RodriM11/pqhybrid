@@ -14,7 +14,11 @@
 #define PQH_INTERNAL
 #endif
 
-/* 1 once PQH_init() has succeeded and until PQH_destroy(), 0 otherwise. */
+/**
+ * Whether the library is initialised.
+ *
+ * @return 1 once PQH_init() has succeeded and until PQH_destroy(), 0 otherwise.
+ */
 PQH_INTERNAL int pqh_is_initialized(void);
 
 #endif /* PQH_COMMON_INTERNAL_H */

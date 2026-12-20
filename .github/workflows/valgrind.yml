@@ -38,12 +38,21 @@ jobs:
           curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
             -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
           bash /tmp/checkout.sh
+      - name: OpenSSL
+        uses: ./.github/actions/openssl
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPQH_WERROR=ON -DPQH_LOGGING=${{ matrix.logging }}
       - name: Build
         run: cmake --build build
       - name: Run unit tests under Valgrind
         run: |
+          vg="valgrind --quiet --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite"
           for t in build/tests/test_*; do
-            valgrind --quiet --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite "$t"
+            if [ "$(basename "$t")" = test_wycheproof ]; then
+              for f in tests/vectors/components/wycheproof/*.rsp; do
+                $vg "$t" "$f"
+              done
+            else
+              $vg "$t"
+            fi
           done

@@ -34,7 +34,8 @@ before changing code; when a change conflicts with it, propose the change to the
 
 - `python3 scripts/generate.py` after any change to `algorithms.yml` or a `.def` file; commit
   the generated files.
-- `scripts/format.sh --check` (clang-format 18), `scripts/check_spdx.sh`.
+- `scripts/format.sh --check` (clang-format 18), `scripts/check_spdx.sh`,
+  `python3 scripts/check_docs.py`.
 - Build with `-DPQH_WERROR=ON` and run `ctest`; for security-relevant code also the ASan/UBSan
   and Valgrind configurations used in `.github/workflows/sanitizers.yml` and `valgrind.yml`.
 - Regenerate `docs/ALGORITHMS.md` with `build/tools/pqh_info --markdown` when algorithms change.
@@ -43,8 +44,19 @@ before changing code; when a change conflicts with it, propose the change to the
 
 - C11; public identifiers `PQH_*`, internal `pqh_*`; backend files `<name>_<backend>.c` in a
   `<backend>/` folder.
-- No algorithm-specific public API; no public randomness API; no heap allocation in hybrid code
-  paths; cleanse every secret temporary.
+- No algorithm-specific public API; no public randomness API; no unnecessary allocation
+  (heap for objects that outlive a call, stack for bounded per-operation temporaries;
+  docs/DESIGN.md, sections 13-14); cleanse every secret temporary.
+- Every function is documented: what it does, each input and output, and its result.
+  - C: a `/** ... */` comment directly above its definition, or above its declaration in a
+    header, with `@param` (`@param[out]`, `@param[in,out]`) for every parameter and `@return`
+    for every non-void function, stating units, lengths, NULL handling and the status codes it
+    returns. One comment may cover a group of header declarations with the same parameters.
+  - Python: a docstring with `Args:` (every parameter) and `Returns:` (when a value is
+    returned).
+  - Tests and static helpers included; `main` is described by the file's header comment.
+    `scripts/check_docs.py` checks it; Clang builds add `-Wdocumentation`, which rejects
+    `@param` names that do not match the function.
 - Log through `pqh_log_{error,warn,info,debug}` (docs/DESIGN.md, section 13.1), never with
   secret data, messages, contexts or signatures as arguments, and never on paths whose timing
   must not depend on secrets. Every backend maps its errors to log records where they become a

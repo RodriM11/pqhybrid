@@ -18,12 +18,31 @@ static size_t last_ctx_len = 0;
 static const uint8_t *last_ctx = NULL;
 static int calls = 0;
 
+/**
+ * Fake key generation: fixed keys.
+ *
+ * @param[out] pk public key
+ * @param[out] sk secret key
+ * @return PQH_SUCCESS.
+ */
 static PQH_STATUS fake_keypair(uint8_t *pk, uint8_t *sk) {
     memset(pk, 0x11, 8);
     memset(sk, 0x22, 8);
     return PQH_SUCCESS;
 }
 
+/**
+ * Fake signing: records the context passed and writes a fixed 10-byte signature.
+ *
+ * @param[out] sig signature
+ * @param[out] sig_len 10, or SIG_MAX + 1 when overlong_next is set
+ * @param m message (unused)
+ * @param mlen message length (unused)
+ * @param ctx context, recorded in last_ctx
+ * @param ctxlen context length, recorded in last_ctx_len
+ * @param sk secret key (unused)
+ * @return PQH_ERROR when fail_next is set, PQH_SUCCESS otherwise.
+ */
 static PQH_STATUS fake_sign(uint8_t *sig, size_t *sig_len, const uint8_t *m, size_t mlen,
                             const uint8_t *ctx, size_t ctxlen, const uint8_t *sk) {
     (void)m;
@@ -37,6 +56,18 @@ static PQH_STATUS fake_sign(uint8_t *sig, size_t *sig_len, const uint8_t *m, siz
     return fail_next ? PQH_ERROR : PQH_SUCCESS;
 }
 
+/**
+ * Fake verification: records the context passed and accepts exactly the fixed signature.
+ *
+ * @param m message (unused)
+ * @param mlen message length (unused)
+ * @param sig signature
+ * @param sig_len signature length
+ * @param ctx context, recorded in last_ctx
+ * @param ctxlen context length, recorded in last_ctx_len
+ * @param pk public key (unused)
+ * @return PQH_SUCCESS for the fixed signature, PQH_ERR_VERIFY otherwise.
+ */
 static PQH_STATUS fake_verify(const uint8_t *m, size_t mlen, const uint8_t *sig, size_t sig_len,
                               const uint8_t *ctx, size_t ctxlen, const uint8_t *pk) {
     (void)m;
@@ -79,6 +110,7 @@ static const PQH_SIG without_ctx = {
 static const uint8_t msg[] = "message";
 static const uint8_t ctx[256] = {1};
 
+/* Algorithm enumeration of the (empty) generated table. */
 static void test_enumeration(void) {
     CHECK_EQ_INT(PQH_SIG_alg_count(), pqh_sig_template_count);
     CHECK(PQH_SIG_alg_identifier(PQH_SIG_alg_count()) == NULL);
@@ -87,6 +119,7 @@ static void test_enumeration(void) {
     CHECK(PQH_SIG_new(NULL) == NULL);
 }
 
+/* Context-string rules of PQH_SIG_sign() and PQH_SIG_verify(). */
 static void test_ctx_rules(void) {
     uint8_t pk[8], sk[8], sig[SIG_MAX];
     size_t sig_len;
@@ -135,6 +168,7 @@ static void test_ctx_rules(void) {
     PQH_SIG_free(n);
 }
 
+/* Argument checks, cleansing on failure and signature-length checks. */
 static void test_failures(void) {
     uint8_t pk[8], sk[8], sig[SIG_MAX];
     size_t sig_len;

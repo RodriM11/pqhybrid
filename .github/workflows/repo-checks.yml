@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# Repository checks: SPDX headers, generated files and generated documentation up to date.
+# Repository checks: SPDX headers, function descriptions, generated files and generated
+# documentation up to date.
 
 name: Repository checks
 
@@ -35,6 +36,20 @@ jobs:
       - name: Check SPDX headers
         run: scripts/check_spdx.sh
 
+  descriptions:
+    name: Function descriptions
+    runs-on: ubuntu-24.04
+    steps:
+      # The repository uses SHA-256 object IDs: .github/scripts/checkout.sh clones it with that
+      # object format explicitly (actions/checkout is not used).
+      - name: Check out (SHA-256 repository)
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
+            -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
+          bash /tmp/checkout.sh
+      - name: Check that every function has a description
+        run: python3 scripts/check_docs.py
+
   generated:
     name: Generated files up to date
     runs-on: ubuntu-24.04
@@ -64,6 +79,8 @@ jobs:
           curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
             -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
           bash /tmp/checkout.sh
+      - name: OpenSSL
+        uses: ./.github/actions/openssl
       - name: Build pqh_info
         run: |
           cmake -S . -B build -G Ninja -DPQH_BUILD_TESTS=OFF

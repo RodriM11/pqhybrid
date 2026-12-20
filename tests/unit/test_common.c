@@ -17,12 +17,19 @@
 
 #define N_THREADS 8
 
+/**
+ * Thread body: one PQH_init() call.
+ *
+ * @param arg PQH_STATUS receiving the result
+ * @return NULL.
+ */
 static void *init_thread(void *arg) {
     PQH_STATUS *ret = arg;
     *ret = PQH_init();
     return NULL;
 }
 
+/* Concurrent PQH_init() calls all succeed and initialise once. */
 static void test_concurrent_init(void) {
     pthread_t threads[N_THREADS];
     PQH_STATUS rets[N_THREADS];
@@ -39,6 +46,7 @@ static void test_concurrent_init(void) {
 }
 #endif
 
+/* PQH_init() is idempotent and PQH_destroy() undoes it. */
 static void test_init(void) {
     CHECK(!pqh_is_initialized());
     CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
@@ -49,10 +57,12 @@ static void test_init(void) {
     PQH_destroy(); /* destroying twice is harmless */
 }
 
+/* PQH_version() matches the configured version. */
 static void test_version(void) {
     CHECK(strcmp(PQH_version(), PQH_VERSION_TEXT) == 0);
 }
 
+/* PQH_MEM_cleanse() and PQH_MEM_secure_free() clear memory and accept NULL. */
 static void test_mem(void) {
     unsigned char buf[64];
     unsigned char *heap;

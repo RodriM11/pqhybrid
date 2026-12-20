@@ -61,7 +61,15 @@ PQH_STATUS PQH_SIG_keypair(const PQH_SIG *sig, uint8_t *pk, uint8_t *sk) {
     return ret;
 }
 
-/* Context-string rules (docs/DESIGN.md, section 5.3), checked before any cryptographic work. */
+/**
+ * Context-string rules (docs/DESIGN.md, section 5.3), checked before any cryptographic work.
+ *
+ * @param sig algorithm
+ * @param ctx context string; may be NULL if ctx_len is 0
+ * @param ctx_len context length; 0 means no context
+ * @return PQH_SUCCESS; PQH_ERR_UNSUPPORTED for a non-empty context on an algorithm without
+ *         context support; PQH_ERR_INVALID_ARG for a NULL or too long context.
+ */
 static PQH_STATUS check_ctx(const PQH_SIG *sig, const uint8_t *ctx, size_t ctx_len) {
     if (ctx_len == 0) {
         return PQH_SUCCESS;

@@ -22,7 +22,7 @@ env:
 
 jobs:
   build-test:
-    name: ${{ matrix.os }} / ${{ matrix.cc }} / shared=${{ matrix.shared }} / threads=${{ matrix.threads }} / logging=${{ matrix.logging }}
+    name: ${{ matrix.os }} / ${{ matrix.cc }} / shared=${{ matrix.shared }} / threads=${{ matrix.threads }} / logging=${{ matrix.logging }} / error-marks=${{ matrix.err_marks || 'ON' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -53,6 +53,12 @@ jobs:
             shared: "ON"
             threads: auto
             logging: "ON"
+          - os: ubuntu-24.04
+            cc: gcc
+            shared: "OFF"
+            threads: auto
+            logging: "ON"
+            err_marks: "OFF"
     steps:
       - name: Install dependencies
         run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml
@@ -63,8 +69,10 @@ jobs:
           curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
             -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
           bash /tmp/checkout.sh
+      - name: OpenSSL
+        uses: ./.github/actions/openssl
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DPQH_THREADS=${{ matrix.threads }} -DPQH_LOGGING=${{ matrix.logging }} -DPQH_WERROR=ON
+        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DPQH_THREADS=${{ matrix.threads }} -DPQH_LOGGING=${{ matrix.logging }} -DPQH_OPENSSL_ERROR_MARKS=${{ matrix.err_marks || 'ON' }} -DPQH_WERROR=ON
       - name: Build
         run: cmake --build build
       - name: Test
@@ -74,4 +82,36 @@ jobs:
           cmake --install build --prefix "$RUNNER_TEMP/prefix"
           cmake -S tests/install -B build-consumer -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/prefix"
           cmake --build build-consumer
-          LD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib" DYLD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib" build-consumer/consumer
+          LD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" DYLD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib" build-consumer/consumer
+
+  # OpenSSL 3.5 is the minimum: configuring against the runner's OpenSSL 3.0 must fail, and the
+  # headers of OpenSSL 3.0 must be refused by the compiler.
+  openssl-minimum:
+    name: rejects OpenSSL 3.0
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install dependencies
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml libssl-dev
+      # The repository uses SHA-256 object IDs: .github/scripts/checkout.sh clones it with that
+      # object format explicitly (actions/checkout is not used).
+      - name: Check out (SHA-256 repository)
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
+            -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
+          bash /tmp/checkout.sh
+      - name: Configure against OpenSSL 3.0
+        run: |
+          if cmake -S . -B build -G Ninja > configure.log 2>&1; then
+            cat configure.log
+            echo "configure succeeded with OpenSSL $(openssl version)"
+            exit 1
+          fi
+          grep -q "OpenSSL 3.5.0 or later is required" configure.log
+      - name: Compile against OpenSSL 3.0 headers
+        run: |
+          echo '#include "common/backend/openssl_helpers.h"' > check.c
+          if cc -fsyntax-only -Iinclude -Isrc -DPQH_OPENSSL_MIN_VERSION_NUMBER=0x30500000L -DPQH_OPENSSL_MIN_VERSION_TEXT='"3.5.0"' check.c 2> compile.log; then
+            echo "compiled against OpenSSL 3.0 headers"
+            exit 1
+          fi
+          grep -q "requires OpenSSL 3.5 or later" compile.log

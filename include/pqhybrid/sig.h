@@ -39,44 +39,95 @@ typedef struct PQH_SIG {
     /* clang-format on */
 } PQH_SIG;
 
-/** Returns a new object for the named algorithm, or NULL if unknown, not enabled in this build,
- *  or if the library is not initialised. */
+/**
+ * Creates an object for a signature algorithm, selected by name.
+ *
+ * @param method_name algorithm name, as listed by PQH_SIG_alg_identifier()
+ * @return A new object, to be freed with PQH_SIG_free(); NULL if the name is NULL, unknown or not
+ *         enabled in this build, if the library is not initialised, or if memory is exhausted.
+ */
 PQH_API PQH_SIG *PQH_SIG_new(const char *method_name);
 
-/** Frees an object returned by PQH_SIG_new(). NULL is a no-op. */
+/**
+ * Frees an object returned by PQH_SIG_new().
+ *
+ * @param sig the object; NULL is a no-op
+ */
 PQH_API void PQH_SIG_free(PQH_SIG *sig);
 
-/** Generates a key pair. pk and sk must hold length_public_key and length_secret_key bytes. */
+/**
+ * Generates a key pair.
+ *
+ * @param sig algorithm
+ * @param[out] pk public key, length_public_key bytes
+ * @param[out] sk secret key, length_secret_key bytes; cleansed on failure
+ * @return PQH_SUCCESS; PQH_ERR_INVALID_ARG for a NULL argument; PQH_ERROR if generation fails.
+ */
 PQH_API PQH_STATUS PQH_SIG_keypair(const PQH_SIG *sig, uint8_t *pk, uint8_t *sk);
 
 /**
- * Signs msg with sk under the context string ctx. signature must hold length_signature bytes;
- * the actual length is stored in *signature_len.
+ * Signs a message under a context string.
  *
- * ctx_len == 0 means no context (ctx may then be NULL). A non-empty context is rejected with
- * PQH_ERR_UNSUPPORTED by algorithms that do not support contexts, and with PQH_ERR_INVALID_ARG
- * if longer than length_ctx_str_max or if ctx is NULL. On any failure, no signature is
- * produced: *signature_len is 0 and the signature buffer is cleansed.
+ * A context of length 0 means no context. A non-empty context is rejected with
+ * PQH_ERR_UNSUPPORTED by algorithms without context support (length_ctx_str_max == 0). On any
+ * failure no signature is produced: *signature_len is 0 and the signature buffer is cleansed.
+ *
+ * @param sig algorithm
+ * @param[out] signature signature, at most length_signature bytes
+ * @param[out] signature_len actual signature length
+ * @param msg message; may be NULL if msg_len is 0
+ * @param msg_len message length
+ * @param ctx context string; may be NULL if ctx_len is 0
+ * @param ctx_len context length, at most length_ctx_str_max
+ * @param sk secret key, length_secret_key bytes
+ * @return PQH_SUCCESS; PQH_ERR_INVALID_ARG for a NULL argument or a context that is too long;
+ *         PQH_ERR_UNSUPPORTED for a context the algorithm cannot take; PQH_ERROR if signing
+ *         fails.
  */
 PQH_API PQH_STATUS PQH_SIG_sign(const PQH_SIG *sig, uint8_t *signature, size_t *signature_len,
                                 const uint8_t *msg, size_t msg_len, const uint8_t *ctx,
                                 size_t ctx_len, const uint8_t *sk);
 
 /**
- * Verifies signature on msg under the context string ctx with pk. Context rules as for
- * PQH_SIG_sign(). Returns PQH_SUCCESS only for a valid signature.
+ * Verifies a signature on a message under a context string. Context rules as for PQH_SIG_sign().
+ *
+ * @param sig algorithm
+ * @param msg message; may be NULL if msg_len is 0
+ * @param msg_len message length
+ * @param signature signature to verify
+ * @param signature_len its length; outside [1, length_signature] it fails to verify
+ * @param ctx context string; may be NULL if ctx_len is 0
+ * @param ctx_len context length
+ * @param pk signer's public key, length_public_key bytes
+ * @return PQH_SUCCESS only for a valid signature; PQH_ERR_VERIFY for an invalid one;
+ *         PQH_ERR_INVALID_ARG or PQH_ERR_UNSUPPORTED as for PQH_SIG_sign(); PQH_ERROR for an
+ *         internal failure.
  */
 PQH_API PQH_STATUS PQH_SIG_verify(const PQH_SIG *sig, const uint8_t *msg, size_t msg_len,
                                   const uint8_t *signature, size_t signature_len,
                                   const uint8_t *ctx, size_t ctx_len, const uint8_t *pk);
 
-/** Number of signature algorithms enabled in this build. */
+/**
+ * Number of signature algorithms enabled in this build.
+ *
+ * @return The count; PQH_SIG_alg_identifier() accepts indices below it.
+ */
 PQH_API size_t PQH_SIG_alg_count(void);
 
-/** Name of the i-th enabled signature algorithm, or NULL if i >= PQH_SIG_alg_count(). */
+/**
+ * Name of an enabled signature algorithm.
+ *
+ * @param i index, below PQH_SIG_alg_count()
+ * @return The name (static string), or NULL if i is out of range.
+ */
 PQH_API const char *PQH_SIG_alg_identifier(size_t i);
 
-/** 1 if the named algorithm is enabled in this build, 0 otherwise. */
+/**
+ * Whether a signature algorithm is enabled in this build.
+ *
+ * @param method_name algorithm name; NULL gives 0
+ * @return 1 if enabled, 0 otherwise.
+ */
 PQH_API int PQH_SIG_alg_is_enabled(const char *method_name);
 
 #ifdef __cplusplus

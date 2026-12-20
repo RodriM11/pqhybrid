@@ -7,6 +7,7 @@ includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
 Name: pqhybrid
 Description: Hybrid post-quantum KEMs and signatures
 Version: @PROJECT_VERSION@
+Requires.private: @PQH_PC_REQUIRES_PRIVATE@
 Libs: -L${libdir} -lpqhybrid
 Libs.private: @PQH_PC_LIBS_PRIVATE@
 Cflags: -I${includedir}

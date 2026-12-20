@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * What the OpenSSL backend provides (docs/DESIGN.md, section 9.2):
+ *
+ *   PQH_BACKEND(name, "display name", "minimum version")
+ *   PQH_BACKEND_KEM_IMPL(role, component ID, flags supported)
+ *   PQH_BACKEND_SIG_IMPL(role, component ID, flags supported)
+ *   PQH_BACKEND_SYMMETRIC(primitive, ...)
+ *   PQH_BACKEND_RAND()                       usable as PQH_RAND_SOURCE
+ *
+ * Implementations: src/common/component_{kem,sig}/classical/openssl/, and
+ * src/common/symmetric/{digest,kdf}/openssl/.
+ */
+
+PQH_BACKEND(openssl, "OpenSSL", "3.5.0")
+
+/*                   role       ID         flags supported (section 7.3.2) */
+PQH_BACKEND_KEM_IMPL(classical, X25519,    SEED_KEYGEN)
+PQH_BACKEND_KEM_IMPL(classical, X448,      SEED_KEYGEN)
+PQH_BACKEND_KEM_IMPL(classical, ECDH_P256, 0)
+PQH_BACKEND_KEM_IMPL(classical, ECDH_P384, 0)
+
+PQH_BACKEND_SIG_IMPL(classical, ED25519,           SEED_KEYGEN)
+PQH_BACKEND_SIG_IMPL(classical, ECDSA_P256_SHA256, 0)
+PQH_BACKEND_SIG_IMPL(classical, ECDSA_P384_SHA384, 0)
+
+PQH_BACKEND_SYMMETRIC(SHA256, SHA384, SHA512, SHA3_256, SHA3_384, SHA3_512, SHAKE128, SHAKE256)
+PQH_BACKEND_SYMMETRIC(HMAC, HKDF, KMAC128, KMAC256)
+
+PQH_BACKEND_RAND()
