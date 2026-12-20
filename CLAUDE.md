@@ -31,7 +31,7 @@ before changing code; when a change conflicts with it, propose the change to the
   the generated files.
 - `scripts/format.sh --check` (clang-format 18), `scripts/check_spdx.sh`.
 - Build with `-DPQH_WERROR=ON` and run `ctest`; for security-relevant code also the ASan/UBSan
-  and Valgrind configurations used in `.github/workflows/ci.yml`.
+  and Valgrind configurations used in `.github/workflows/sanitizers.yml` and `valgrind.yml`.
 - Regenerate `docs/ALGORITHMS.md` with `build/tools/pqh_info --markdown` when algorithms change.
 
 ## Code

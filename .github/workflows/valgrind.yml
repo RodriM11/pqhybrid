@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: Apache-2.0
+# Run every unit test under Valgrind memcheck.
+
+name: Valgrind
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: valgrind-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REPO: ${{ github.repository }}
+  TOKEN: ${{ github.token }}
+  REF: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  memcheck:
+    name: Valgrind memcheck
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install dependencies
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml valgrind
+      # The repository uses SHA-256 object IDs: .github/scripts/checkout.sh clones it with that
+      # object format explicitly (actions/checkout is not used).
+      - name: Check out (SHA-256 repository)
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
+            -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
+          bash /tmp/checkout.sh
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPQH_WERROR=ON
+      - name: Build
+        run: cmake --build build
+      - name: Run unit tests under Valgrind
+        run: |
+          for t in build/tests/test_*; do
+            valgrind --quiet --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite "$t"
+          done
