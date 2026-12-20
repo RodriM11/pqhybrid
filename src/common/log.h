@@ -23,7 +23,8 @@
 #include "internal.h"
 
 #if defined(__GNUC__) || defined(__clang__)
-#define PQH_PRINTF_FORMAT(fmt_index, first_arg) __attribute__((format(printf, fmt_index, first_arg)))
+#define PQH_PRINTF_FORMAT(fmt_index, first_arg)                                                    \
+    __attribute__((format(printf, fmt_index, first_arg)))
 #else
 #define PQH_PRINTF_FORMAT(fmt_index, first_arg)
 #endif
@@ -62,8 +63,8 @@ static inline void pqh_log_format_check(const char *format, ...) {
 #endif
 
 #define pqh_log_error(component, ...) PQH_LOG_AT(PQH_LOG_ERROR, component, __VA_ARGS__)
-#define pqh_log_warn(component, ...) PQH_LOG_AT(PQH_LOG_WARN, component, __VA_ARGS__)
-#define pqh_log_info(component, ...) PQH_LOG_AT(PQH_LOG_INFO, component, __VA_ARGS__)
+#define pqh_log_warn(component, ...)  PQH_LOG_AT(PQH_LOG_WARN, component, __VA_ARGS__)
+#define pqh_log_info(component, ...)  PQH_LOG_AT(PQH_LOG_INFO, component, __VA_ARGS__)
 #define pqh_log_debug(component, ...) PQH_LOG_AT(PQH_LOG_DEBUG, component, __VA_ARGS__)
 
 #endif /* PQH_COMMON_LOG_H */
