@@ -606,6 +606,7 @@ Where a pinned spec requires a particular encoding, the component's format is th
 | ECDSA P-256/384 | SEC1 uncompressed point, checked on the curve | fixed-length big-endian scalar in [1, n−1]¹ | DER, variable length; only the canonical encoding verifies | — |
 | Ed25519 | raw (32) | raw seed (32) | raw (64) | — |
 | ML-KEM / ML-DSA | FIPS 203 / 204 | per pinned spec (seed or expanded)¹ | FIPS 203 / 204 | FIPS 203 |
+| SLH-DSA (SHA2 / SHAKE, 128/192/256, s/f) | FIPS 205: `PK.seed ‖ PK.root` (2n) | FIPS 205: `SK.seed ‖ SK.prf ‖ PK.seed ‖ PK.root` (4n) | FIPS 205, pure SLH-DSA | — |
 | HQC-1 / HQC-3 / HQC-5 | ek: 2241 / 4514 / 7237 | 32-byte seed, as in liboqs 0.17.0 (FIPS 207 pending) | 4433 / 8978 / 14421 | 32 |
 
 ¹ Final choice fixed when each construction's spec version is pinned. The classical components implemented so far use fixed-length scalars; a construction whose spec stores the classical private key in another form (e.g. an RFC 5915 `ECPrivateKey`) gets its own component ID or converts in the construction.
@@ -649,8 +650,8 @@ Constructions use the family to assign a definition's components to slots: `tls_
 
 | Flag | Meaning | Components in v1 | Required by |
 |---|---|---|---|
-| `SEED_KEYGEN` | The component's standard defines deterministic key generation from a fixed-length seed, and pqhybrid exposes it internally as `keypair_from_seed(seed, pk, sk)` with `seed_len` bytes of seed | ML-KEM (64-byte `d ‖ z`, FIPS 203), ML-DSA (32-byte ξ, FIPS 204), X25519 / X448 (the private key itself), Ed25519 (the 32-byte private key of RFC 8032) | X-Wing (both slots: the secret key is a seed expanded into both component keys); LAMPS composite KEM and signatures (PQ slot), where the pinned spec stores the PQ private key in seed form† |
-| `CTX_STR` | The signature component accepts a context string natively, and binds it into the signature (FIPS 204: up to 255 bytes) | ML-DSA | LAMPS composite signatures (PQ slot): the construction passes its label to ML-DSA as context |
+| `SEED_KEYGEN` | The component's standard defines deterministic key generation from a fixed-length seed, and pqhybrid exposes it internally as `keypair_from_seed(seed, pk, sk)` with `seed_len` bytes of seed | ML-KEM (64-byte `d ‖ z`, FIPS 203), ML-DSA (32-byte ξ, FIPS 204), SLH-DSA (`SK.seed ‖ SK.prf ‖ PK.seed`, 3n bytes, the inputs of `slh_keygen_internal`, FIPS 205), X25519 / X448 (the private key itself), Ed25519 (the 32-byte private key of RFC 8032) | X-Wing (both slots: the secret key is a seed expanded into both component keys); LAMPS composite KEM and signatures (PQ slot), where the pinned spec stores the PQ private key in seed form† |
+| `CTX_STR` | The signature component accepts a context string natively, and binds it into the signature (FIPS 204 / 205: up to 255 bytes) | ML-DSA, SLH-DSA | LAMPS composite signatures (PQ slot): the construction passes its label to ML-DSA as context |
 | `VARLEN_SIG` | The component's signature length varies from one signature to another, between `sig_min_len` and `sig_max_len` | ECDSA (DER encoding, §7.2) | Any signature construction concatenating components without length prefixes: the generator allows at most one `VARLEN_SIG` component per algorithm, and only in the last position of the wire order, so that its length is the remainder of the composite signature. `verify` accepts composite lengths in the resulting range |
 
 Components without `CTX_STR` return `PQH_ERR_UNSUPPORTED` when given a non-empty context, rather than ignoring it. NIST-curve ECDH and ECDSA keys have no standard seed form, so they do not carry `SEED_KEYGEN`. Nor does HQC: its secret key is a 32-byte seed from which decapsulation expands the key pair, but the current HQC specification defines no key generation taking a caller-supplied seed, and liboqs 0.17.0 does not provide one (`OQS_KEM_hqc_*_keypair_derand` returns an error and the keypair seed length is 0). No v1 construction needs it (§21.3).
@@ -662,9 +663,11 @@ Components without `CTX_STR` return `PQH_ERR_UNSUPPORTED` when given a non-empty
 | Level | Declared in | Checked by | Effect |
 |---|---|---|---|
 | Algorithm | `flags` in `components.def` | The generator and the generated `_Static_assert`s | An algorithm whose component, by its standard, cannot have a flag its slot requires is rejected, whatever the backend |
-| Backend | Each backend's `.def` file, CMake module and implementation files, per component (e.g. liboqs 0.17.0 provides seed key generation for ML-KEM through `OQS_KEM_ml_kem_*_keypair_derand` with a 64-byte seed, but neither for HQC nor for ML-DSA, whose public API has no seeded key generation; OpenSSL 3.5 provides it for ML-KEM and ML-DSA through the `seed` key-generation parameter; context strings in liboqs's and OpenSSL's ML-DSA) | Configure time (§11.2) | An algorithm is available only if the backend selected for each component's role implements every flag its slot requires |
+| Backend | Each backend's `.def` file, CMake module and implementation files, per component (e.g. liboqs 0.17.0 provides seed key generation for ML-KEM through `OQS_KEM_ml_kem_*_keypair_derand` with a 64-byte seed, but not for HQC, ML-DSA or SLH-DSA, whose public API has no seeded key generation; OpenSSL 3.5 provides it for ML-KEM, ML-DSA and SLH-DSA through the `seed` key-generation parameter; context strings in liboqs's and OpenSSL's ML-DSA and SLH-DSA) | Configure time (§11.2) | An algorithm is available only if the backend selected for each component's role implements every flag its slot requires |
 
 A consequence in v1: with the default `PQH_PQ_BACKEND=liboqs`, the constructions whose PQ signature slot requires `SEED_KEYGEN` (LAMPS composite signatures) are unavailable, since liboqs 0.17.0 lacks ML-DSA seed key generation; they are built with `PQH_PQ_BACKEND=openssl` (§21.3, item 19).
+
+**Flags depending on the installation.** A backend's `.def` file can mark some of the flags it supports for a component as depending on the installed library, with a fourth argument: `PQH_BACKEND_SIG_IMPL(pq, ML_DSA_65, SEED_KEYGEN | CTX_STR, SEED_KEYGEN)` declares that pqhybrid's implementation provides seed key generation when the installed library does. The backend's CMake module detects each such flag, by checking for the function in the installed headers rather than by version, and sets `PQH_<BE>_HAS_<FLAG>_<ID>`; `pqh_refine_backend_flags()` (`cmake/backend_flags.cmake`) then keeps a detected flag and passes the macro to the implementation files, which set the corresponding function pointer only under it, and removes an undetected one, so that the availability check disables the algorithms that need it. A flag is absent unless detected. `docs/BACKENDS.md` marks such flags with †. No backend declares one yet: liboqs's seeded ML-DSA key generation will be the first (§21.3, item 19).
 
 At run time, an operation a backend does not implement for a component (such as `keypair_from_seed`) has a NULL function pointer in that backend's tables, and the dispatch returns `PQH_ERR_UNSUPPORTED`. The configure-time check prevents any enabled algorithm from needing such an operation, so this path is a safeguard, not a behaviour users see.
 
@@ -826,7 +829,7 @@ In v1, OpenSSL (≥ 3.5) is the only classical and symmetric backend, and one of
 | Helpers | `src/common/backend/<name>_helpers.{h,c}` | init/cleanup, test-RNG hook, shared conversion code |
 | Implementations | `component_{kem,sig}/<role>/<name>/`, `symmetric/digest/<name>/`, `symmetric/kdf/<name>/` | component implementation entries (§7.4); one file per symmetric primitive provided |
 
-Availability is declared once, in the backend's `.def` file, and refined at configure time against the installed library: the OpenSSL version, and liboqs's `oqsconfig.h` (`OQS_ENABLE_KEM_*` and `OQS_ENABLE_SIG_*` macros, since liboqs can be built with a subset of its algorithms).
+Availability is declared once, in the backend's `.def` file, and refined at configure time against the installed library: the OpenSSL version, liboqs's `oqsconfig.h` (`OQS_ENABLE_KEM_*` and `OQS_ENABLE_SIG_*` macros, since liboqs can be built with a subset of its algorithms), and the flags marked as depending on the installation (§7.3.2).
 
 ```c
 /* src/common/backend/liboqs.def */
@@ -837,18 +840,20 @@ PQH_BACKEND_KEM_IMPL(pq, ML_KEM_768,  SEED_KEYGEN)
 PQH_BACKEND_KEM_IMPL(pq, ML_KEM_1024, SEED_KEYGEN)
 PQH_BACKEND_KEM_IMPL(pq, HQC_3,       0)
 PQH_BACKEND_SIG_IMPL(pq, ML_DSA_65,   CTX_STR)  /* no seed key generation in liboqs 0.17.0 */
+/* a flag provided only by some installations (§7.3.2): role, ID, flags, conditional flags */
+/* PQH_BACKEND_SIG_IMPL(pq, ML_DSA_65, SEED_KEYGEN | CTX_STR, SEED_KEYGEN) */
 /* … */
 ```
 
 ### 9.3 Backends in v1
 
 - **openssl** (≥ 3.5): classical, PQ (ML-KEM, ML-DSA) and symmetric roles, and the `openssl` random source. The minimum is enforced at configure time (the installation found), at compile time (an `#error` against the headers used) and in `PQH_init()` (the libcrypto loaded, which can differ from the one built against). Uses a library-owned `OSSL_LIB_CTX` with the default provider loaded, isolated from the application's default context and providers, created in `PQH_init()` and freed in `PQH_destroy()`. Digest, MAC and KDF objects (`EVP_MD`, `EVP_MAC`, `EVP_KDF`) are fetched once in `PQH_init()`. Key operations create their contexts by name in pqhybrid's library context (`EVP_PKEY_CTX_new_from_name`, `EVP_DigestSignInit_ex`), whose method store caches the fetched implementations; OpenSSL has no API that creates these contexts from a prefetched `EVP_KEYMGMT`. Errors are reported through the thread's error queue between a mark set by each backend function and the end of that function, and removed there, so the application's own entries are left untouched (§13.1). The marks cost about 25 ns per call and can be compiled out with `PQH_OPENSSL_ERROR_MARKS=OFF`: OpenSSL's errors then stay in the thread's queue, as after a direct OpenSSL call, for the application to handle; failures are still logged.
-  As PQ backend it implements ML-KEM (`EVP_PKEY_encapsulate`/`decapsulate`, seed key generation through `OSSL_PKEY_PARAM_ML_KEM_SEED`) and ML-DSA (`EVP_PKEY_sign_message_init` with the prefetched `EVP_SIGNATURE`, context strings through `OSSL_SIGNATURE_PARAM_CONTEXT_STRING`, hedged signing, seed key generation through `OSSL_PKEY_PARAM_ML_DSA_SEED`). Keys are imported per operation with `EVP_PKEY_fromdata`, which runs OpenSSL's FIPS 203 / 204 key checks; rejected peer keys are logged at DEBUG, unusable own keys at ERROR.
-- **liboqs** (≥ 0.17.0): PQ role, the default PQ backend; ML-KEM, ML-DSA and HQC. The minimum is enforced at configure time (`OQS_VERSION_TEXT` in the installed `oqsconfig.h`) and in `PQH_init()` (`OQS_version()` of the library loaded). Availability is refined from `oqsconfig.h`: a component whose `OQS_ENABLE_KEM_*`/`OQS_ENABLE_SIG_*` is off is not provided. `PQH_init()` calls `OQS_init()`, which is idempotent; `PQH_destroy()` never calls `OQS_destroy()`, which is process-wide and would affect other liboqs users. Entry points are the per-algorithm functions (`OQS_KEM_ml_kem_768_encaps`, `OQS_SIG_ml_dsa_65_sign_with_ctx_str`, …), called directly without `OQS_KEM`/`OQS_SIG` objects. liboqs reports failures as an `OQS_STATUS` without detail; each becomes a log record (component `backend/liboqs`): DEBUG for rejected peer input (an ML-KEM encapsulation key failing the FIPS 203 modulus check), ERROR otherwise (e.g. a decapsulation key failing the FIPS 203 hash check). Verification failures are `PQH_ERR_VERIFY` and are not logged. HQC decapsulation never fails (implicit rejection). liboqs 0.17.0 has no ML-DSA or HQC seed key generation (§7.3.2).
+  As PQ backend it implements ML-KEM (`EVP_PKEY_encapsulate`/`decapsulate`, seed key generation through `OSSL_PKEY_PARAM_ML_KEM_SEED`), and ML-DSA and SLH-DSA (`EVP_PKEY_sign_message_init` with the prefetched `EVP_SIGNATURE`, context strings through `OSSL_SIGNATURE_PARAM_CONTEXT_STRING`, hedged signing, seed key generation through `OSSL_PKEY_PARAM_ML_DSA_SEED` / `OSSL_PKEY_PARAM_SLH_DSA_SEED`), whose operations are shared (`sig_pq_openssl.c`) and whose parameter sets are in one file per algorithm. Keys are imported per operation with `EVP_PKEY_fromdata`, which runs OpenSSL's FIPS 203 / 204 key checks; rejected peer keys are logged at DEBUG, unusable own keys at ERROR.
+- **liboqs** (≥ 0.17.0): PQ role, the default PQ backend; ML-KEM, ML-DSA, SLH-DSA (liboqs's pure `slh_dsa_pure_*` sets) and HQC. The minimum is enforced at configure time (`OQS_VERSION_TEXT` in the installed `oqsconfig.h`) and in `PQH_init()` (`OQS_version()` of the library loaded). Availability is refined from `oqsconfig.h`: a component whose `OQS_ENABLE_KEM_*`/`OQS_ENABLE_SIG_*` is off is not provided. `PQH_init()` calls `OQS_init()`, which is idempotent; `PQH_destroy()` never calls `OQS_destroy()`, which is process-wide and would affect other liboqs users. Entry points are the per-algorithm functions (`OQS_KEM_ml_kem_768_encaps`, `OQS_SIG_ml_dsa_65_sign_with_ctx_str`, …), called directly without `OQS_KEM`/`OQS_SIG` objects. liboqs reports failures as an `OQS_STATUS` without detail; each becomes a log record (component `backend/liboqs`): DEBUG for rejected peer input (an ML-KEM encapsulation key failing the FIPS 203 modulus check), ERROR otherwise (e.g. a decapsulation key failing the FIPS 203 hash check). Verification failures are `PQH_ERR_VERIFY` and are not logged. HQC decapsulation never fails (implicit rejection). liboqs 0.17.0 has no ML-DSA or HQC seed key generation (§7.3.2).
 
 ### 9.4 Adding a backend
 
-1. Add `src/common/backend/<name>.def`, `cmake/backends/<name>.cmake` and the new value to the role option(s).
+1. Add `src/common/backend/<name>.def`, `cmake/backends/<name>.cmake` and the new value to the role option(s). A flag that only some installations provide is declared as depending on the installation and detected by the module (§7.3.2).
 2. Add `<name>_helpers.{h,c}` (init, cleanup, RNG hook).
 3. Add its component implementation files under `component_{kem,sig}/<role>/<name>/` (grouped as its API requires, §7.4) and, for the symmetric role, one file per primitive under `symmetric/digest/<name>/` and `symmetric/kdf/<name>/`, as applicable.
 4. Regenerate: the component tables, the CMake availability data and `docs/BACKENDS.md` follow from the `.def` file. Add the backend's notes to `docs/BACKENDS.md` (§19.3).
@@ -1115,7 +1120,7 @@ tests/
 ├── kat_regression/  deterministic-mode output hashes
 ├── vectors/         imported upstream vectors (.rsp), per construction/variant and per component
 │                    (components/wycheproof/: X25519, X448, ECDH and ECDSA P-256/384, Ed25519;
-│                    components/acvp/: ML-KEM, ML-DSA)
+│                    components/acvp/: ML-KEM, ML-DSA, SLH-DSA)
 ├── speed_kem.c  speed_sig.c
 └── CMakeLists.txt   CTest registration
 ```
@@ -1126,10 +1131,10 @@ tests/
 |---|---|---|
 | Symmetric | Known-answer tests; HKDF output-length limits; invalid arguments | FIPS 180-4 / 202 examples, RFC 4231, RFC 5869, SP 800-185 |
 | Classical components | Sizes, round trip, known answers, invalid points/keys/signatures | RFC 7748, RFC 8032, Wycheproof |
-| PQ components | Sizes, round trip, tampered inputs (implicit rejection for ML-KEM and HQC); ML-KEM key generation from seed, decapsulation including implicit rejection, encapsulation- and decapsulation-key checks; ML-DSA key generation from seed (backends with `SEED_KEYGEN`) and verification of pure ML-DSA with contexts. ML-DSA signature generation is hedged and has no known-answer test. HQC has no published vectors yet: round trips and tampering only | NIST ACVP vectors (ACVP-Server `gen-val/json-files`) |
+| PQ components | Sizes, round trip, tampered inputs (implicit rejection for ML-KEM and HQC); ML-KEM key generation from seed, decapsulation including implicit rejection, encapsulation- and decapsulation-key checks; ML-DSA and SLH-DSA key generation from seed (backends with `SEED_KEYGEN`) and verification of pure ML-DSA and SLH-DSA with contexts. Their signature generation is hedged and has no known-answer test. Signature tampering flips every byte of a signature up to 1024 bytes, and the first and last 256 bytes and 512 spread over the rest for longer (SLH-DSA) signatures. HQC has no published vectors yet: round trips and tampering only | NIST ACVP vectors (ACVP-Server `gen-val/json-files`) |
 | Hybrid variants | Published decapsulation/verification vectors; round trips; tampering each component's part of ct/sig/pk separately (decaps must give the spec's rejection behaviour; verify must fail); truncated/extended signatures; non-empty context handling | Vectors published with the pinned spec versions |
 | Regression KATs | Deterministic-mode keygen/encaps/decaps and keygen/sign/verify per variant; SHA-256 of the outputs compared with a committed value per (variant, backend configuration) | Generated in-tree |
-| Interop | ML-KEM and ML-DSA through liboqs and OpenSSL in one binary: identical ML-KEM keys from one seed; ciphertexts from one decapsulated by the other, also with implicit rejection; signatures from one verified by the other, with and without context | — |
+| Interop | ML-KEM, ML-DSA and SLH-DSA through liboqs and OpenSSL in one binary: identical ML-KEM keys from one seed; ciphertexts from one decapsulated by the other, also with implicit rejection; signatures from one verified by the other, with and without context | — |
 
 Variants without published vectors (e.g. the HQC groups of draft-preussmattsson-tls-hqckem) are marked experimental and covered by component vectors, round trips, tampering and regression KATs.
 
@@ -1137,12 +1142,12 @@ Variants without published vectors (e.g. the HQC groups of draft-preussmattsson-
 
 Importers in `scripts/vectors/` convert upstream formats into a simple `key = hex` `.rsp` format read by the C tests. Each `.rsp` file starts with a header recording its source URL, upstream commit or version and the SHA-256 of the upstream file. Changing a construction's spec version without re-importing its vectors fails CI.
 
-`scripts/vectors/acvp.py` converts NIST's ACVP-Server vectors (ML-KEM-keyGen and -encapDecap for FIPS 203; ML-DSA-keyGen and -sigVer for FIPS 204) into one file per operation and parameter set. Vectors the component API cannot express are not imported, and each file's header says which: ML-KEM encapsulation with a given `m`, ML-DSA signature generation, HashML-DSA and the internal interface.
+`scripts/vectors/acvp.py` converts NIST's ACVP-Server vectors (ML-KEM-keyGen and -encapDecap for FIPS 203; ML-DSA-keyGen and -sigVer for FIPS 204; SLH-DSA-keyGen and -sigVer for FIPS 205) into one file per operation and parameter set. Vectors the component API cannot express are not imported, and each file's header says which: ML-KEM encapsulation with a given `m`, ML-DSA and SLH-DSA signature generation, the pre-hash variants and the internal interface.
 
 ### 15.4 Tooling
 
 - AddressSanitizer + UndefinedBehaviorSanitizer builds.
-- Valgrind memcheck.
+- Valgrind memcheck, in quick mode (`PQH_TEST_QUICK`): the SLH-DSA small ("s") parameter sets, whose signing takes up to seconds natively, are left out, and fewer signature bytes are tampered; the fast ("f") sets run the same code.
 - Constant-time checking of pqhybrid's own code (constructions, combiners) with Valgrind, secrets marked as undefined, in the style of liboqs; suppressions for backend internals.
 - Coverage (gcov/lcov) reported per PR.
 - Fuzzing deferred.
@@ -1169,7 +1174,7 @@ GitHub Actions, on every PR, with one workflow file per concern in `.github/work
 | `linux.yml` | Ubuntu 24.04 x86-64 and arm64; gcc and clang; static and shared; `PQH_THREADS=c11`; `PQH_LOGGING=ON`; `PQH_PQ_BACKEND=openssl`; PQ interop; install and `find_package()` consumer; rejection of OpenSSL 3.0 |
 | `macos.yml` | macOS arm64; clang; static and shared; with and without `PQH_LOGGING`; install and consumer |
 | `sanitizers.yml` | ASan + UBSan, with and without `PQH_LOGGING`, each PQ backend |
-| `valgrind.yml` | Valgrind memcheck of every unit test and vector file, with and without `PQH_LOGGING` |
+| `valgrind.yml` | Valgrind memcheck of every unit test and vector file, with and without `PQH_LOGGING`, in quick mode (§15.4) |
 | `clang-format.yml` | clang-format 18 |
 | `repo-checks.yml` | SPDX headers; function descriptions (`scripts/check_docs.py`); generated files up to date; `docs/ALGORITHMS.md` up to date |
 | `commits.yml` | DCO sign-off and Conventional Commits, for every commit and the PR title |
@@ -1305,4 +1310,4 @@ Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix
 16. Per-algorithm hooks (hand-written code in an algorithm's folder), only if a spec ever requires behaviour that neither a construction parameter nor a component can express.
 17. HQC: once FIPS 207 is published, confirm the 32-byte seed as the canonical private-key format and re-evaluate `SEED_KEYGEN` for HQC components (requires a backend implementing seed key generation; liboqs 0.17.0 does not).
 18. cSHAKE128/256 in the symmetric layer, if a construction needs it: OpenSSL provides `CSHAKE-128`/`CSHAKE-256` from 4.0, so the OpenSSL implementation is compiled only against OpenSSL >= 4.0 (`OPENSSL_VERSION_NUMBER >= 0x40000000L`). This needs version-dependent symmetric primitives in the backend declarations, so that algorithms using cSHAKE are disabled (§11.2, step 3) when building against OpenSSL 3.x.
-19. ML-DSA seed key generation through liboqs, once its public API offers it (liboqs 0.17.0 exports only `OQS_SIG_ml_dsa_*_keypair`; mldsa-native's seeded `keypair_internal` is not part of the API). Until then, ML-DSA has `SEED_KEYGEN` only with the OpenSSL PQ backend (§7.3.2).
+19. ML-DSA (and SLH-DSA) seed key generation through liboqs, once its public API offers it (liboqs 0.17.0 exports only `OQS_SIG_ml_dsa_*_keypair`; mldsa-native's seeded `keypair_internal` is not part of the API). Until then, they have `SEED_KEYGEN` only with the OpenSSL PQ backend. When it lands: declare `SEED_KEYGEN` as depending on the installation in `liboqs.def`, detect the function in `cmake/backends/liboqs.cmake`, and set `keypair_from_seed` under the resulting macro (§7.3.2); the ACVP key-generation vectors then run against liboqs.

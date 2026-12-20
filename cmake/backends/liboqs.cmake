@@ -44,6 +44,8 @@ endif()
 foreach(_role PQ CLASSICAL)
     foreach(_comp IN LISTS PQH_BACKEND_COMPONENTS_liboqs_${_role})
         string(TOLOWER "${_comp}" _alg)
+        # liboqs names pure SLH-DSA slh_dsa_pure_<parameter set>
+        string(REGEX REPLACE "^slh_dsa_" "slh_dsa_pure_" _alg "${_alg}")
         if(PQH_COMP_TYPE_${_comp} STREQUAL "KEM")
             set(_macro "OQS_ENABLE_KEM_${_alg}")
         else()
@@ -68,5 +70,7 @@ set(PQH_LIBOQS_SOURCES common/backend/liboqs_helpers.c)
 if(PQ_ENTRIES_LIBOQS)
     list(APPEND PQH_LIBOQS_SOURCES
         common/component_kem/pq/liboqs/kem_liboqs.c
-        common/component_sig/pq/liboqs/sig_liboqs.c)
+        common/component_sig/pq/liboqs/sig_liboqs.c
+        common/component_sig/pq/liboqs/sig_mldsa_liboqs.c
+        common/component_sig/pq/liboqs/sig_slhdsa_liboqs.c)
 endif()

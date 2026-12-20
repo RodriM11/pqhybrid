@@ -37,6 +37,18 @@ Each role is served by exactly one backend, selected at configure time; the back
 | ML-DSA-44 | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
 | ML-DSA-65 | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
 | ML-DSA-87 | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHA2-128s | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHA2-128f | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHA2-192s | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHA2-192f | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHA2-256s | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHA2-256f | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHAKE-128s | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHAKE-128f | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHAKE-192s | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHAKE-192f | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHAKE-256s | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHAKE-256f | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
 
 ## Symmetric role
 
@@ -69,7 +81,8 @@ Each role is served by exactly one backend, selected at configure time; the back
 Minimum version: 0.17.0.
 
 <!-- BEGIN NOTES liboqs -->
-- **Role.** PQ, and the default PQ backend: ML-KEM, ML-DSA and HQC.
+- **Role.** PQ, and the default PQ backend: ML-KEM, ML-DSA, SLH-DSA (liboqs's pure SLH-DSA,
+  `OQS_SIG_slh_dsa_pure_*`, all twelve parameter sets) and HQC.
 - **Version.** 0.17.0 or later, checked at configure time (`OQS_VERSION_TEXT` in the installed
   `oqsconfig.h`) and in `PQH_init()` (`OQS_version()` of the library loaded).
 - **Discovery.** `find_package(liboqs CONFIG)`; set `liboqs_ROOT` or `CMAKE_PREFIX_PATH` to choose
@@ -83,10 +96,13 @@ Minimum version: 0.17.0.
 - **Randomness.** Key generation, encapsulation and hedged ML-DSA signing use liboqs's
   `OQS_randombytes` as liboqs is configured; pqhybrid never replaces it.
 - **Seed key generation.** ML-KEM, through `OQS_KEM_ml_kem_*_keypair_derand` (64-byte `d ‖ z`).
-  Not ML-DSA: liboqs 0.17.0 has no seeded ML-DSA key generation in its API, so ML-DSA lacks
-  `SEED_KEYGEN` with this backend, and algorithms whose ML-DSA slot requires it (LAMPS composite
+  Not ML-DSA or SLH-DSA: liboqs 0.17.0 has no seeded key generation for them in its API, so they
+  lack `SEED_KEYGEN` with this backend, and algorithms whose slot requires it (LAMPS composite
   signatures) need `PQH_PQ_BACKEND=openssl` (docs/TODO.md, item 19). Not HQC either
   (docs/TODO.md, item 17).
+- **Performance.** liboqs's SLH-DSA is portable C: signing with the small ("s") parameter sets
+  takes about 0.7 s (SHA2-128s) to 1.5 s (SHAKE-256s) on x86-64, the fast ("f") sets 0.03 to
+  0.12 s.
 - **Errors.** liboqs returns an `OQS_STATUS` without detail. With `PQH_LOGGING`, an ML-KEM
   encapsulation key rejected by the FIPS 203 modulus check is logged at DEBUG, and any other
   failure (e.g. a decapsulation key failing the FIPS 203 hash check) at ERROR. A failed
@@ -122,8 +138,9 @@ Minimum version: 3.5.0.
   `PQH_LOGGING`, the last OpenSSL error of a failed operation is
   logged at ERROR, and the rejection of an invalid peer input (point, ciphertext, signature) at
   DEBUG.
-- **PQ role.** ML-KEM and ML-DSA, with seed key generation for both (the `seed` key-generation
-  parameter) and ML-DSA context strings (`context-string`); not HQC. Keys are imported for each
+- **PQ role.** ML-KEM, ML-DSA and SLH-DSA (all twelve parameter sets), with seed key generation
+  for all three (the `seed` key-generation parameter; for SLH-DSA `SK.seed ‖ SK.prf ‖ PK.seed`)
+  and ML-DSA and SLH-DSA context strings (`context-string`); not HQC. Keys are imported for each
   operation with `EVP_PKEY_fromdata()`, which applies OpenSSL's FIPS 203 / 204 key checks:
   a rejected peer key is logged at DEBUG, an unusable own key at ERROR. ML-DSA signing is
   hedged.

@@ -21,6 +21,78 @@ PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_ml_dsa_87;
 #if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ML_DSA_87)
 PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_ml_dsa_87;
 #endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_128S)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_sha2_128s;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_128S)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_slh_dsa_sha2_128s;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_128F)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_sha2_128f;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_128F)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_slh_dsa_sha2_128f;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_192S)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_sha2_192s;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_192S)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_slh_dsa_sha2_192s;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_192F)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_sha2_192f;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_192F)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_slh_dsa_sha2_192f;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_256S)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_sha2_256s;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_256S)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_slh_dsa_sha2_256s;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_256F)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_sha2_256f;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_256F)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_slh_dsa_sha2_256f;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_128S)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_shake_128s;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_128S)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_slh_dsa_shake_128s;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_128F)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_shake_128f;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_128F)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_slh_dsa_shake_128f;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_192S)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_shake_192s;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_192S)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_slh_dsa_shake_192s;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_192F)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_shake_192f;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_192F)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_slh_dsa_shake_192f;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_256S)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_shake_256s;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_256S)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_slh_dsa_shake_256s;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_256F)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_shake_256f;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_256F)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_slh_dsa_shake_256f;
+#endif
 #if defined(PQH_CLASSICAL_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ED25519)
 PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_classical_openssl_ed25519;
 #endif
@@ -47,6 +119,66 @@ const PQH_COMP_SIG_IMPL *const pqh_comp_sig_table[PQH_SIG_COMP__COUNT + 1] = {
     [PQH_COMP_ML_DSA_87] = &pqh_pq_liboqs_ml_dsa_87,
 #elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ML_DSA_87)
     [PQH_COMP_ML_DSA_87] = &pqh_pq_openssl_ml_dsa_87,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_128S)
+    [PQH_COMP_SLH_DSA_SHA2_128S] = &pqh_pq_liboqs_slh_dsa_sha2_128s,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_128S)
+    [PQH_COMP_SLH_DSA_SHA2_128S] = &pqh_pq_openssl_slh_dsa_sha2_128s,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_128F)
+    [PQH_COMP_SLH_DSA_SHA2_128F] = &pqh_pq_liboqs_slh_dsa_sha2_128f,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_128F)
+    [PQH_COMP_SLH_DSA_SHA2_128F] = &pqh_pq_openssl_slh_dsa_sha2_128f,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_192S)
+    [PQH_COMP_SLH_DSA_SHA2_192S] = &pqh_pq_liboqs_slh_dsa_sha2_192s,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_192S)
+    [PQH_COMP_SLH_DSA_SHA2_192S] = &pqh_pq_openssl_slh_dsa_sha2_192s,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_192F)
+    [PQH_COMP_SLH_DSA_SHA2_192F] = &pqh_pq_liboqs_slh_dsa_sha2_192f,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_192F)
+    [PQH_COMP_SLH_DSA_SHA2_192F] = &pqh_pq_openssl_slh_dsa_sha2_192f,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_256S)
+    [PQH_COMP_SLH_DSA_SHA2_256S] = &pqh_pq_liboqs_slh_dsa_sha2_256s,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_256S)
+    [PQH_COMP_SLH_DSA_SHA2_256S] = &pqh_pq_openssl_slh_dsa_sha2_256s,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_256F)
+    [PQH_COMP_SLH_DSA_SHA2_256F] = &pqh_pq_liboqs_slh_dsa_sha2_256f,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHA2_256F)
+    [PQH_COMP_SLH_DSA_SHA2_256F] = &pqh_pq_openssl_slh_dsa_sha2_256f,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_128S)
+    [PQH_COMP_SLH_DSA_SHAKE_128S] = &pqh_pq_liboqs_slh_dsa_shake_128s,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_128S)
+    [PQH_COMP_SLH_DSA_SHAKE_128S] = &pqh_pq_openssl_slh_dsa_shake_128s,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_128F)
+    [PQH_COMP_SLH_DSA_SHAKE_128F] = &pqh_pq_liboqs_slh_dsa_shake_128f,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_128F)
+    [PQH_COMP_SLH_DSA_SHAKE_128F] = &pqh_pq_openssl_slh_dsa_shake_128f,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_192S)
+    [PQH_COMP_SLH_DSA_SHAKE_192S] = &pqh_pq_liboqs_slh_dsa_shake_192s,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_192S)
+    [PQH_COMP_SLH_DSA_SHAKE_192S] = &pqh_pq_openssl_slh_dsa_shake_192s,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_192F)
+    [PQH_COMP_SLH_DSA_SHAKE_192F] = &pqh_pq_liboqs_slh_dsa_shake_192f,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_192F)
+    [PQH_COMP_SLH_DSA_SHAKE_192F] = &pqh_pq_openssl_slh_dsa_shake_192f,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_256S)
+    [PQH_COMP_SLH_DSA_SHAKE_256S] = &pqh_pq_liboqs_slh_dsa_shake_256s,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_256S)
+    [PQH_COMP_SLH_DSA_SHAKE_256S] = &pqh_pq_openssl_slh_dsa_shake_256s,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_256F)
+    [PQH_COMP_SLH_DSA_SHAKE_256F] = &pqh_pq_liboqs_slh_dsa_shake_256f,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_256F)
+    [PQH_COMP_SLH_DSA_SHAKE_256F] = &pqh_pq_openssl_slh_dsa_shake_256f,
 #endif
 #if defined(PQH_CLASSICAL_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ED25519)
     [PQH_COMP_ED25519] = &pqh_classical_openssl_ed25519,

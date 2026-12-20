@@ -39,9 +39,17 @@ foreach(_src IN LISTS PQH_INTERNAL_TESTS)
     add_executable(${_t} ${_src}.c)
     target_link_libraries(${_t} PRIVATE pqhybrid_obj pqh_compile_options)
     target_include_directories(${_t} PRIVATE ${PROJECT_SOURCE_DIR}/src)
-    if(NOT _t STREQUAL "test_component_vectors")
+    if(NOT _t STREQUAL "test_component_vectors" AND NOT _t STREQUAL "test_comp_sig")
         add_test(NAME ${_t} COMMAND ${_t})
         set_tests_properties(${_t} PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+endforeach()
+
+# Signature conformance: one test per component in the build, since some (SLH-DSA) are slow.
+foreach(_comp IN LISTS PQH_ENABLED_COMPONENTS)
+    if(PQH_COMP_TYPE_${_comp} STREQUAL "SIG")
+        add_test(NAME comp_sig_${_comp} COMMAND test_comp_sig "${PQH_COMP_NAME_${_comp}}")
+        set_tests_properties(comp_sig_${_comp} PROPERTIES SKIP_RETURN_CODE 77)
     endif()
 endforeach()
 
@@ -55,6 +63,11 @@ foreach(_source IN ITEMS wycheproof acvp)
         set_tests_properties(${_source}_${_name} PROPERTIES SKIP_RETURN_CODE 77)
     endforeach()
 endforeach()
+
+# Configure-time logic run in CMake script mode.
+add_test(NAME cmake_backend_flags
+         COMMAND ${CMAKE_COMMAND} -DPQH_SOURCE_DIR=${PROJECT_SOURCE_DIR}
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_backend_flags.cmake)
 
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)

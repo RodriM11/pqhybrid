@@ -6,8 +6,11 @@
  *
  *   ML-KEM  the same seed gives the same keys; a ciphertext made by one backend decapsulates
  *           with the other to the same shared secret, also for implicit rejection
- *   ML-DSA  a signature made by one backend verifies with the other, with and without a
+ *   ML-DSA, SLH-DSA
+ *           a signature made by one backend verifies with the other, with and without a
  *           context string, and a wrong context fails with both
+ *
+ * With PQH_TEST_QUICK set, slow components are left out (pqh_test_skip_slow()).
  *
  * Without both backends the test is skipped (exit 77). */
 
@@ -25,7 +28,7 @@
 
 #include <oqs/oqsconfig.h>
 
-#define MAX_LEN 8192
+#define MAX_LEN 65536
 
 /* One component in both backends. */
 typedef struct {
@@ -45,6 +48,19 @@ PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_ml_kem_512, pqh_pq_ope
 PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_ml_dsa_44, pqh_pq_openssl_ml_dsa_44,
     pqh_pq_liboqs_ml_dsa_65, pqh_pq_openssl_ml_dsa_65, pqh_pq_liboqs_ml_dsa_87,
     pqh_pq_openssl_ml_dsa_87;
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_sha2_128s,
+    pqh_pq_openssl_slh_dsa_sha2_128s, pqh_pq_liboqs_slh_dsa_sha2_128f,
+    pqh_pq_openssl_slh_dsa_sha2_128f, pqh_pq_liboqs_slh_dsa_sha2_192s,
+    pqh_pq_openssl_slh_dsa_sha2_192s, pqh_pq_liboqs_slh_dsa_sha2_192f,
+    pqh_pq_openssl_slh_dsa_sha2_192f, pqh_pq_liboqs_slh_dsa_sha2_256s,
+    pqh_pq_openssl_slh_dsa_sha2_256s, pqh_pq_liboqs_slh_dsa_sha2_256f,
+    pqh_pq_openssl_slh_dsa_sha2_256f, pqh_pq_liboqs_slh_dsa_shake_128s,
+    pqh_pq_openssl_slh_dsa_shake_128s, pqh_pq_liboqs_slh_dsa_shake_128f,
+    pqh_pq_openssl_slh_dsa_shake_128f, pqh_pq_liboqs_slh_dsa_shake_192s,
+    pqh_pq_openssl_slh_dsa_shake_192s, pqh_pq_liboqs_slh_dsa_shake_192f,
+    pqh_pq_openssl_slh_dsa_shake_192f, pqh_pq_liboqs_slh_dsa_shake_256s,
+    pqh_pq_openssl_slh_dsa_shake_256s, pqh_pq_liboqs_slh_dsa_shake_256f,
+    pqh_pq_openssl_slh_dsa_shake_256f;
 
 static const PAIR kems[] = {
     KEM_PAIR("ML-KEM-512", ml_kem_512),
@@ -55,6 +71,18 @@ static const PAIR sigs[] = {
     SIG_PAIR("ML-DSA-44", ml_dsa_44),
     SIG_PAIR("ML-DSA-65", ml_dsa_65),
     SIG_PAIR("ML-DSA-87", ml_dsa_87),
+    SIG_PAIR("SLH-DSA-SHA2-128s", slh_dsa_sha2_128s),
+    SIG_PAIR("SLH-DSA-SHA2-128f", slh_dsa_sha2_128f),
+    SIG_PAIR("SLH-DSA-SHA2-192s", slh_dsa_sha2_192s),
+    SIG_PAIR("SLH-DSA-SHA2-192f", slh_dsa_sha2_192f),
+    SIG_PAIR("SLH-DSA-SHA2-256s", slh_dsa_sha2_256s),
+    SIG_PAIR("SLH-DSA-SHA2-256f", slh_dsa_sha2_256f),
+    SIG_PAIR("SLH-DSA-SHAKE-128s", slh_dsa_shake_128s),
+    SIG_PAIR("SLH-DSA-SHAKE-128f", slh_dsa_shake_128f),
+    SIG_PAIR("SLH-DSA-SHAKE-192s", slh_dsa_shake_192s),
+    SIG_PAIR("SLH-DSA-SHAKE-192f", slh_dsa_shake_192f),
+    SIG_PAIR("SLH-DSA-SHAKE-256s", slh_dsa_shake_256s),
+    SIG_PAIR("SLH-DSA-SHAKE-256f", slh_dsa_shake_256f),
 };
 
 static uint8_t pk[2][MAX_LEN], sk[2][MAX_LEN], ct[MAX_LEN], ss[2][64], sig[MAX_LEN];
@@ -137,6 +165,11 @@ int main(void) {
     }
     for (size_t i = 0; i < sizeof(sigs) / sizeof(sigs[0]); i++) {
         PQH_SIG_COMP_ID id = (PQH_SIG_COMP_ID)(PQH_COMP_ML_DSA_44 + i);
+        CHECK(strcmp(pqh_sig_comp_meta(id)->name, sigs[i].name) == 0);
+        if (pqh_test_skip_slow(sigs[i].name)) {
+            printf("%s: left out (PQH_TEST_QUICK)\n", sigs[i].name);
+            continue;
+        }
         sig_interop(&sigs[i], pqh_sig_comp_meta(id));
         printf("%s: liboqs and OpenSSL interoperate\n", sigs[i].name);
     }

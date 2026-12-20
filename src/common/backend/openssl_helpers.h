@@ -108,6 +108,18 @@ typedef enum {
     PQH_OSSL_SIG_ML_DSA_44,
     PQH_OSSL_SIG_ML_DSA_65,
     PQH_OSSL_SIG_ML_DSA_87,
+    PQH_OSSL_SIG_SLH_DSA_SHA2_128S,
+    PQH_OSSL_SIG_SLH_DSA_SHA2_128F,
+    PQH_OSSL_SIG_SLH_DSA_SHA2_192S,
+    PQH_OSSL_SIG_SLH_DSA_SHA2_192F,
+    PQH_OSSL_SIG_SLH_DSA_SHA2_256S,
+    PQH_OSSL_SIG_SLH_DSA_SHA2_256F,
+    PQH_OSSL_SIG_SLH_DSA_SHAKE_128S,
+    PQH_OSSL_SIG_SLH_DSA_SHAKE_128F,
+    PQH_OSSL_SIG_SLH_DSA_SHAKE_192S,
+    PQH_OSSL_SIG_SLH_DSA_SHAKE_192F,
+    PQH_OSSL_SIG_SLH_DSA_SHAKE_256S,
+    PQH_OSSL_SIG_SLH_DSA_SHAKE_256F,
     PQH_OSSL_SIG__COUNT
 } PQH_OSSL_SIG;
 
@@ -271,11 +283,12 @@ PQH_INTERNAL EVP_PKEY *pqh_openssl_raw_public(const char *type, size_t len, cons
 PQH_INTERNAL PQH_STATUS pqh_openssl_derive(EVP_PKEY *priv, EVP_PKEY *peer, uint8_t *ss, size_t len);
 
 /**
- * Generates a key pair of a PQ key type (ML-KEM, ML-DSA), at random or from a seed, and exports
- * both keys in their FIPS 203/204 encodings (expanded private key).
+ * Generates a key pair of a PQ key type (ML-KEM, ML-DSA, SLH-DSA), at random or from a seed, and
+ * exports both keys in their FIPS 203/204/205 encodings (ML-KEM and ML-DSA: expanded private key).
  *
  * @param type OpenSSL key type, e.g. "ML-KEM-768" or "ML-DSA-65"
- * @param seed seed (ML-KEM: d || z, 64 bytes; ML-DSA: xi, 32 bytes), or NULL for a random key
+ * @param seed seed (ML-KEM: d || z, 64 bytes; ML-DSA: xi, 32 bytes; SLH-DSA: SK.seed || SK.prf ||
+ *             PK.seed, 3n bytes), or NULL for a random key
  * @param seed_len seed length (0 when seed is NULL)
  * @param[out] pk public key, exactly pk_len bytes
  * @param pk_len public-key length
@@ -288,7 +301,8 @@ PQH_INTERNAL PQH_STATUS pqh_openssl_pq_keygen(const char *type, const uint8_t *s
                                               uint8_t *sk, size_t sk_len);
 
 /**
- * Imports a PQ key (ML-KEM, ML-DSA) from its FIPS 203/204 encoding with EVP_PKEY_fromdata().
+ * Imports a PQ key (ML-KEM, ML-DSA, SLH-DSA) from its FIPS 203/204/205 encoding with
+ * EVP_PKEY_fromdata().
  * OpenSSL checks the encoding (e.g. the ML-KEM encapsulation-key modulus check).
  *
  * @param type OpenSSL key type, e.g. "ML-KEM-768"

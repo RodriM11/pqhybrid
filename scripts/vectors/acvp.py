@@ -11,16 +11,17 @@ the format read by tests/conformance/test_component_vectors.c. Each file starts 
 recording the source URL, the upstream commit and the SHA-256 of the upstream files. The first
 record names the component and the operation:
 
-  keygen_from_seed   seed, pk, sk                 ML-KEM keyGen (seed = d || z), ML-DSA keyGen
+  keygen_from_seed   seed, pk, sk                 ML-KEM keyGen (seed = d || z), ML-DSA keyGen,
+                                                  SLH-DSA keyGen (seed = SK.seed || SK.prf || PK.seed)
   decaps             sk, ct, ss, result           ML-KEM decapsulation (incl. implicit rejection)
   decaps_key_check   sk, result                   ML-KEM decapsulation-key check
   encaps_key_check   pk, result                   ML-KEM encapsulation-key check
-  verify             pk, msg, ctx, sig, result    ML-DSA sigVer, pure, external interface
+  verify             pk, msg, ctx, sig, result    ML-DSA and SLH-DSA sigVer, pure, external interface
 
 result is valid or invalid. Vectors that pqhybrid's component API cannot express are not
 imported, and the header says which: ML-KEM encapsulation with a given m, ML-DSA signature
-generation (pqhybrid signs hedged), and ML-DSA groups for HashML-DSA or the internal
-interface.
+generation (pqhybrid signs hedged), and ML-DSA and SLH-DSA groups for the pre-hash variants or
+the internal interface.
 """
 
 import argparse
@@ -30,13 +31,15 @@ import os
 import subprocess
 import sys
 
-KEM_SETS = ("ML-KEM-512", "ML-KEM-768", "ML-KEM-1024")
-SIG_SETS = ("ML-DSA-44", "ML-DSA-65", "ML-DSA-87")
 NOT_IMPORTED = [
     "ML-KEM-encapDecap-FIPS203 encapsulation groups: need encapsulation with a given m",
     "ML-DSA-sigGen-FIPS204: pqhybrid signs hedged, so signatures cannot be compared",
     "ML-DSA-sigVer-FIPS204 preHash and internal-interface groups: not pure ML-DSA",
+    "SLH-DSA-sigGen-FIPS205: pqhybrid signs hedged, so signatures cannot be compared",
+    "SLH-DSA-sigVer-FIPS205 preHash and internal-interface groups: not pure SLH-DSA",
 ]
+SETS = ("ML-KEM-keyGen-FIPS203", "ML-KEM-encapDecap-FIPS203", "ML-DSA-keyGen-FIPS204",
+        "ML-DSA-sigVer-FIPS204", "SLH-DSA-keyGen-FIPS205", "SLH-DSA-sigVer-FIPS205")
 
 
 def load(base, name):
@@ -85,6 +88,9 @@ def records(prompt, exp):
             elif mode == "keyGen" and algo == "ML-DSA":
                 rec = ("keygen_from_seed", [tc, ("seed", t["seed"]), ("pk", e["pk"]),
                                             ("sk", e["sk"])])
+            elif mode == "keyGen" and algo == "SLH-DSA":
+                rec = ("keygen_from_seed", [tc, ("seed", t["skSeed"] + t["skPrf"] + t["pkSeed"]),
+                                            ("pk", e["pk"]), ("sk", e["sk"])])
             elif fn == "decapsulation":
                 rec = ("decaps", [tc, ("sk", t["dk"]), ("ct", t["c"]), ("ss", e["k"]),
                                   ("result", "valid")])
@@ -125,8 +131,7 @@ def main(argv=None):
     base = os.path.join(args.checkout, "gen-val", "json-files")
     out_dir = os.path.join(args.out, "acvp")
     os.makedirs(out_dir, exist_ok=True)
-    for name in ("ML-KEM-keyGen-FIPS203", "ML-KEM-encapDecap-FIPS203", "ML-DSA-keyGen-FIPS204",
-                 "ML-DSA-sigVer-FIPS204"):
+    for name in SETS:
         prompt, exp, h1, h2 = load(base, name)
         for (operation, ps), recs in sorted(records(prompt, exp).items()):
             lines = [
