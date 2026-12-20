@@ -27,6 +27,7 @@ static int pqh_test_failures = 0;
         }                                                                                          \
     } while (0)
 
+/* 1 if all len bytes of buf are zero. */
 static inline int pqh_all_zero(const unsigned char *p, size_t len) {
     unsigned char acc = 0;
     for (size_t i = 0; i < len; i++) {

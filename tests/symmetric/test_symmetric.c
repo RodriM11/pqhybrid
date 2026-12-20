@@ -17,12 +17,14 @@
 
 static uint8_t buf_a[MAX], buf_b[MAX], buf_c[MAX], buf_d[MAX], out[MAX], exp_[MAX];
 
+/* Decodes a hex vector into dst, recording a failure for malformed input. */
 static size_t unhex(uint8_t *dst, const char *hex) {
     size_t n = pqh_test_unhex(dst, MAX, hex);
     CHECK(n != (size_t)-1);
     return n == (size_t)-1 ? 0 : n;
 }
 
+/* 1 for the SHA-2 identifiers. */
 static int is_sha2(PQH_HASH_ID h) {
     return h == PQH_HASH_SHA256 || h == PQH_HASH_SHA384 || h == PQH_HASH_SHA512;
 }
@@ -61,6 +63,7 @@ static PQH_STATUS incremental(PQH_HASH_ID h, const uint8_t *msg, size_t len, siz
     }
 }
 
+/* SHA-2 and SHA-3 known answers, one-shot and incremental with several piece sizes. */
 static void test_digests(void) {
     for (size_t i = 0; i < N(digest_vectors); i++) {
         const DIGEST_VECTOR *v = &digest_vectors[i];
@@ -81,6 +84,7 @@ static void test_digests(void) {
     CHECK_EQ_INT(pqh_hash(PQH_HASH__COUNT, out, buf_a, 1), PQH_ERR_INVALID_ARG);
 }
 
+/* SHAKE known answers, one-shot and squeezed in pieces. */
 static void test_xofs(void) {
     for (size_t i = 0; i < N(xof_vectors); i++) {
         const XOF_VECTOR *v = &xof_vectors[i];
@@ -116,6 +120,7 @@ static void test_xofs(void) {
     CHECK_EQ_INT(pqh_shake128(NULL, 0, NULL, 0), PQH_SUCCESS);
 }
 
+/* HMAC known answers (RFC 4231, HMAC-SHA3) and an empty key. */
 static void test_hmac(void) {
     for (size_t i = 0; i < N(hmac_vectors); i++) {
         const HMAC_VECTOR *v = &hmac_vectors[i];
@@ -130,6 +135,7 @@ static void test_hmac(void) {
     CHECK_EQ_INT(pqh_hmac(PQH_HASH_SHA256, NULL, 0, NULL, 0, out), PQH_SUCCESS);
 }
 
+/* HKDF known answers (RFC 5869) and output-length limits. */
 static void test_hkdf(void) {
     for (size_t i = 0; i < N(hkdf_vectors); i++) {
         const HKDF_VECTOR *v = &hkdf_vectors[i];
@@ -162,6 +168,7 @@ static void test_hkdf(void) {
     }
 }
 
+/* KMAC known answers (SP 800-185), output-length binding and key limits. */
 static void test_kmac(void) {
     for (size_t i = 0; i < N(kmac_vectors); i++) {
         const KMAC_VECTOR *v = &kmac_vectors[i];
@@ -188,6 +195,7 @@ static void test_kmac(void) {
                  PQH_ERR_INVALID_ARG);
 }
 
+/* NULL arguments and released contexts are refused. */
 static void test_arguments(void) {
     pqh_sha2_ctx c2;
     pqh_sha3_ctx c3;
@@ -215,6 +223,7 @@ static void test_arguments(void) {
     CHECK_EQ_INT(pqh_sha3_update(&c3, buf_a, 1), PQH_ERR_INVALID_ARG);
 }
 
+/* Every primitive returns PQH_ERR_NOT_INIT before PQH_init(). */
 static void test_requires_init(void) {
     pqh_sha2_ctx c2;
     pqh_sha3_ctx c3;

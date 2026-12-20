@@ -47,6 +47,7 @@ PQH_INTERNAL void pqh_log_emit(PQH_LOG_LEVEL level, const char *component, const
 
 #else
 
+/* Never called: lets the compiler check the format and arguments of disabled logging calls. */
 static inline void pqh_log_format_check(const char *format, ...) PQH_PRINTF_FORMAT(1, 2);
 static inline void pqh_log_format_check(const char *format, ...) {
     (void)format;

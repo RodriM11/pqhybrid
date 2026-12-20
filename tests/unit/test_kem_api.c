@@ -11,18 +11,21 @@
 
 static int fail_next = 0;
 
+/* Fake key generation: fixed keys; fails when fail_next is set. */
 static PQH_STATUS fake_keypair(uint8_t *pk, uint8_t *sk) {
     memset(pk, 0x11, 8);
     memset(sk, 0x22, 16);
     return fail_next ? PQH_ERROR : PQH_SUCCESS;
 }
 
+/* Fake encapsulation: ct copies pk, fixed shared secret; fails when fail_next is set. */
 static PQH_STATUS fake_encaps(uint8_t *ct, uint8_t *ss, const uint8_t *pk) {
     memcpy(ct, pk, 8);
     memset(ss, 0x33, 4);
     return fail_next ? PQH_ERROR : PQH_SUCCESS;
 }
 
+/* Fake decapsulation: the same fixed shared secret; fails when fail_next is set. */
 static PQH_STATUS fake_decaps(uint8_t *ss, const uint8_t *ct, const uint8_t *sk) {
     (void)ct;
     (void)sk;
@@ -46,6 +49,7 @@ static const PQH_KEM fake_template = {
     .decaps = fake_decaps,
 };
 
+/* Algorithm enumeration of the (empty) generated table. */
 static void test_enumeration(void) {
     /* No algorithm is shipped yet: the build exposes none. */
     CHECK_EQ_INT(PQH_KEM_alg_count(), pqh_kem_template_count);
@@ -60,10 +64,12 @@ static void test_enumeration(void) {
     }
 }
 
+/* Objects cannot be created before PQH_init(). */
 static void test_requires_init(void) {
     CHECK(pqh_kem_new_from_template(&fake_template) == NULL);
 }
 
+/* Argument checks and cleansing on failure of the public KEM functions. */
 static void test_operations(void) {
     uint8_t pk[8], sk[16], ct[8], ss[4], ss2[4];
     PQH_KEM *kem = pqh_kem_new_from_template(&fake_template);

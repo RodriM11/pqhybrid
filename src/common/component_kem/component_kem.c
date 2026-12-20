@@ -2,6 +2,7 @@
 
 #include "component_kem.h"
 
+/* Table entry of a component, or NULL if the identifier is out of range or not in the build. */
 static const PQH_COMP_KEM_IMPL *impl_of(PQH_KEM_COMP_ID id) {
     return (size_t)id < (size_t)PQH_KEM_COMP__COUNT ? pqh_comp_kem_table[id] : NULL;
 }

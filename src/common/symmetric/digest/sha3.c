@@ -10,6 +10,7 @@
 #error "no symmetric backend selected (PQH_SYMMETRIC_BACKEND)"
 #endif
 
+/* Argument and initialisation checks, then the backend's one-shot digest or XOF output. */
 static PQH_STATUS oneshot(int variant, uint8_t *out, size_t out_len, const uint8_t *in,
                           size_t len) {
     if ((out == NULL && out_len > 0) || (in == NULL && len > 0)) {
@@ -24,6 +25,7 @@ static PQH_STATUS oneshot(int variant, uint8_t *out, size_t out_len, const uint8
     return BACKEND(oneshot)(variant, out, out_len, in, len);
 }
 
+/* One-shot SHA3-256/384/512 and SHAKE128/256 (sha3.h). */
 PQH_STATUS pqh_sha3_256(uint8_t out[32], const uint8_t *in, size_t len) {
     return out == NULL ? PQH_ERR_INVALID_ARG : oneshot(PQH_SHA3_V_256, out, 32, in, len);
 }
@@ -44,6 +46,7 @@ PQH_STATUS pqh_shake256(uint8_t *out, size_t out_len, const uint8_t *in, size_t 
     return oneshot(PQH_SHA3_V_SHAKE256, out, out_len, in, len);
 }
 
+/* Clears ctx, checks initialisation and lets the backend set up the context. */
 static PQH_STATUS init(pqh_sha3_ctx *ctx, int variant) {
     if (ctx == NULL) {
         return PQH_ERR_INVALID_ARG;
@@ -55,6 +58,7 @@ static PQH_STATUS init(pqh_sha3_ctx *ctx, int variant) {
     return BACKEND(init)(ctx, variant);
 }
 
+/* Incremental SHA-3 and SHAKE (sha3.h). */
 PQH_STATUS pqh_sha3_256_init(pqh_sha3_ctx *ctx) {
     return init(ctx, PQH_SHA3_V_256);
 }

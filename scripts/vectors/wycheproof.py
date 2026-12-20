@@ -52,12 +52,15 @@ def fixed_scalar(hex_value, length):
 
 
 def convert(path, component, operation, sk_len, pk_len):
+    """Converts one Wycheproof JSON file; returns its bytes, the document, the records and the
+    number of vectors skipped per reason."""
     with open(path, "rb") as f:
         data = f.read()
     doc = json.loads(data)
     records, skipped = [], {}
 
     def skip(reason):
+        """Counts a skipped vector under its reason."""
         skipped[reason] = skipped.get(reason, 0) + 1
 
     for group in doc["testGroups"]:
@@ -90,6 +93,7 @@ def convert(path, component, operation, sk_len, pk_len):
 
 
 def main(argv=None):
+    """Command-line entry point: converts every file of SOURCES into the output directory."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("checkout", help="path to a checkout of C2SP/wycheproof")
     ap.add_argument("--out", default=os.path.join(

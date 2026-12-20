@@ -19,6 +19,7 @@ static void *log_user = NULL;
 static PQH_LOG_LEVEL log_level = PQH_LOG_WARN;
 static atomic_int effective_level = PQH_LOG_NONE;
 
+/* Recomputes the level checked before each record; called with config_lock held. */
 static void update_effective_level(void) {
     atomic_store(&effective_level, log_callback != NULL ? (int)log_level : (int)PQH_LOG_NONE);
 }

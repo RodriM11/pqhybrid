@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <string.h>
 
+/* Value of one hexadecimal digit, or -1. */
 static inline int pqh_test_nibble(char c) {
     if (c >= '0' && c <= '9') {
         return c - '0';

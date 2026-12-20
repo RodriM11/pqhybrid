@@ -9,6 +9,7 @@
 
 #include "../../internal.h"
 
+/* One-shot SHA3-256/384/512 (out = hash(in)) and SHAKE128/256 (out_len bytes of output). */
 PQH_INTERNAL PQH_STATUS pqh_sha3_256(uint8_t out[32], const uint8_t *in, size_t len);
 PQH_INTERNAL PQH_STATUS pqh_sha3_384(uint8_t out[48], const uint8_t *in, size_t len);
 PQH_INTERNAL PQH_STATUS pqh_sha3_512(uint8_t out[64], const uint8_t *in, size_t len);
@@ -24,6 +25,7 @@ typedef struct {
     size_t out_len; /* 0 for SHAKE */
 } pqh_sha3_ctx;
 
+/* Start an incremental SHA-3 hash or SHAKE computation; absorb; finish, squeeze or abandon. */
 PQH_INTERNAL PQH_STATUS pqh_sha3_256_init(pqh_sha3_ctx *ctx);
 PQH_INTERNAL PQH_STATUS pqh_sha3_384_init(pqh_sha3_ctx *ctx);
 PQH_INTERNAL PQH_STATUS pqh_sha3_512_init(pqh_sha3_ctx *ctx);
@@ -43,6 +45,7 @@ PQH_INTERNAL void pqh_sha3_release(pqh_sha3_ctx *ctx);
 #define PQH_SHA3_V_SHAKE128 3
 #define PQH_SHA3_V_SHAKE256 4
 
+/* OpenSSL implementations of the functions above (variant: PQH_SHA3_V_*). */
 PQH_INTERNAL PQH_STATUS pqh_sha3_oneshot_openssl(int variant, uint8_t *out, size_t out_len,
                                                  const uint8_t *in, size_t len);
 PQH_INTERNAL PQH_STATUS pqh_sha3_init_openssl(pqh_sha3_ctx *ctx, int variant);

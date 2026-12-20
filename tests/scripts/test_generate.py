@@ -166,6 +166,7 @@ class Tree:
     """
 
     def __init__(self, algorithms, stages=ALL_STAGES, components=COMPONENTS, backend=BACKEND):
+        """Creates the tree and writes the selected fixture inputs and algorithms.yml."""
         self.root = tempfile.mkdtemp(prefix="pqh-gen-")
         self.write("src/common/components/components.def", components)
         if "kem" in stages:
@@ -180,16 +181,19 @@ class Tree:
         self.write("algorithms.yml", textwrap.dedent(algorithms))
 
     def write(self, rel, content):
+        """Writes a file of the tree, creating its folders."""
         path = os.path.join(self.root, rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             f.write(content)
 
     def read(self, rel):
+        """Content of a file of the tree."""
         with open(os.path.join(self.root, rel), encoding="utf-8") as f:
             return f.read()
 
     def exists(self, rel):
+        """Whether a file of the tree exists."""
         return os.path.exists(os.path.join(self.root, rel))
 
     def run(self, *args):
@@ -198,10 +202,12 @@ class Tree:
         return generate.main(["--root", self.root, *args])
 
     def cleanup(self):
+        """Removes the tree."""
         shutil.rmtree(self.root, ignore_errors=True)
 
 
 class GeneratorTest(unittest.TestCase):
+    """The generator tests; each builds its own fixture tree (see the module docstring)."""
     def tree(self, algorithms, **kw):
         """Creates a fixture tree, removed automatically at the end of the test."""
         t = Tree(algorithms, **kw)

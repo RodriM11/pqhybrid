@@ -10,6 +10,7 @@
 #error "no symmetric backend selected (PQH_SYMMETRIC_BACKEND)"
 #endif
 
+/* Common checks: known hash, output buffer, (pointer, length) pairs, library initialised. */
 static PQH_STATUS check(PQH_HASH_ID h, const uint8_t *a, size_t a_len, const uint8_t *b,
                         size_t b_len, const uint8_t *out) {
     if (pqh_hash_len(h) == 0 || out == NULL || (a == NULL && a_len > 0) ||

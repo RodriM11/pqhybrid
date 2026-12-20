@@ -26,6 +26,8 @@ static void test_version(void) {
     CHECK(PQH_OPENSSL_MIN_VERSION_NUMBER == 0x30500000L);
 }
 
+/* The library context exists exactly between PQH_init() and PQH_destroy(), survives repeated
+ * initialisation and can be recreated. */
 static void test_library_context(void) {
     CHECK(pqh_openssl_libctx() == NULL);
     CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
@@ -57,6 +59,7 @@ static void test_library_context(void) {
     }
 }
 
+/* Failing and succeeding operations leave the application's OpenSSL errors untouched. */
 static void test_error_queue(void) {
     unsigned long mine;
 
@@ -83,6 +86,7 @@ static void test_error_queue(void) {
 #if defined(PQH_LOGGING)
 static int n_error, n_debug;
 
+/* Log callback counting the OpenSSL backend's ERROR and DEBUG records. */
 static void capture(const PQH_LOG_RECORD *r, void *user) {
     (void)user;
     if (strcmp(r->component, "backend/openssl") != 0) {
@@ -95,6 +99,7 @@ static void capture(const PQH_LOG_RECORD *r, void *user) {
     }
 }
 
+/* Rejected peer input is logged at DEBUG, a backend failure at ERROR. */
 static void test_log_records(void) {
     CHECK_EQ_INT(PQH_set_log_callback(capture, NULL), PQH_SUCCESS);
     CHECK_EQ_INT(PQH_set_log_level(PQH_LOG_DEBUG), PQH_SUCCESS);

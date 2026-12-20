@@ -27,6 +27,8 @@
 
 static uint8_t a[MAX_LEN], b[MAX_LEN], c[MAX_LEN], got[MAX_LEN];
 
+/* Decodes a hex field of the current record into out, recording a failure if absent or
+ * malformed. */
 static size_t field(const PQH_RSP *r, const char *key, uint8_t *out) {
     const char *v = pqh_rsp_get(r, key);
     size_t n = v != NULL ? pqh_test_unhex(out, MAX_LEN, v) : (size_t)-1;
@@ -38,6 +40,7 @@ static size_t field(const PQH_RSP *r, const char *key, uint8_t *out) {
     return n;
 }
 
+/* KEM component identifier by name; 0 if unknown. */
 static int find_kem(const char *name, PQH_KEM_COMP_ID *id) {
     for (int i = 0; i < (int)PQH_KEM_COMP__COUNT; i++) {
         if (strcmp(pqh_kem_comp_meta((PQH_KEM_COMP_ID)i)->name, name) == 0) {
@@ -48,6 +51,7 @@ static int find_kem(const char *name, PQH_KEM_COMP_ID *id) {
     return 0;
 }
 
+/* Signature component identifier by name; 0 if unknown. */
 static int find_sig(const char *name, PQH_SIG_COMP_ID *id) {
     for (int i = 0; i < (int)PQH_SIG_COMP__COUNT; i++) {
         if (strcmp(pqh_sig_comp_meta((PQH_SIG_COMP_ID)i)->name, name) == 0) {
@@ -58,6 +62,7 @@ static int find_sig(const char *name, PQH_SIG_COMP_ID *id) {
     return 0;
 }
 
+/* One decapsulation vector, judged by its expected result. */
 static void decaps_case(PQH_KEM_COMP_ID id, const PQH_RSP *r, const char *result) {
     const PQH_KEM_COMP_META *m = pqh_kem_comp_meta(id);
     size_t sk_len = field(r, "sk", a), ct_len = field(r, "ct", b), ss_len = field(r, "ss", c);
@@ -81,6 +86,7 @@ static void decaps_case(PQH_KEM_COMP_ID id, const PQH_RSP *r, const char *result
     }
 }
 
+/* One verification vector, judged by its expected result. */
 static void verify_case(PQH_SIG_COMP_ID id, const PQH_RSP *r, const char *result) {
     const PQH_SIG_COMP_META *m = pqh_sig_comp_meta(id);
     size_t pk_len = field(r, "pk", a), msg_len = field(r, "msg", b), sig_len = field(r, "sig", c);

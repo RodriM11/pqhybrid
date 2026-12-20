@@ -10,6 +10,7 @@
 #error "no symmetric backend selected (PQH_SYMMETRIC_BACKEND)"
 #endif
 
+/* Argument and initialisation checks, then the backend's one-shot digest. */
 static PQH_STATUS oneshot(int variant, uint8_t *out, const uint8_t *in, size_t len) {
     if (out == NULL || (in == NULL && len > 0)) {
         return PQH_ERR_INVALID_ARG;
@@ -20,6 +21,7 @@ static PQH_STATUS oneshot(int variant, uint8_t *out, const uint8_t *in, size_t l
     return BACKEND(oneshot)(variant, out, in, len);
 }
 
+/* One-shot SHA-256, SHA-384 and SHA-512 (sha2.h). */
 PQH_STATUS pqh_sha256(uint8_t out[32], const uint8_t *in, size_t len) {
     return oneshot(PQH_SHA2_256, out, in, len);
 }
@@ -32,6 +34,7 @@ PQH_STATUS pqh_sha512(uint8_t out[64], const uint8_t *in, size_t len) {
     return oneshot(PQH_SHA2_512, out, in, len);
 }
 
+/* Clears ctx, checks initialisation and lets the backend set up the context. */
 static PQH_STATUS init(pqh_sha2_ctx *ctx, int variant) {
     if (ctx == NULL) {
         return PQH_ERR_INVALID_ARG;
@@ -43,6 +46,7 @@ static PQH_STATUS init(pqh_sha2_ctx *ctx, int variant) {
     return BACKEND(init)(ctx, variant);
 }
 
+/* Incremental SHA-256, SHA-384 and SHA-512 (sha2.h). */
 PQH_STATUS pqh_sha256_init(pqh_sha2_ctx *ctx) {
     return init(ctx, PQH_SHA2_256);
 }

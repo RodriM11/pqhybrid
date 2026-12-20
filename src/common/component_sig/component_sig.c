@@ -2,14 +2,18 @@
 
 #include "component_sig.h"
 
+/* Table entry of a component, or NULL if the identifier is out of range or not in the build. */
 static const PQH_COMP_SIG_IMPL *impl_of(PQH_SIG_COMP_ID id) {
     return (size_t)id < (size_t)PQH_SIG_COMP__COUNT ? pqh_comp_sig_table[id] : NULL;
 }
 
+/* 1 if the component is in this build. */
 int pqh_comp_sig_available(PQH_SIG_COMP_ID id) {
     return impl_of(id) != NULL;
 }
 
+/* Common checks of every operation: component in the build, library initialised; sets *impl and
+ * *meta on success. */
 static PQH_STATUS prepare(PQH_SIG_COMP_ID id, const PQH_COMP_SIG_IMPL **impl,
                           const PQH_SIG_COMP_META **meta) {
     *impl = impl_of(id);

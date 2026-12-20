@@ -8,6 +8,7 @@
 
 #include "../../internal.h"
 
+/* One-shot SHA-256, SHA-384 and SHA-512: out = hash(in). */
 PQH_INTERNAL PQH_STATUS pqh_sha256(uint8_t out[32], const uint8_t *in, size_t len);
 PQH_INTERNAL PQH_STATUS pqh_sha384(uint8_t out[48], const uint8_t *in, size_t len);
 PQH_INTERNAL PQH_STATUS pqh_sha512(uint8_t out[64], const uint8_t *in, size_t len);
@@ -20,6 +21,7 @@ typedef struct {
     size_t out_len;
 } pqh_sha2_ctx;
 
+/* Start, absorb, finish or abandon an incremental hash. */
 PQH_INTERNAL PQH_STATUS pqh_sha256_init(pqh_sha2_ctx *ctx);
 PQH_INTERNAL PQH_STATUS pqh_sha384_init(pqh_sha2_ctx *ctx);
 PQH_INTERNAL PQH_STATUS pqh_sha512_init(pqh_sha2_ctx *ctx);

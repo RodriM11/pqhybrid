@@ -28,6 +28,7 @@ typedef struct {
 
 PQH_INTERNAL extern const PQH_COMP_SIG_IMPL *const pqh_comp_sig_table[PQH_SIG_COMP__COUNT + 1];
 
+/* 1 if the component is in this build. */
 PQH_INTERNAL int pqh_comp_sig_available(PQH_SIG_COMP_ID id);
 
 /* As for KEM components. ctx may be NULL only when ctxlen is 0; m may be NULL only when mlen is

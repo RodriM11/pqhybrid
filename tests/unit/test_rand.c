@@ -9,12 +9,14 @@
 
 static size_t override_calls = 0;
 
+/* Test override writing a known pattern. */
 static PQH_STATUS fixed_source(uint8_t *buf, size_t len) {
     override_calls++;
     memset(buf, 0x42, len);
     return PQH_SUCCESS;
 }
 
+/* Test override that writes a pattern and fails. */
 static PQH_STATUS failing_source(uint8_t *buf, size_t len) {
     memset(buf, 0x42, len); /* partial output that must be cleansed */
     return PQH_ERROR;
@@ -36,6 +38,7 @@ static void check_source(PQH_STATUS (*source)(uint8_t *, size_t)) {
     CHECK(!pqh_all_zero(big + 744, 256));
 }
 
+/* The configured source and each source directly. */
 static void test_sources(void) {
     /* the configured source, through pqh_randombytes() */
     check_source(pqh_randombytes);
@@ -49,6 +52,7 @@ static void test_sources(void) {
 #endif
 }
 
+/* The OpenSSL source fails, with a cleansed buffer, before PQH_init(). */
 static void test_requires_init(void) {
 #if defined(PQH_RAND_SOURCE_OPENSSL)
     uint8_t buf[16];
@@ -59,6 +63,7 @@ static void test_requires_init(void) {
 #endif
 }
 
+/* The test override replaces the source and its failures cleanse the buffer. */
 static void test_override(void) {
     uint8_t buf[32];
 

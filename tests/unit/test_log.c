@@ -14,6 +14,7 @@
 #include "common/rand/rand.h"
 #include "kem/kem_internal.h"
 
+/* PQH_log_level_string() names every level. */
 static void test_level_strings(void) {
     CHECK(strcmp(PQH_log_level_string(PQH_LOG_NONE), "NONE") == 0);
     CHECK(strcmp(PQH_log_level_string(PQH_LOG_ERROR), "ERROR") == 0);
@@ -40,6 +41,7 @@ static CAPTURED records[MAX_RECORDS];
 static size_t n_records = 0;
 static int user_tag;
 
+/* Bounded copy of a NUL-terminated string. */
 static void copy_str(char *dst, size_t dst_len, const char *src) {
     size_t n = strlen(src);
     if (n >= dst_len) {
@@ -49,6 +51,7 @@ static void copy_str(char *dst, size_t dst_len, const char *src) {
     dst[n] = '\0';
 }
 
+/* Log callback storing copies of the records. */
 static void capture(const PQH_LOG_RECORD *record, void *user) {
     CAPTURED *c;
 
@@ -66,12 +69,14 @@ static void capture(const PQH_LOG_RECORD *record, void *user) {
     copy_str(c->message, sizeof(c->message), record->message);
 }
 
+/* Clears the captured records and sets the capturing callback and the level. */
 static void reset(PQH_LOG_LEVEL level) {
     n_records = 0;
     CHECK_EQ_INT(PQH_set_log_callback(capture, &user_tag), PQH_SUCCESS);
     CHECK_EQ_INT(PQH_set_log_level(level), PQH_SUCCESS);
 }
 
+/* Level validation and the enabled check, with and without a callback. */
 static void test_configuration(void) {
     CHECK_EQ_INT(PQH_set_log_level((PQH_LOG_LEVEL)5), PQH_ERR_INVALID_ARG);
     CHECK_EQ_INT(PQH_set_log_level((PQH_LOG_LEVEL)-1), PQH_ERR_INVALID_ARG);
@@ -89,6 +94,7 @@ static void test_configuration(void) {
     CHECK(!pqh_log_enabled(PQH_LOG_NONE));
 }
 
+/* Delivery by level, record fields, and no echo of caller-supplied names. */
 static void test_levels(void) {
     /* PQH_init() logs at INFO: not delivered at WARN, delivered at INFO */
     PQH_destroy();
@@ -148,6 +154,7 @@ static void test_levels(void) {
     CHECK_EQ_INT(n_records, 0);
 }
 
+/* Messages are cut at PQH_LOG_MESSAGE_MAX; NULL fields become empty strings. */
 static void test_truncation(void) {
     char long_text[2 * PQH_LOG_MESSAGE_MAX];
 
@@ -170,12 +177,14 @@ static void test_truncation(void) {
 #define SENTINEL 0xA5
 static int fail_ops = 0;
 
+/* Fake key generation writing SENTINEL bytes; fails when fail_ops is set. */
 static PQH_STATUS fake_keypair(uint8_t *pk, uint8_t *sk) {
     memset(pk, SENTINEL, 8);
     memset(sk, SENTINEL, 16);
     return fail_ops ? PQH_ERROR : PQH_SUCCESS;
 }
 
+/* Fake encapsulation writing SENTINEL bytes; fails when fail_ops is set. */
 static PQH_STATUS fake_encaps(uint8_t *ct, uint8_t *ss, const uint8_t *pk) {
     (void)pk;
     memset(ct, SENTINEL, 8);
@@ -183,6 +192,7 @@ static PQH_STATUS fake_encaps(uint8_t *ct, uint8_t *ss, const uint8_t *pk) {
     return fail_ops ? PQH_ERROR : PQH_SUCCESS;
 }
 
+/* Fake decapsulation writing SENTINEL bytes; fails when fail_ops is set. */
 static PQH_STATUS fake_decaps(uint8_t *ss, const uint8_t *ct, const uint8_t *sk) {
     (void)ct;
     (void)sk;
@@ -204,11 +214,13 @@ static const PQH_KEM fake_template = {
     .decaps = fake_decaps,
 };
 
+/* Random source writing SENTINEL bytes and failing. */
 static PQH_STATUS failing_rand(uint8_t *buf, size_t len) {
     memset(buf, SENTINEL, len);
     return PQH_ERROR;
 }
 
+/* 1 if a record is printable text containing no SENTINEL bytes, raw or in hexadecimal. */
 static int record_is_clean(const CAPTURED *c) {
     for (size_t i = 0; i < c->message_len; i++) {
         unsigned char ch = (unsigned char)c->message[i];
@@ -219,6 +231,7 @@ static int record_is_clean(const CAPTURED *c) {
     return strstr(c->message, "a5a5") == NULL && strstr(c->message, "A5A5") == NULL;
 }
 
+/* Records of failing operations carry no secret bytes; failed decapsulation logs nothing. */
 static void test_no_secrets(void) {
     uint8_t pk[8], sk[16], ct[8], ss[4], buf[32];
     PQH_KEM *kem = pqh_kem_new_from_template(&fake_template);

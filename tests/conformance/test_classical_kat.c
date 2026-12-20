@@ -17,6 +17,7 @@
 
 static uint8_t a[256], b[256], c[256], d[256], out[256], out2[256];
 
+/* Decodes a hex vector into dst, recording a failure for malformed input. */
 static size_t unhex(uint8_t *dst, const char *hex) {
     size_t n = pqh_test_unhex(dst, sizeof(a), hex);
     CHECK(n != (size_t)-1);
@@ -53,6 +54,7 @@ static void xdh_rfc7748(PQH_KEM_COMP_ID id, const char *alice_sk, const char *al
     CHECK(pqh_all_zero(out, m->ss_len));
 }
 
+/* RFC 7748 examples for X25519 and X448. */
 static void test_xdh(void) {
     xdh_rfc7748(PQH_COMP_X25519, "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a",
                 "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a",

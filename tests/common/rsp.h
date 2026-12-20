@@ -46,11 +46,13 @@ static inline int pqh_rsp_open(PQH_RSP *r, const char *path) {
     return 1;
 }
 
+/* Frees the file contents; the record fields become invalid. */
 static inline void pqh_rsp_close(PQH_RSP *r) {
     free(r->data);
     r->data = NULL;
 }
 
+/* Strips leading and trailing blanks in place; returns the first non-blank character. */
 static inline char *pqh_rsp_trim(char *s) {
     char *end;
     while (*s == ' ' || *s == '\t') {
