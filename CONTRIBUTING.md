@@ -33,8 +33,12 @@ ctest --test-dir build --output-on-failure
 - Commit subjects and pull request titles follow
   [Conventional Commits](https://www.conventionalcommits.org/):
   `<type>(<scope>): <description>`.
-- Run `scripts/format.sh --check` and `scripts/check_spdx.sh` before pushing. Every file carries
-  an `SPDX-License-Identifier`.
+- Run `scripts/format.sh --check`, `scripts/check_spdx.sh` and `python3 scripts/check_docs.py`
+  before pushing. Every file carries an `SPDX-License-Identifier`.
+- Every function has a minimal description: in C, a comment directly above its definition or
+  above its declaration in a header (one comment may cover a group of related declarations);
+  in Python, a docstring. This includes static helpers and test functions; a program's `main`
+  is described by the file's header comment.
 - After editing `algorithms.yml` or a `.def` file, run `python3 scripts/generate.py` and commit
   the generated files.
 - New code comes with tests; a new construction comes with its document in

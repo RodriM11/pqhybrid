@@ -201,7 +201,9 @@ pqhybrid/
 ├── scripts/
 │   ├── generate.py                                                   code generator (§12)
 │   ├── format.sh                                                     clang-format check/fix
-│   ├── check_spdx.sh
+│   ├── check_spdx.sh                                                 SPDX header in every file
+│   ├── check_commits.sh                                              DCO sign-off and Conventional Commits
+│   ├── check_docs.py                                                 every function has a description (§18)
 │   └── vectors/                                                      importers for upstream test vectors (wycheproof.py, …)
 ├── docs/
 │   ├── DESIGN.md  TODO.md
@@ -1161,7 +1163,7 @@ GitHub Actions, on every PR, with one workflow file per concern in `.github/work
 | `sanitizers.yml` | ASan + UBSan, with and without `PQH_LOGGING` |
 | `valgrind.yml` | Valgrind memcheck of every unit test, with and without `PQH_LOGGING` |
 | `clang-format.yml` | clang-format 18 |
-| `repo-checks.yml` | SPDX headers; generated files up to date; `docs/ALGORITHMS.md` up to date |
+| `repo-checks.yml` | SPDX headers; function descriptions (`scripts/check_docs.py`); generated files up to date; `docs/ALGORITHMS.md` up to date |
 | `commits.yml` | DCO sign-off and Conventional Commits, for every commit and the PR title |
 
 Workflows added by later PRs:
@@ -1183,6 +1185,7 @@ OpenSSL 3.5 and liboqs 0.17.0 are built from source and cached where the runner 
 - DCO: `Signed-off-by` on every commit.
 - Conventional Commits for commit messages and PR titles.
 - Naming: public `PQH_*`; internal `pqh_*`; backend-specific files `<name>_<backend>.c`.
+- Every function has a minimal description: a comment above its definition, or above its declaration in a header (C), or a docstring (Python); `scripts/check_docs.py` checks it in CI.
 - Work goes through pull requests; only the maintainer merges to `main`. Automated contributors (e.g. Claude, acting as a collaborator account without admin rights) open and update pull requests and reply to reviews, but never merge or enable auto-merge. GitHub does not enforce this (the repository has no rulesets, branch protection or required status checks, and will not get them), so CI results are checked by the maintainer before merging and the rule is binding on automated contributors through `CLAUDE.md`.
 
 ## 19. Documentation

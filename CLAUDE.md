@@ -34,7 +34,8 @@ before changing code; when a change conflicts with it, propose the change to the
 
 - `python3 scripts/generate.py` after any change to `algorithms.yml` or a `.def` file; commit
   the generated files.
-- `scripts/format.sh --check` (clang-format 18), `scripts/check_spdx.sh`.
+- `scripts/format.sh --check` (clang-format 18), `scripts/check_spdx.sh`,
+  `python3 scripts/check_docs.py`.
 - Build with `-DPQH_WERROR=ON` and run `ctest`; for security-relevant code also the ASan/UBSan
   and Valgrind configurations used in `.github/workflows/sanitizers.yml` and `valgrind.yml`.
 - Regenerate `docs/ALGORITHMS.md` with `build/tools/pqh_info --markdown` when algorithms change.
@@ -46,6 +47,10 @@ before changing code; when a change conflicts with it, propose the change to the
 - No algorithm-specific public API; no public randomness API; no unnecessary allocation
   (heap for objects that outlive a call, stack for bounded per-operation temporaries;
   docs/DESIGN.md, sections 13-14); cleanse every secret temporary.
+- Every function introduced has a minimal description: a comment directly above its definition,
+  or above its declaration in a header (C; a comment may cover a group of declarations), or a
+  docstring (Python). Tests and static helpers included; `main` is described by the file's
+  header comment. `scripts/check_docs.py` checks it.
 - Log through `pqh_log_{error,warn,info,debug}` (docs/DESIGN.md, section 13.1), never with
   secret data, messages, contexts or signatures as arguments, and never on paths whose timing
   must not depend on secrets. Every backend maps its errors to log records where they become a
