@@ -63,6 +63,8 @@ jobs:
           curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
             -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
           bash /tmp/checkout.sh
+      - name: OpenSSL
+        uses: ./.github/actions/openssl
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DPQH_THREADS=${{ matrix.threads }} -DPQH_LOGGING=${{ matrix.logging }} -DPQH_WERROR=ON
       - name: Build
@@ -74,4 +76,4 @@ jobs:
           cmake --install build --prefix "$RUNNER_TEMP/prefix"
           cmake -S tests/install -B build-consumer -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/prefix"
           cmake --build build-consumer
-          LD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib" DYLD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib" build-consumer/consumer
+          LD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" DYLD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib" build-consumer/consumer

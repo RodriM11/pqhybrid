@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Provides OpenSSL >= 3.5 for the OpenSSL backend and sets OPENSSL_ROOT_DIR, which CMake's
+# FindOpenSSL reads. Linux runner images ship OpenSSL 3.0, so a release is built from source
+# and cached per version, OS and architecture; macOS uses Homebrew's openssl@3.
+
+name: OpenSSL
+description: Build (Linux, cached) or install (macOS) OpenSSL and export OPENSSL_ROOT_DIR
+inputs:
+  version:
+    description: OpenSSL release built on Linux
+    default: "3.5.10"
+runs:
+  using: composite
+  steps:
+    - name: Restore OpenSSL from the cache
+      if: runner.os == 'Linux'
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/pqh-openssl-${{ inputs.version }}
+        key: openssl-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}-v1
+    - name: Build OpenSSL ${{ inputs.version }}
+      if: runner.os == 'Linux' && steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        src="$RUNNER_TEMP/openssl-src"
+        git clone -q --depth 1 -b "openssl-${{ inputs.version }}" https://github.com/openssl/openssl.git "$src"
+        cd "$src"
+        ./Configure --prefix="$HOME/.cache/pqh-openssl-${{ inputs.version }}" --libdir=lib no-docs no-tests no-apps shared
+        make -j"$(nproc)" build_sw
+        make install_sw
+    - name: Use OpenSSL ${{ inputs.version }}
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        prefix="$HOME/.cache/pqh-openssl-${{ inputs.version }}"
+        echo "OPENSSL_ROOT_DIR=$prefix" >> "$GITHUB_ENV"
+        echo "LD_LIBRARY_PATH=$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+    - name: Use Homebrew OpenSSL
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
+        echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
+        "$(brew --prefix openssl@3)/bin/openssl" version

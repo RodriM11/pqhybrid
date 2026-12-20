@@ -64,6 +64,8 @@ jobs:
           curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
             -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
           bash /tmp/checkout.sh
+      - name: OpenSSL
+        uses: ./.github/actions/openssl
       - name: Build pqh_info
         run: |
           cmake -S . -B build -G Ninja -DPQH_BUILD_TESTS=OFF
