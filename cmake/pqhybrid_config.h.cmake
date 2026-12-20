@@ -9,6 +9,9 @@
 #define PQH_VERSION_MINOR @PROJECT_VERSION_MINOR@
 #define PQH_VERSION_PATCH @PROJECT_VERSION_PATCH@
 
+/* Synchronisation used by PQH_init()/PQH_destroy() */
+@PQH_THREADS_DEFINE@
+
 /* Source of pqhybrid's own random bytes */
 @PQH_RAND_SOURCE_DEFINE@
 

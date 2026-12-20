@@ -29,5 +29,10 @@ install(FILES "${PROJECT_BINARY_DIR}/pqhybridConfig.cmake"
               "${PROJECT_BINARY_DIR}/pqhybridConfigVersion.cmake"
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/pqhybrid)
 
+if(PQH_THREADS_IMPL STREQUAL "pthread")
+    set(PQH_PC_LIBS_PRIVATE "-lpthread")
+else()
+    set(PQH_PC_LIBS_PRIVATE "")
+endif()
 configure_file(cmake/pqhybrid.pc.in "${PROJECT_BINARY_DIR}/pqhybrid.pc" @ONLY)
 install(FILES "${PROJECT_BINARY_DIR}/pqhybrid.pc" DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)

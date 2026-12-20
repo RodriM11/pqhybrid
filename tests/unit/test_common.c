@@ -2,7 +2,6 @@
 
 /* Library initialisation, version and memory helpers. */
 
-#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -10,6 +9,11 @@
 
 #include "../common/test.h"
 #include "common/internal.h"
+
+/* The concurrency test needs a threads library in the test binary, whatever PQH_THREADS
+ * selected for the library itself. */
+#if defined(PQH_TEST_HAVE_PTHREAD)
+#include <pthread.h>
 
 #define N_THREADS 8
 
@@ -19,17 +23,9 @@ static void *init_thread(void *arg) {
     return NULL;
 }
 
-static void test_init(void) {
+static void test_concurrent_init(void) {
     pthread_t threads[N_THREADS];
     PQH_STATUS rets[N_THREADS];
-
-    CHECK(!pqh_is_initialized());
-    CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
-    CHECK(pqh_is_initialized());
-    CHECK_EQ_INT(PQH_init(), PQH_SUCCESS); /* idempotent */
-    PQH_destroy();
-    CHECK(!pqh_is_initialized());
-    PQH_destroy(); /* destroying twice is harmless */
 
     for (int i = 0; i < N_THREADS; i++) {
         CHECK(pthread_create(&threads[i], NULL, init_thread, &rets[i]) == 0);
@@ -40,6 +36,17 @@ static void test_init(void) {
     }
     CHECK(pqh_is_initialized());
     PQH_destroy();
+}
+#endif
+
+static void test_init(void) {
+    CHECK(!pqh_is_initialized());
+    CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
+    CHECK(pqh_is_initialized());
+    CHECK_EQ_INT(PQH_init(), PQH_SUCCESS); /* idempotent */
+    PQH_destroy();
+    CHECK(!pqh_is_initialized());
+    PQH_destroy(); /* destroying twice is harmless */
 }
 
 static void test_version(void) {
@@ -68,6 +75,9 @@ static void test_mem(void) {
 
 int main(void) {
     test_init();
+#if defined(PQH_TEST_HAVE_PTHREAD)
+    test_concurrent_init();
+#endif
     test_version();
     test_mem();
     return TEST_RESULT();

@@ -855,6 +855,7 @@ The library exposes no interface to generate random bytes or to change their sou
 Structured as liboqs's `OQS_randombytes`, with the source fixed at build time:
 
 | `PQH_RAND_SOURCE` | Source |
+| `PQH_THREADS` | `auto` | synchronisation making `PQH_init()`/`PQH_destroy()` thread-safe: `pthread` (POSIX mutex), `c11` (C11 atomic spin lock, no threads library), or `auto` (POSIX threads if found, else C11 atomics) |
 |---|---|
 | `openssl` | `RAND_bytes_ex()` on pqhybrid's library context (OpenSSL's SP 800-90A DRBG); requires the OpenSSL backend in the build |
 | `system` | Linux: `getrandom()` (retried on `EINTR`, looped for short reads); macOS: `getentropy()` in chunks of at most 256 bytes |
@@ -1110,14 +1111,25 @@ speed_kem [--alg NAME | --all] [--duration SEC] [--warmup SEC] [--components]
 
 ## 17. Continuous integration
 
-GitHub Actions, on every PR:
+GitHub Actions, on every PR, with one workflow file per concern in `.github/workflows/`:
+
+| Workflow | Content |
+|---|---|
+| `linux.yml` | Ubuntu 24.04 x86-64 and arm64; gcc and clang; static and shared; `PQH_THREADS=c11`; install and `find_package()` consumer |
+| `macos.yml` | macOS arm64; clang; static and shared; install and consumer |
+| `sanitizers.yml` | ASan + UBSan |
+| `valgrind.yml` | Valgrind memcheck of every unit test |
+| `clang-format.yml` | clang-format 18 |
+| `repo-checks.yml` | SPDX headers; generated files up to date; `docs/ALGORITHMS.md` up to date |
+| `commits.yml` | DCO sign-off and Conventional Commits, for every commit and the PR title |
+
+Workflows added by later PRs:
 
 | Job | Content |
 |---|---|
-| Build & test matrix | Ubuntu 24.04 x86-64 and arm64, macOS arm64; gcc and clang; static and shared |
 | Backend configurations | default (openssl / liboqs / openssl); PQ = openssl; classical = none (PQ/PQ variants only); minimal build per construction |
-| Quality | clang-format 18 check; SPDX header check; DCO sign-off; generator idempotency; spec-version / vector consistency; documentation checks (§19.4) |
-| Analysis | ASan+UBSan; Valgrind memcheck; constant-time check; coverage |
+| Quality | spec-version / vector consistency; construction documentation checks (§19.4) |
+| Analysis | constant-time check; coverage |
 | Benchmarks | build + smoke run (`--duration 0.01`), no measurements kept |
 
 OpenSSL 3.5 and liboqs 0.17.0 are built from source and cached where the runner image lacks them.

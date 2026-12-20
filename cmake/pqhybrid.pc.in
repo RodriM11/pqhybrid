@@ -8,5 +8,5 @@ Name: pqhybrid
 Description: Hybrid post-quantum KEMs and signatures
 Version: @PROJECT_VERSION@
 Libs: -L${libdir} -lpqhybrid
-Libs.private: -lpthread
+Libs.private: @PQH_PC_LIBS_PRIVATE@
 Cflags: -I${includedir}

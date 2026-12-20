@@ -17,6 +17,16 @@ endif()
 
 set(PQH_USE_SANITIZER "" CACHE STRING "Sanitizers to enable, e.g. 'Address;Undefined'")
 
+# Synchronisation used to make PQH_init()/PQH_destroy() thread-safe:
+#   auto    POSIX threads if CMake finds them, otherwise C11 atomics
+#   pthread POSIX threads (mutex); configuration fails if they are not available
+#   c11     C11 atomics only (spin lock); no dependency on a threads library
+set(PQH_THREADS "auto" CACHE STRING "Synchronisation for library initialisation: auto, pthread or c11")
+set_property(CACHE PQH_THREADS PROPERTY STRINGS auto pthread c11)
+if(NOT PQH_THREADS MATCHES "^(auto|pthread|c11)$")
+    message(FATAL_ERROR "PQH_THREADS must be 'auto', 'pthread' or 'c11', not '${PQH_THREADS}'")
+endif()
+
 # Source of pqhybrid's own random bytes (section 10.2). 'openssl' becomes available, and the
 # default, with the OpenSSL backend.
 set(PQH_RAND_SOURCE_VALUES system)

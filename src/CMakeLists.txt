@@ -25,14 +25,16 @@ target_include_directories(pqhybrid_obj
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR})
 
-target_link_libraries(pqhybrid_obj PUBLIC Threads::Threads PRIVATE pqh_compile_options)
+target_link_libraries(pqhybrid_obj PUBLIC $<$<STREQUAL:${PQH_THREADS_IMPL},pthread>:Threads::Threads>
+                                   PRIVATE pqh_compile_options)
 
 add_library(pqhybrid $<TARGET_OBJECTS:pqhybrid_obj>)
 target_include_directories(pqhybrid PUBLIC
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
     $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
-target_link_libraries(pqhybrid PUBLIC Threads::Threads PRIVATE $<BUILD_INTERFACE:pqh_compile_options>)
+target_link_libraries(pqhybrid PUBLIC $<$<STREQUAL:${PQH_THREADS_IMPL},pthread>:Threads::Threads>
+                              PRIVATE $<BUILD_INTERFACE:pqh_compile_options>)
 set_target_properties(pqhybrid PROPERTIES
     VERSION ${PROJECT_VERSION}
     SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}

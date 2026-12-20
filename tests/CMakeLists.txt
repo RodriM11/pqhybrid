@@ -15,6 +15,13 @@ foreach(_t IN LISTS PQH_UNIT_TESTS)
     add_test(NAME ${_t} COMMAND ${_t})
 endforeach()
 
+# The concurrent-initialisation test uses POSIX threads in the test binary only.
+find_package(Threads)
+if(Threads_FOUND AND CMAKE_USE_PTHREADS_INIT)
+    target_compile_definitions(test_common PRIVATE PQH_TEST_HAVE_PTHREAD)
+    target_link_libraries(test_common PRIVATE Threads::Threads)
+endif()
+
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
     add_test(NAME generator
