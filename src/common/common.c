@@ -9,6 +9,9 @@
 #if defined(PQH_HAVE_BACKEND_OPENSSL)
 #include "backend/openssl_helpers.h"
 #endif
+#if defined(PQH_HAVE_BACKEND_LIBOQS)
+#include "backend/liboqs_helpers.h"
+#endif
 
 /* Serialises PQH_init() and PQH_destroy(). */
 static pqh_lock init_lock = PQH_LOCK_INIT;
@@ -25,6 +28,16 @@ PQH_STATUS PQH_init(void) {
         if (pqh_openssl_init() != PQH_SUCCESS) {
             pqh_lock_release(&init_lock);
             pqh_log_error("init", "OpenSSL backend initialisation failed");
+            return PQH_ERROR;
+        }
+#endif
+#if defined(PQH_HAVE_BACKEND_LIBOQS)
+        if (pqh_liboqs_init() != PQH_SUCCESS) {
+#if defined(PQH_HAVE_BACKEND_OPENSSL)
+            pqh_openssl_cleanup();
+#endif
+            pqh_lock_release(&init_lock);
+            pqh_log_error("init", "liboqs backend initialisation failed");
             return PQH_ERROR;
         }
 #endif
