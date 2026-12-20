@@ -12,6 +12,9 @@
 /* Synchronisation used by PQH_init()/PQH_destroy() */
 @PQH_THREADS_DEFINE@
 
+/* Diagnostic logging (PQH_LOGGING) */
+#cmakedefine PQH_LOGGING
+
 /* Source of pqhybrid's own random bytes */
 @PQH_RAND_SOURCE_DEFINE@
 

@@ -42,6 +42,7 @@ Every part of the design follows these requirements; a change that conflicts wit
 **Security and efficiency**
 
 - **Secret hygiene.** No heap allocation in hybrid code paths; every secret temporary is cleansed; outputs are cleansed on failure; constructions never branch on secret data; signature verification always runs every component (§13).
+- **Diagnostics without leakage.** Optional logging, compiled out by default, delivers records only to an application callback and never includes secrets or timing that depends on them (§13.1).
 - **Efficiency.** Backend implementations resolved at compile time; no per-call allocation or name lookup; component values addressed as slices of composite buffers; incremental hashing (§14).
 
 **Quality**
@@ -106,12 +107,15 @@ pqhybrid/
 │   ├── pqhybrid.h                                                    umbrella header
 │   ├── common.h                                                      PQH_STATUS, PQH_init/PQH_destroy, memory helpers, version
 │   ├── kem.h                                                         PQH_KEM API
+│   ├── log.h                                                         logging callback and levels (§13.1)
 │   └── sig.h                                                         PQH_SIG API
 ├── src/
 │   ├── CMakeLists.txt
 │   ├── common/
 │   │   ├── common.c                                                  PQH_init/PQH_destroy, status strings
 │   │   ├── mem.{h,c}                                                 cleanse, secure free
+│   │   ├── lock.h                                                    static locks, POSIX or C11 (PQH_THREADS)
+│   │   ├── log.{h,c}                                                 internal logging macros, callback delivery (§13.1)
 │   │   ├── rand/                                                     internal pqh_randombytes (§10)
 │   │   │   ├── rand.{h,c}                                            source selection (build time), test override
 │   │   │   ├── rand_system.c                                         OS sources per platform
@@ -892,6 +896,7 @@ The entry point is declared in a non-installed header, has hidden visibility in 
 | `PQH_BUILD_TESTS` / `PQH_BUILD_BENCHMARKS` | ON / ON | |
 | `PQH_TEST_INTEROP` | ON with tests | compile component implementations of non-selected, already-linked backends, for interop tests only (§7.4) |
 | `PQH_USE_SANITIZER` | empty | e.g. `Address;Undefined` |
+| `PQH_LOGGING` | OFF | compile in diagnostic logging (§13.1); off, the logging calls generate no code |
 
 ### 11.2 Resolution
 
@@ -1044,6 +1049,33 @@ Generated files carry a "do not edit" header and are committed. Their layout is 
 - On failure, output secret buffers (`ss`, `sk`) are cleansed; no partial results are returned.
 - Constructions never branch on secret data; KEM decapsulation behaviour on invalid input (implicit rejection vs error) follows each spec exactly.
 
+### 13.1 Logging
+
+Logging is a diagnostic aid, compiled in only with `-DPQH_LOGGING=ON` (which defines `PQH_LOGGING` in the installed `pqhybrid_config.h`). Without it the internal logging calls generate no code, and the public functions below exist but return `PQH_ERR_UNSUPPORTED`, so the ABI does not depend on the option.
+
+```c
+typedef enum { PQH_LOG_NONE, PQH_LOG_ERROR, PQH_LOG_WARN, PQH_LOG_INFO, PQH_LOG_DEBUG } PQH_LOG_LEVEL;
+typedef struct {
+    PQH_LOG_LEVEL level;
+    const char *component;   /* "init", "kem", "sig", "rand", "backend/openssl", ... */
+    const char *function;    /* producing function (__func__) */
+    const char *message;     /* at most PQH_LOG_MESSAGE_MAX (256) bytes, NUL included */
+} PQH_LOG_RECORD;
+typedef void (*PQH_LOG_CALLBACK)(const PQH_LOG_RECORD *record, void *user);
+
+PQH_STATUS PQH_set_log_callback(PQH_LOG_CALLBACK callback, void *user);   /* NULL stops logging */
+PQH_STATUS PQH_set_log_level(PQH_LOG_LEVEL level);                         /* default WARN */
+const char *PQH_log_level_string(PQH_LOG_LEVEL level);
+```
+
+- **Delivery.** Records go only to the callback; the library never writes to stdout or stderr. With no callback nothing is formatted. Both functions may be called before `PQH_init()`, so initialisation can be logged.
+- **Levels.** ERROR: an operation failed (backend error, randomness failure, allocation). WARN: the caller misused the API (NULL or out-of-range argument, unsupported context string, library not initialised, unknown algorithm). INFO: lifecycle (`PQH_init`, `PQH_destroy`). DEBUG: detail for diagnosis (e.g. a signature length rejected before verification).
+- **Content.** Messages carry only non-secret data: algorithm names from the library's own tables, lengths, `PQH_STATUS` values, and backend error codes and strings. Never key material, shared secrets, seeds, random bytes, messages, context strings or signatures, nor names supplied by the caller (they may be arbitrary text).
+- **Timing.** No record is produced on paths whose occurrence or timing could reveal secret-dependent behaviour; in particular a failed decapsulation is not logged (implicit rejection must stay indistinguishable).
+- **Backends.** Each backend translates its errors (the OpenSSL error queue, liboqs status codes) into ERROR records at the point where they become a `PQH_STATUS`, under the component `backend/<name>`, and then clears the backend's error state (§13). Each backend PR adds this together with its tests.
+- **Cost and threads.** The check before each record is one relaxed atomic load. The callback and its pointer change together under a lock (§11.1, `PQH_THREADS`); records are formatted on the stack (no heap) and delivered without the lock held, possibly concurrently from several threads, so the callback must be thread-safe and must not call pqhybrid. After a change of callback, calls to the previous one already under way may still complete; applications set the callback once at start-up.
+- **Tests.** `tests/unit/test_log.c` runs in both configurations: without logging, the API reports `PQH_ERR_UNSUPPORTED`; with it, level filtering, record fields, truncation, and the absence of sentinel secret bytes (raw or hexadecimal) in records produced on failing keypair, encapsulation and randomness paths, plus no record on failed decapsulation. CI builds Linux, macOS, sanitizers and Valgrind with and without `PQH_LOGGING`.
+
 ## 14. Efficiency
 
 - Backend implementations resolved at compile time; component dispatch is one array lookup and one indirect call; liboqs called through its per-algorithm functions.
@@ -1115,10 +1147,10 @@ GitHub Actions, on every PR, with one workflow file per concern in `.github/work
 
 | Workflow | Content |
 |---|---|
-| `linux.yml` | Ubuntu 24.04 x86-64 and arm64; gcc and clang; static and shared; `PQH_THREADS=c11`; install and `find_package()` consumer |
-| `macos.yml` | macOS arm64; clang; static and shared; install and consumer |
-| `sanitizers.yml` | ASan + UBSan |
-| `valgrind.yml` | Valgrind memcheck of every unit test |
+| `linux.yml` | Ubuntu 24.04 x86-64 and arm64; gcc and clang; static and shared; `PQH_THREADS=c11`; `PQH_LOGGING=ON`; install and `find_package()` consumer |
+| `macos.yml` | macOS arm64; clang; static and shared; with and without `PQH_LOGGING`; install and consumer |
+| `sanitizers.yml` | ASan + UBSan, with and without `PQH_LOGGING` |
+| `valgrind.yml` | Valgrind memcheck of every unit test, with and without `PQH_LOGGING` |
 | `clang-format.yml` | clang-format 18 |
 | `repo-checks.yml` | SPDX headers; generated files up to date; `docs/ALGORITHMS.md` up to date |
 | `commits.yml` | DCO sign-off and Conventional Commits, for every commit and the PR title |
@@ -1224,9 +1256,9 @@ Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix
 
 ### 21.2 Pull request sequence
 
-1. Skeleton: CMake, common layer, generator, CI, this document, `docs/TODO.md`, construction document template, `docs/ALGORITHMS.md` and `docs/BACKENDS.md` generation.
-2. OpenSSL classical components and symmetric primitives; component KATs and Wycheproof.
-3. liboqs PQ components; OpenSSL 3.5 as alternative PQ backend; ACVP vectors; interop tests.
+1. Skeleton: CMake, common layer (including logging, §13.1), generator, CI, this document, `docs/TODO.md`, construction document template, `docs/ALGORITHMS.md` and `docs/BACKENDS.md` generation.
+2. OpenSSL classical components and symmetric primitives; component KATs and Wycheproof; OpenSSL error translation into log records (§13.1).
+3. liboqs PQ components; OpenSSL 3.5 as alternative PQ backend; ACVP vectors; interop tests; liboqs error translation into log records (§13.1).
 4. LAMPS composite signatures with KATs and construction document.
 5. LAMPS composite KEM, X-Wing, RFC 10024, TLS ML-KEM/X448 and TLS HQC-KEM, each with its construction document; key combiners (§6.4).
 6. Benchmarks and user documentation.

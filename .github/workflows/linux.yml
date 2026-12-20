@@ -22,7 +22,7 @@ env:
 
 jobs:
   build-test:
-    name: ${{ matrix.os }} / ${{ matrix.cc }} / shared=${{ matrix.shared }} / threads=${{ matrix.threads }}
+    name: ${{ matrix.os }} / ${{ matrix.cc }} / shared=${{ matrix.shared }} / threads=${{ matrix.threads }} / logging=${{ matrix.logging }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -31,15 +31,28 @@ jobs:
         cc: [gcc, clang]
         shared: ["OFF", "ON"]
         threads: [auto]
+        logging: ["OFF"]
         include:
           - os: ubuntu-24.04
             cc: gcc
             shared: "OFF"
             threads: c11
+            logging: "OFF"
           - os: ubuntu-24.04
             cc: gcc
             shared: "ON"
             threads: c11
+            logging: "ON"
+          - os: ubuntu-24.04
+            cc: clang
+            shared: "OFF"
+            threads: auto
+            logging: "ON"
+          - os: ubuntu-24.04-arm
+            cc: gcc
+            shared: "ON"
+            threads: auto
+            logging: "ON"
     steps:
       - name: Install dependencies
         run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml
@@ -51,7 +64,7 @@ jobs:
             -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
           bash /tmp/checkout.sh
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DPQH_THREADS=${{ matrix.threads }} -DPQH_WERROR=ON
+        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DPQH_THREADS=${{ matrix.threads }} -DPQH_LOGGING=${{ matrix.logging }} -DPQH_WERROR=ON
       - name: Build
         run: cmake --build build
       - name: Test

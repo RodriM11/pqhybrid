@@ -3,65 +3,39 @@
 #include <stdatomic.h>
 
 #include "internal.h"
+#include "lock.h"
+#include "log.h"
 
-/* Lock serialising PQH_init() and PQH_destroy(), selected at build time by PQH_THREADS:
- * a POSIX mutex, or a C11 atomic spin lock when no threads library is used. Initialisation is
- * rare and short, so spinning is acceptable in the C11 variant. */
-#if defined(PQH_THREADS_PTHREAD)
-#include <pthread.h>
-
-static pthread_mutex_t init_lock = PTHREAD_MUTEX_INITIALIZER;
-
-static int lock_acquire(void) {
-    return pthread_mutex_lock(&init_lock) == 0;
-}
-
-static void lock_release(void) {
-    pthread_mutex_unlock(&init_lock);
-}
-#elif defined(PQH_THREADS_C11)
-#if defined(__STDC_NO_ATOMICS__)
-#error "PQH_THREADS=c11 requires C11 atomics"
-#endif
-
-static atomic_flag init_lock = ATOMIC_FLAG_INIT;
-
-static int lock_acquire(void) {
-    while (atomic_flag_test_and_set_explicit(&init_lock, memory_order_acquire)) {
-    }
-    return 1;
-}
-
-static void lock_release(void) {
-    atomic_flag_clear_explicit(&init_lock, memory_order_release);
-}
-#else
-#error "no synchronisation selected (PQH_THREADS)"
-#endif
+/* Serialises PQH_init() and PQH_destroy(). */
+static pqh_lock init_lock = PQH_LOCK_INIT;
 
 static atomic_int initialized = 0;
 
 PQH_STATUS PQH_init(void) {
-    if (!lock_acquire()) {
+    if (!pqh_lock_acquire(&init_lock)) {
+        pqh_log_error("init", "cannot acquire the initialisation lock");
         return PQH_ERROR;
     }
     if (!atomic_load(&initialized)) {
         /* Backend initialisation is added here with the first backend. */
         atomic_store(&initialized, 1);
+        pqh_log_info("init", "pqhybrid %s initialised", PQH_VERSION_TEXT);
     }
-    lock_release();
+    pqh_lock_release(&init_lock);
     return PQH_SUCCESS;
 }
 
 void PQH_destroy(void) {
-    if (!lock_acquire()) {
+    if (!pqh_lock_acquire(&init_lock)) {
+        pqh_log_error("init", "cannot acquire the initialisation lock");
         return;
     }
     if (atomic_load(&initialized)) {
         /* Backend cleanup is added here with the first backend. */
         atomic_store(&initialized, 0);
+        pqh_log_info("init", "pqhybrid destroyed");
     }
-    lock_release();
+    pqh_lock_release(&init_lock);
 }
 
 int pqh_is_initialized(void) {

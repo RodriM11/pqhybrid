@@ -45,5 +45,9 @@ before changing code; when a change conflicts with it, propose the change to the
   `<backend>/` folder.
 - No algorithm-specific public API; no public randomness API; no heap allocation in hybrid code
   paths; cleanse every secret temporary.
+- Log through `pqh_log_{error,warn,info,debug}` (docs/DESIGN.md, section 13.1), never with
+  secret data, messages, contexts or signatures as arguments, and never on paths whose timing
+  must not depend on secrets. Every backend maps its errors to log records where they become a
+  `PQH_STATUS`.
 - Every new component, primitive, construction and algorithm comes with tests and, for a
   construction, its document in `docs/constructions/`.

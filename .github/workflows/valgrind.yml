@@ -22,8 +22,12 @@ env:
 
 jobs:
   memcheck:
-    name: Valgrind memcheck
+    name: Valgrind memcheck / logging=${{ matrix.logging }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        logging: ["OFF", "ON"]
     steps:
       - name: Install dependencies
         run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml valgrind
@@ -35,7 +39,7 @@ jobs:
             -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
           bash /tmp/checkout.sh
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPQH_WERROR=ON
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPQH_WERROR=ON -DPQH_LOGGING=${{ matrix.logging }}
       - name: Build
         run: cmake --build build
       - name: Run unit tests under Valgrind

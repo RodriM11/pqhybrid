@@ -22,7 +22,7 @@ env:
 
 jobs:
   build-test:
-    name: ${{ matrix.os }} / ${{ matrix.cc }} / shared=${{ matrix.shared }}
+    name: ${{ matrix.os }} / ${{ matrix.cc }} / shared=${{ matrix.shared }} / logging=${{ matrix.logging }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -31,6 +31,7 @@ jobs:
         cc: [clang]
         shared: ["OFF", "ON"]
         threads: [auto]
+        logging: ["OFF", "ON"]
     steps:
       - name: Install dependencies
         run: brew install ninja && python3 -m pip install --break-system-packages pyyaml
@@ -42,7 +43,7 @@ jobs:
             -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
           bash /tmp/checkout.sh
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DPQH_THREADS=${{ matrix.threads }} -DPQH_WERROR=ON
+        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DPQH_THREADS=${{ matrix.threads }} -DPQH_LOGGING=${{ matrix.logging }} -DPQH_WERROR=ON
       - name: Build
         run: cmake --build build
       - name: Test

@@ -17,6 +17,10 @@ endif()
 
 set(PQH_USE_SANITIZER "" CACHE STRING "Sanitizers to enable, e.g. 'Address;Undefined'")
 
+# Diagnostic logging through an application callback (docs/DESIGN.md, section 13.1). Off: the
+# logging calls are compiled out and PQH_set_log_callback() returns PQH_ERR_UNSUPPORTED.
+option(PQH_LOGGING "Compile in diagnostic logging (delivered only to an application callback)" OFF)
+
 # Synchronisation used to make PQH_init()/PQH_destroy() thread-safe:
 #   auto    POSIX threads if CMake finds them, otherwise C11 atomics
 #   pthread POSIX threads (mutex); configuration fails if they are not available

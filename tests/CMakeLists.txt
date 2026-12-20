@@ -4,6 +4,7 @@ set(PQH_UNIT_TESTS
     test_common
     test_components
     test_kem_api
+    test_log
     test_rand
     test_sig_api)
 

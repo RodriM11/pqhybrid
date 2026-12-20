@@ -4,6 +4,7 @@
 # it; test binaries link it directly, which gives them access to internal (hidden) symbols.
 add_library(pqhybrid_obj OBJECT
     common/common.c
+    common/log.c
     common/mem.c
     common/rand/rand.c
     common/rand/rand_system.c

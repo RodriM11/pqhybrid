@@ -8,8 +8,9 @@ int main(void) {
     if (PQH_init() != PQH_SUCCESS) {
         return 1;
     }
-    printf("pqhybrid %s: %zu KEM, %zu signature algorithms\n", PQH_version(), PQH_KEM_alg_count(),
-           PQH_SIG_alg_count());
+    printf("pqhybrid %s: %zu KEM, %zu signature algorithms, logging %s\n", PQH_version(),
+           PQH_KEM_alg_count(), PQH_SIG_alg_count(),
+           PQH_set_log_level(PQH_LOG_WARN) == PQH_SUCCESS ? "on" : "off");
     PQH_destroy();
     return 0;
 }
