@@ -96,18 +96,28 @@ static void test_levels(void) {
     CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
     CHECK_EQ_INT(n_records, 0);
 
+    /* backends may log their own initialisation first; the library's record comes last */
     PQH_destroy();
     reset(PQH_LOG_INFO);
     CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
-    CHECK_EQ_INT(n_records, 1);
-    CHECK_EQ_INT(records[0].level, PQH_LOG_INFO);
-    CHECK(strcmp(records[0].component, "init") == 0);
-    CHECK(strcmp(records[0].function, "PQH_init") == 0);
-    CHECK(strstr(records[0].message, PQH_version()) != NULL);
+    CHECK(n_records >= 1);
+    if (n_records >= 1) {
+        const CAPTURED *last = &records[n_records - 1];
+        CHECK_EQ_INT(last->level, PQH_LOG_INFO);
+        CHECK(strcmp(last->component, "init") == 0);
+        CHECK(strcmp(last->function, "PQH_init") == 0);
+        CHECK(strstr(last->message, PQH_version()) != NULL);
+    }
+    for (size_t i = 0; i + 1 < n_records; i++) {
+        CHECK(strncmp(records[i].component, "backend/", 8) == 0);
+    }
 
-    /* idempotent PQH_init(): no second record */
-    CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
-    CHECK_EQ_INT(n_records, 1);
+    /* idempotent PQH_init(): no further record */
+    {
+        size_t before = n_records;
+        CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
+        CHECK_EQ_INT(n_records, before);
+    }
 
     /* WARN record with its fields */
     reset(PQH_LOG_WARN);

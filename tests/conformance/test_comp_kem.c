@@ -1,0 +1,114 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* Conformance of every KEM component in the build, whatever its backend (docs/DESIGN.md,
+ * sections 7.3 and 15.2): sizes against the metadata, round trips, fresh randomness, seed key
+ * generation exactly when SEED_KEYGEN is set and implemented, tampered ciphertexts, argument
+ * checks and the behaviour before PQH_init(). */
+
+#include <string.h>
+
+#include <pqhybrid/pqhybrid.h>
+
+#include "../common/test.h"
+#include "common/component_kem/component_kem.h"
+
+#define MAX 16384
+
+static uint8_t pk[MAX], sk[MAX], ct[MAX], ss[MAX], ss2[MAX];
+static uint8_t pk2[MAX], sk2[MAX], ct2[MAX], seed[MAX];
+
+static void test_component(PQH_KEM_COMP_ID id) {
+    const PQH_KEM_COMP_META *m = pqh_kem_comp_meta(id);
+    const PQH_COMP_KEM_IMPL *impl = pqh_comp_kem_table[id];
+    PQH_STATUS ret;
+
+    printf("%s\n", m->name);
+    CHECK(m->pk_len <= MAX && m->sk_len <= MAX && m->ct_len <= MAX && m->ss_len <= MAX);
+
+    /* round trip */
+    CHECK_EQ_INT(pqh_comp_kem_keypair(id, pk, sk), PQH_SUCCESS);
+    CHECK_EQ_INT(pqh_comp_kem_encaps(id, ct, ss, pk), PQH_SUCCESS);
+    CHECK_EQ_INT(pqh_comp_kem_decaps(id, ss2, ct, sk), PQH_SUCCESS);
+    CHECK(memcmp(ss, ss2, m->ss_len) == 0);
+
+    /* fresh randomness for key generation and encapsulation */
+    CHECK_EQ_INT(pqh_comp_kem_keypair(id, pk2, sk2), PQH_SUCCESS);
+    CHECK(memcmp(pk, pk2, m->pk_len) != 0 && memcmp(sk, sk2, m->sk_len) != 0);
+    CHECK_EQ_INT(pqh_comp_kem_encaps(id, ct2, ss2, pk), PQH_SUCCESS);
+    CHECK(memcmp(ct, ct2, m->ct_len) != 0 && memcmp(ss, ss2, m->ss_len) != 0);
+
+    /* another key pair's secret key does not recover the shared secret */
+    ret = pqh_comp_kem_decaps(id, ss2, ct, sk2);
+    CHECK(ret != PQH_SUCCESS || memcmp(ss, ss2, m->ss_len) != 0);
+
+    /* each flipped bit of the ciphertext's first and middle bytes, and the lowest bit of its last
+     * byte, gives an error or another shared secret (implicit rejection). Other bits of the last
+     * byte can be ignored by an encoding (X25519 masks bit 255, RFC 7748). */
+    for (size_t pos = 0; pos < 3; pos++) {
+        size_t i = pos == 0 ? 0 : pos == 1 ? m->ct_len / 2 : m->ct_len - 1;
+        for (int bit = 0; bit < (pos == 2 ? 1 : 8); bit++) {
+            memcpy(ct2, ct, m->ct_len);
+            ct2[i] ^= (uint8_t)(1u << bit);
+            ret = pqh_comp_kem_decaps(id, ss2, ct2, sk);
+            CHECK(ret != PQH_SUCCESS || memcmp(ss, ss2, m->ss_len) != 0);
+            if (ret != PQH_SUCCESS) {
+                CHECK(pqh_all_zero(ss2, m->ss_len));
+            }
+        }
+    }
+
+    /* seed key generation: deterministic, consistent with the other operations, and offered
+     * exactly by the components whose standard defines it (when the backend implements it) */
+    for (size_t i = 0; i < m->seed_len && i < MAX; i++) {
+        seed[i] = (uint8_t)(i * 7 + 1);
+    }
+    ret = pqh_comp_kem_keypair_from_seed(id, pk, sk, seed);
+    if ((m->flags & PQH_COMP_F_SEED_KEYGEN) && impl->keypair_from_seed != NULL) {
+        CHECK_EQ_INT(ret, PQH_SUCCESS);
+        CHECK_EQ_INT(pqh_comp_kem_keypair_from_seed(id, pk2, sk2, seed), PQH_SUCCESS);
+        CHECK(memcmp(pk, pk2, m->pk_len) == 0 && memcmp(sk, sk2, m->sk_len) == 0);
+        seed[1] ^= 1; /* not seed[0]: XDH clamping clears its low bits (RFC 7748) */
+        CHECK_EQ_INT(pqh_comp_kem_keypair_from_seed(id, pk2, sk2, seed), PQH_SUCCESS);
+        CHECK(memcmp(pk, pk2, m->pk_len) != 0);
+        CHECK_EQ_INT(pqh_comp_kem_encaps(id, ct, ss, pk), PQH_SUCCESS);
+        CHECK_EQ_INT(pqh_comp_kem_decaps(id, ss2, ct, sk), PQH_SUCCESS);
+        CHECK(memcmp(ss, ss2, m->ss_len) == 0);
+        CHECK_EQ_INT(pqh_comp_kem_keypair_from_seed(id, pk, sk, NULL), PQH_ERR_INVALID_ARG);
+    } else {
+        CHECK_EQ_INT(ret, PQH_ERR_UNSUPPORTED);
+        CHECK(impl->keypair_from_seed == NULL);
+    }
+
+    /* arguments */
+    CHECK_EQ_INT(pqh_comp_kem_keypair(id, NULL, sk), PQH_ERR_INVALID_ARG);
+    CHECK_EQ_INT(pqh_comp_kem_keypair(id, pk, NULL), PQH_ERR_INVALID_ARG);
+    CHECK_EQ_INT(pqh_comp_kem_encaps(id, NULL, ss, pk), PQH_ERR_INVALID_ARG);
+    CHECK_EQ_INT(pqh_comp_kem_encaps(id, ct, NULL, pk), PQH_ERR_INVALID_ARG);
+    CHECK_EQ_INT(pqh_comp_kem_encaps(id, ct, ss, NULL), PQH_ERR_INVALID_ARG);
+    CHECK_EQ_INT(pqh_comp_kem_decaps(id, NULL, ct, sk), PQH_ERR_INVALID_ARG);
+    CHECK_EQ_INT(pqh_comp_kem_decaps(id, ss, NULL, sk), PQH_ERR_INVALID_ARG);
+    CHECK_EQ_INT(pqh_comp_kem_decaps(id, ss, ct, NULL), PQH_ERR_INVALID_ARG);
+}
+
+int main(void) {
+    int tested = 0;
+
+    for (int i = 0; i < (int)PQH_KEM_COMP__COUNT; i++) {
+        if (pqh_comp_kem_available((PQH_KEM_COMP_ID)i)) {
+            CHECK_EQ_INT(pqh_comp_kem_keypair((PQH_KEM_COMP_ID)i, pk, sk), PQH_ERR_NOT_INIT);
+        }
+    }
+    CHECK(!pqh_comp_kem_available(PQH_KEM_COMP__COUNT));
+    CHECK_EQ_INT(pqh_comp_kem_keypair(PQH_KEM_COMP__COUNT, pk, sk), PQH_ERR_UNSUPPORTED);
+
+    CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
+    for (int i = 0; i < (int)PQH_KEM_COMP__COUNT; i++) {
+        if (pqh_comp_kem_available((PQH_KEM_COMP_ID)i)) {
+            test_component((PQH_KEM_COMP_ID)i);
+            tested++;
+        }
+    }
+    printf("%d KEM component(s) tested\n", tested);
+    PQH_destroy();
+    return TEST_RESULT();
+}

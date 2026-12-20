@@ -1,0 +1,315 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* Known-answer vectors of the symmetric layer, from the standards cited for each table.
+ * Hexadecimal strings. */
+
+#ifndef PQH_TEST_SYMMETRIC_VECTORS_H
+#define PQH_TEST_SYMMETRIC_VECTORS_H
+
+#include "common/symmetric/symmetric.h"
+
+typedef struct {
+    PQH_HASH_ID hash;
+    const char *name, *msg, *digest;
+} DIGEST_VECTOR;
+
+typedef struct {
+    int bits; /* SHAKE128 or SHAKE256 */
+    const char *name, *msg, *out;
+} XOF_VECTOR;
+
+typedef struct {
+    PQH_HASH_ID hash;
+    const char *name, *key, *data, *mac;
+} HMAC_VECTOR;
+
+typedef struct {
+    const char *name, *ikm, *salt, *info, *prk, *okm;
+} HKDF_VECTOR;
+
+typedef struct {
+    PQH_KMAC_ID kmac;
+    const char *name, *key, *data, *custom, *out;
+} KMAC_VECTOR;
+
+/* FIPS 180-4 and FIPS 202 examples (NIST CSRC example values). */
+static const DIGEST_VECTOR digest_vectors[] = {
+    {PQH_HASH_SHA256, "empty", "",
+     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {PQH_HASH_SHA256, "abc", "616263",
+     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},
+    {PQH_HASH_SHA256, "448-bit",
+     "6162636462636465636465666465666765666768666768696768696a68696a6b"
+     "696a6b6c6a6b6c6d6b6c6d6e6c6d6e6f6d6e6f706e6f7071",
+     "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"},
+    {PQH_HASH_SHA256, "896-bit",
+     "61626364656667686263646566676869636465666768696a6465666768696a6b"
+     "65666768696a6b6c666768696a6b6c6d6768696a6b6c6d6e68696a6b6c6d6e6f"
+     "696a6b6c6d6e6f706a6b6c6d6e6f70716b6c6d6e6f7071726c6d6e6f70717273"
+     "6d6e6f70717273746e6f707172737475",
+     "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1"},
+    {PQH_HASH_SHA384, "empty", "",
+     "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da"
+     "274edebfe76f65fbd51ad2f14898b95b"},
+    {PQH_HASH_SHA384, "abc", "616263",
+     "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed"
+     "8086072ba1e7cc2358baeca134c825a7"},
+    {PQH_HASH_SHA384, "448-bit",
+     "6162636462636465636465666465666765666768666768696768696a68696a6b"
+     "696a6b6c6a6b6c6d6b6c6d6e6c6d6e6f6d6e6f706e6f7071",
+     "3391fdddfc8dc7393707a65b1b4709397cf8b1d162af05abfe8f450de5f36bc6"
+     "b0455a8520bc4e6f5fe95b1fe3c8452b"},
+    {PQH_HASH_SHA384, "896-bit",
+     "61626364656667686263646566676869636465666768696a6465666768696a6b"
+     "65666768696a6b6c666768696a6b6c6d6768696a6b6c6d6e68696a6b6c6d6e6f"
+     "696a6b6c6d6e6f706a6b6c6d6e6f70716b6c6d6e6f7071726c6d6e6f70717273"
+     "6d6e6f70717273746e6f707172737475",
+     "09330c33f71147e83d192fc782cd1b4753111b173b3b05d22fa08086e3b0f712"
+     "fcc7c71a557e2db966c3e9fa91746039"},
+    {PQH_HASH_SHA512, "empty", "",
+     "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce"
+     "47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e"},
+    {PQH_HASH_SHA512, "abc", "616263",
+     "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
+     "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f"},
+    {PQH_HASH_SHA512, "448-bit",
+     "6162636462636465636465666465666765666768666768696768696a68696a6b"
+     "696a6b6c6a6b6c6d6b6c6d6e6c6d6e6f6d6e6f706e6f7071",
+     "204a8fc6dda82f0a0ced7beb8e08a41657c16ef468b228a8279be331a703c335"
+     "96fd15c13b1b07f9aa1d3bea57789ca031ad85c7a71dd70354ec631238ca3445"},
+    {PQH_HASH_SHA512, "896-bit",
+     "61626364656667686263646566676869636465666768696a6465666768696a6b"
+     "65666768696a6b6c666768696a6b6c6d6768696a6b6c6d6e68696a6b6c6d6e6f"
+     "696a6b6c6d6e6f706a6b6c6d6e6f70716b6c6d6e6f7071726c6d6e6f70717273"
+     "6d6e6f70717273746e6f707172737475",
+     "8e959b75dae313da8cf4f72814fc143f8f7779c6eb9f7fa17299aeadb6889018"
+     "501d289e4900f7e4331b99dec4b5433ac7d329eeb6dd26545e96e55b874be909"},
+    {PQH_HASH_SHA3_256, "empty", "",
+     "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a"},
+    {PQH_HASH_SHA3_256, "abc", "616263",
+     "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532"},
+    {PQH_HASH_SHA3_256, "448-bit",
+     "6162636462636465636465666465666765666768666768696768696a68696a6b"
+     "696a6b6c6a6b6c6d6b6c6d6e6c6d6e6f6d6e6f706e6f7071",
+     "41c0dba2a9d6240849100376a8235e2c82e1b9998a999e21db32dd97496d3376"},
+    {PQH_HASH_SHA3_256, "896-bit",
+     "61626364656667686263646566676869636465666768696a6465666768696a6b"
+     "65666768696a6b6c666768696a6b6c6d6768696a6b6c6d6e68696a6b6c6d6e6f"
+     "696a6b6c6d6e6f706a6b6c6d6e6f70716b6c6d6e6f7071726c6d6e6f70717273"
+     "6d6e6f70717273746e6f707172737475",
+     "916f6061fe879741ca6469b43971dfdb28b1a32dc36cb3254e812be27aad1d18"},
+    {PQH_HASH_SHA3_512, "empty", "",
+     "a69f73cca23a9ac5c8b567dc185a756e97c982164fe25859e0d1dcc1475c80a6"
+     "15b2123af1f5f94c11e3e9402c3ac558f500199d95b6d3e301758586281dcd26"},
+    {PQH_HASH_SHA3_512, "abc", "616263",
+     "b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e"
+     "10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0"},
+    {PQH_HASH_SHA3_512, "448-bit",
+     "6162636462636465636465666465666765666768666768696768696a68696a6b"
+     "696a6b6c6a6b6c6d6b6c6d6e6c6d6e6f6d6e6f706e6f7071",
+     "04a371e84ecfb5b8b77cb48610fca8182dd457ce6f326a0fd3d7ec2f1e91636d"
+     "ee691fbe0c985302ba1b0d8dc78c086346b533b49c030d99a27daf1139d6e75e"},
+    {PQH_HASH_SHA3_512, "896-bit",
+     "61626364656667686263646566676869636465666768696a6465666768696a6b"
+     "65666768696a6b6c666768696a6b6c6d6768696a6b6c6d6e68696a6b6c6d6e6f"
+     "696a6b6c6d6e6f706a6b6c6d6e6f70716b6c6d6e6f7071726c6d6e6f70717273"
+     "6d6e6f70717273746e6f707172737475",
+     "afebb2ef542e6579c50cad06d2e578f9f8dd6881d7dc824d26360feebf18a4fa"
+     "73e3261122948efcfd492e74e82e2189ed0fb440d187f382270cb455f21dd185"},
+};
+
+/* SHAKE128/256 of the empty string and of "abc", 64 bytes of output (FIPS 202). */
+static const XOF_VECTOR xof_vectors[] = {
+    {128, "empty", "",
+     "7f9c2ba4e88f827d616045507605853ed73b8093f6efbc88eb1a6eacfa66ef26"
+     "3cb1eea988004b93103cfb0aeefd2a686e01fa4a58e8a3639ca8a1e3f9ae57e2"},
+    {128, "abc", "616263",
+     "5881092dd818bf5cf8a3ddb793fbcba74097d5c526a6d35f97b83351940f2cc8"
+     "44c50af32acd3f2cdd066568706f509bc1bdde58295dae3f891a9a0fca578378"},
+    {256, "empty", "",
+     "46b9dd2b0ba88d13233b3feb743eeb243fcd52ea62b81b82b50c27646ed5762f"
+     "d75dc4ddd8c0f200cb05019d67b592f6fc821c49479ab48640292eacb3b7c4be"},
+    {256, "abc", "616263",
+     "483366601360a8771c6863080cc4114d8db44530f8f1e1ee4f94ea37e78b5739"
+     "d5a15bef186a5386c75744c0527e1faa9f8726e462a12a4feb06bd8801e751e4"},
+};
+
+/* RFC 4231 test cases 1, 2, 3, 6 and 7. */
+static const HMAC_VECTOR hmac_vectors[] = {
+    {PQH_HASH_SHA256, "RFC 4231 test case 1", "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+     "4869205468657265", "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"},
+    {PQH_HASH_SHA256, "RFC 4231 test case 2", "4a656665",
+     "7768617420646f2079612077616e7420666f72206e6f7468696e673f",
+     "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"},
+    {PQH_HASH_SHA256, "RFC 4231 test case 3", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+     "dddddddddddddddddddddddddddddddddddd",
+     "773ea91e36800e46854db8ebd09181a72959098b3ef8c122d9635514ced565fe"},
+    {PQH_HASH_SHA256, "RFC 4231 test case 6",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaa",
+     "54657374205573696e67204c6172676572205468616e20426c6f636b2d53697a"
+     "65204b6579202d2048617368204b6579204669727374",
+     "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54"},
+    {PQH_HASH_SHA256, "RFC 4231 test case 7",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaa",
+     "5468697320697320612074657374207573696e672061206c6172676572207468"
+     "616e20626c6f636b2d73697a65206b657920616e642061206c61726765722074"
+     "68616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565"
+     "647320746f20626520686173686564206265666f7265206265696e6720757365"
+     "642062792074686520484d414320616c676f726974686d2e",
+     "9b09ffa71b942fcb27635fbcd5b0e944bfdc63644f0713938a7f51535c3a35e2"},
+    {PQH_HASH_SHA384, "RFC 4231 test case 1", "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+     "4869205468657265",
+     "afd03944d84895626b0825f4ab46907f15f9dadbe4101ec682aa034c7cebc59c"
+     "faea9ea9076ede7f4af152e8b2fa9cb6"},
+    {PQH_HASH_SHA384, "RFC 4231 test case 2", "4a656665",
+     "7768617420646f2079612077616e7420666f72206e6f7468696e673f",
+     "af45d2e376484031617f78d2b58a6b1b9c7ef464f5a01b47e42ec3736322445e"
+     "8e2240ca5e69e2c78b3239ecfab21649"},
+    {PQH_HASH_SHA384, "RFC 4231 test case 3", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+     "dddddddddddddddddddddddddddddddddddd",
+     "88062608d3e6ad8a0aa2ace014c8a86f0aa635d947ac9febe83ef4e55966144b"
+     "2a5ab39dc13814b94e3ab6e101a34f27"},
+    {PQH_HASH_SHA384, "RFC 4231 test case 6",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaa",
+     "54657374205573696e67204c6172676572205468616e20426c6f636b2d53697a"
+     "65204b6579202d2048617368204b6579204669727374",
+     "4ece084485813e9088d2c63a041bc5b44f9ef1012a2b588f3cd11f05033ac4c6"
+     "0c2ef6ab4030fe8296248df163f44952"},
+    {PQH_HASH_SHA384, "RFC 4231 test case 7",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaa",
+     "5468697320697320612074657374207573696e672061206c6172676572207468"
+     "616e20626c6f636b2d73697a65206b657920616e642061206c61726765722074"
+     "68616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565"
+     "647320746f20626520686173686564206265666f7265206265696e6720757365"
+     "642062792074686520484d414320616c676f726974686d2e",
+     "6617178e941f020d351e2f254e8fd32c602420feb0b8fb9adccebb82461e99c5"
+     "a678cc31e799176d3860e6110c46523e"},
+    {PQH_HASH_SHA512, "RFC 4231 test case 1", "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+     "4869205468657265",
+     "87aa7cdea5ef619d4ff0b4241a1d6cb02379f4e2ce4ec2787ad0b30545e17cde"
+     "daa833b7d6b8a702038b274eaea3f4e4be9d914eeb61f1702e696c203a126854"},
+    {PQH_HASH_SHA512, "RFC 4231 test case 2", "4a656665",
+     "7768617420646f2079612077616e7420666f72206e6f7468696e673f",
+     "164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea250554"
+     "9758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737"},
+    {PQH_HASH_SHA512, "RFC 4231 test case 3", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+     "dddddddddddddddddddddddddddddddddddd",
+     "fa73b0089d56a284efb0f0756c890be9b1b5dbdd8ee81a3655f83e33b2279d39"
+     "bf3e848279a722c806b485a47e67c807b946a337bee8942674278859e13292fb"},
+    {PQH_HASH_SHA512, "RFC 4231 test case 6",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaa",
+     "54657374205573696e67204c6172676572205468616e20426c6f636b2d53697a"
+     "65204b6579202d2048617368204b6579204669727374",
+     "80b24263c7c1a3ebb71493c1dd7be8b49b46d1f41b4aeec1121b013783f8f352"
+     "6b56d037e05f2598bd0fd2215d6a1e5295e64f73f63f0aec8b915a985d786598"},
+    {PQH_HASH_SHA512, "RFC 4231 test case 7",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     "aaaaaa",
+     "5468697320697320612074657374207573696e672061206c6172676572207468"
+     "616e20626c6f636b2d73697a65206b657920616e642061206c61726765722074"
+     "68616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565"
+     "647320746f20626520686173686564206265666f7265206265696e6720757365"
+     "642062792074686520484d414320616c676f726974686d2e",
+     "e37b6a775dc87dbaa4dfa9f96e5e3ffddebd71f8867289865df5a32d20cdc944"
+     "b6022cac3c4982b10d5eeb55c3e4de15134676fb6de0446065c97440fa8c6a58"},
+};
+
+/* RFC 5869 test cases 1-3 (HKDF-SHA256). */
+static const HKDF_VECTOR hkdf_vectors[] = {
+    {"RFC 5869 test case 1", "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+     "000102030405060708090a0b0c", "f0f1f2f3f4f5f6f7f8f9",
+     "077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5",
+     "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf"
+     "34007208d5b887185865"},
+    {"RFC 5869 test case 2",
+     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+     "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+     "404142434445464748494a4b4c4d4e4f",
+     "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f"
+     "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f"
+     "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+     "b0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecf"
+     "d0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeef"
+     "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+     "06a6b88c5853361a06104c9ceb35b45cef760014904671014a193f40c15fc244",
+     "b11e398dc80327a1c8e7f78c596a49344f012eda2d4efad8a050cc4c19afa97c"
+     "59045a99cac7827271cb41c65e590e09da3275600c2f09b8367793a9aca3db71"
+     "cc30c58179ec3e87c14c01d5c1f3434f1d87"},
+    {"RFC 5869 test case 3", "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b", "", "",
+     "19ef24a32c717b167f33a91d6f648bdf96596776afdb6377ac434c1c293ccb04",
+     "8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d"
+     "9d201395faa4b61a96c8"},
+};
+
+/* NIST SP 800-185 KMAC samples 1-6. */
+static const KMAC_VECTOR kmac_vectors[] = {
+    {PQH_KMAC_128, "sample 1", "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+     "00010203", "", "e5780b0d3ea6f7d3a429c5706aa43a00fadbd7d49628839e3187243f456ee14e"},
+    {PQH_KMAC_128, "sample 2", "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+     "00010203", "4d7920546167676564204170706c69636174696f6e",
+     "3b1fba963cd8b0b59e8c1a6d71888b7143651af8ba0a7070c0979e2811324aa5"},
+    {PQH_KMAC_128, "sample 3", "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+     "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+     "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+     "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f"
+     "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f"
+     "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+     "c0c1c2c3c4c5c6c7",
+     "4d7920546167676564204170706c69636174696f6e",
+     "1f5b4e6cca02209e0dcb5ca635b89a15e271ecc760071dfd805faa38f9729230"},
+    {PQH_KMAC_256, "sample 4", "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+     "00010203", "4d7920546167676564204170706c69636174696f6e",
+     "20c570c31346f703c9ac36c61c03cb64c3970d0cfc787e9b79599d273a68d2f7"
+     "f69d4cc3de9d104a351689f27cf6f5951f0103f33f4f24871024d9c27773a8dd"},
+    {PQH_KMAC_256, "sample 5", "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+     "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+     "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+     "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f"
+     "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f"
+     "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+     "c0c1c2c3c4c5c6c7",
+     "",
+     "75358cf39e41494e949707927cee0af20a3ff553904c86b08f21cc414bcfd691"
+     "589d27cf5e15369cbbff8b9a4c2eb17800855d0235ff635da82533ec6b759b69"},
+    {PQH_KMAC_256, "sample 6", "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+     "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+     "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+     "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f"
+     "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f"
+     "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+     "c0c1c2c3c4c5c6c7",
+     "4d7920546167676564204170706c69636174696f6e",
+     "b58618f71f92e1d56c1b8c55ddd7cd188b97b4ca4d99831eb2699a837da2e4d9"
+     "70fbacfde50033aea585f1a2708510c32d07880801bd182898fe476876fc8965"},
+};
+
+#endif /* PQH_TEST_SYMMETRIC_VECTORS_H */

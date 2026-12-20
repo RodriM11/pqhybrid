@@ -20,24 +20,43 @@ static PQH_STATUS failing_source(uint8_t *buf, size_t len) {
     return PQH_ERROR;
 }
 
-static void test_system_source(void) {
+/* Two draws differ and are not zero; a 1000-byte draw spans several getentropy() chunks on
+ * macOS. A false failure has probability 2^-512. */
+static void check_source(PQH_STATUS (*source)(uint8_t *, size_t)) {
     uint8_t a[64], b[64], big[1000];
 
     memset(a, 0, sizeof(a));
     memset(b, 0, sizeof(b));
-    CHECK_EQ_INT(pqh_randombytes(a, sizeof(a)), PQH_SUCCESS);
-    CHECK_EQ_INT(pqh_randombytes(b, sizeof(b)), PQH_SUCCESS);
-    /* 2^-512 chance of a false failure */
+    CHECK_EQ_INT(source(a, sizeof(a)), PQH_SUCCESS);
+    CHECK_EQ_INT(source(b, sizeof(b)), PQH_SUCCESS);
     CHECK(!pqh_all_zero(a, sizeof(a)));
     CHECK(memcmp(a, b, sizeof(a)) != 0);
-
-    /* more than one getentropy() chunk on macOS */
     memset(big, 0, sizeof(big));
-    CHECK_EQ_INT(pqh_randombytes(big, sizeof(big)), PQH_SUCCESS);
+    CHECK_EQ_INT(source(big, sizeof(big)), PQH_SUCCESS);
     CHECK(!pqh_all_zero(big + 744, 256));
+}
 
+static void test_sources(void) {
+    /* the configured source, through pqh_randombytes() */
+    check_source(pqh_randombytes);
     CHECK_EQ_INT(pqh_randombytes(NULL, 0), PQH_SUCCESS);
     CHECK_EQ_INT(pqh_randombytes(NULL, 16), PQH_ERR_INVALID_ARG);
+
+    /* each source directly */
+    check_source(pqh_randombytes_system);
+#if defined(PQH_HAVE_BACKEND_OPENSSL) && defined(PQH_RAND_SOURCE_OPENSSL)
+    check_source(pqh_randombytes_openssl);
+#endif
+}
+
+static void test_requires_init(void) {
+#if defined(PQH_RAND_SOURCE_OPENSSL)
+    uint8_t buf[16];
+
+    memset(buf, 0x42, sizeof(buf));
+    CHECK_EQ_INT(pqh_randombytes(buf, sizeof(buf)), PQH_ERROR);
+    CHECK(pqh_all_zero(buf, sizeof(buf)));
+#endif
 }
 
 static void test_override(void) {
@@ -58,7 +77,10 @@ static void test_override(void) {
 }
 
 int main(void) {
-    test_system_source();
+    test_requires_init();
+    CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
+    test_sources();
     test_override();
+    PQH_destroy();
     return TEST_RESULT();
 }
