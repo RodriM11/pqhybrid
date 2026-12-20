@@ -774,14 +774,14 @@ PQH_STATUS pqh_comp_sig_sign(PQH_SIG_COMP_ID id, uint8_t *sig, size_t *sig_len,
 | Files | Primitives | Backends |
 |---|---|---|
 | `digest/sha2.{h,c}` | SHA-256, SHA-384, SHA-512 (one-shot and incremental) | openssl |
-| `digest/digest.{h,c}` | `PQH_HASH_ID` (SHA-256/384/512, SHA3-256/512), output length and one-shot hash by identifier, for `HASH` construction parameters | — (uses sha2/sha3) |
-| `digest/sha3.{h,c}` | SHA3-256/512, SHAKE128/256 (one-shot and incremental; SHAKE output squeezed incrementally) | openssl |
+| `digest/digest.{h,c}` | `PQH_HASH_ID` (SHA-256/384/512, SHA3-256/384/512), output length and one-shot hash by identifier, for `HASH` construction parameters | — (uses sha2/sha3) |
+| `digest/sha3.{h,c}` | SHA3-256/384/512, SHAKE128/256 (one-shot and incremental; SHAKE output squeezed incrementally) | openssl |
 | `kdf/hkdf.{h,c}` | HMAC, HKDF-Extract, HKDF-Expand | openssl |
 | `kdf/kmac.{h,c}` | KMAC128/256 | openssl |
 
 A second symmetric backend adds a `<backend>/` folder in `digest/` and in `kdf/`, with a file `<primitive>_<backend>.c` for each primitive it provides, and an `#elif` branch in each dispatch file. Incremental contexts (`pqh_sha2_ctx`, `pqh_sha3_ctx`) hold a pointer to state owned by the backend selected in the build (OpenSSL: an `EVP_MD_CTX`); each backend's file interprets it, and every context ends with a `final` or `release` call that frees it.
 
-cSHAKE is not provided: OpenSSL has no cSHAKE digest, and no v1 construction uses it (KMAC, which is built on cSHAKE, comes from OpenSSL's `EVP_MAC`). It is deferred (§21.3). OpenSSL's KMAC accepts keys of 4 to 512 bytes and customisation strings of up to 512 bytes; `pqh_kmac` returns `PQH_ERR_UNSUPPORTED` outside these limits.
+cSHAKE is not provided: no v1 construction uses it (KMAC, which is built on cSHAKE, comes from OpenSSL's `EVP_MAC`), and OpenSSL provides cSHAKE digests (`CSHAKE-128`, `CSHAKE-256`) only from 4.0. When a construction needs it, it is added to the OpenSSL backend under `OPENSSL_VERSION_NUMBER >= 0x40000000L`, and the constructions using it are available only when building against OpenSSL 4.0 or later (§21.3). OpenSSL's KMAC accepts keys of 4 to 512 bytes and customisation strings of up to 512 bytes; `pqh_kmac` returns `PQH_ERR_UNSUPPORTED` outside these limits.
 
 Each KDF type has its own API, because their inputs differ and constructions always call the KDF their spec names:
 
@@ -1293,4 +1293,4 @@ Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix
 15. Key combiners from published generic hybrid-KEM specifications (CFRG), once stable.
 16. Per-algorithm hooks (hand-written code in an algorithm's folder), only if a spec ever requires behaviour that neither a construction parameter nor a component can express.
 17. HQC: once FIPS 207 is published, confirm the 32-byte seed as the canonical private-key format and re-evaluate `SEED_KEYGEN` for HQC components (requires a backend implementing seed key generation; liboqs 0.17.0 does not).
-18. cSHAKE128/256 in the symmetric layer, if a construction needs it: OpenSSL has no cSHAKE digest, so it needs another backend (e.g. liboqs's or a portable Keccak, item 1) or a `reference` implementation.
+18. cSHAKE128/256 in the symmetric layer, if a construction needs it: OpenSSL provides `CSHAKE-128`/`CSHAKE-256` from 4.0, so the OpenSSL implementation is compiled only against OpenSSL >= 4.0 (`OPENSSL_VERSION_NUMBER >= 0x40000000L`). This needs version-dependent symmetric primitives in the backend declarations, so that algorithms using cSHAKE are disabled (§11.2, step 3) when building against OpenSSL 3.x.

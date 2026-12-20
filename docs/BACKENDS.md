@@ -36,6 +36,7 @@ No backend implements this role yet.
 | SHA384 | yes |
 | SHA512 | yes |
 | SHA3_256 | yes |
+| SHA3_384 | yes |
 | SHA3_512 | yes |
 | SHAKE128 | yes |
 | SHAKE256 | yes |
@@ -81,8 +82,9 @@ Minimum version: 3.5.0.
   EC private keys must be in [1, n−1]. OpenSSL rejects an all-zero X25519/X448 output, so a
   small-order peer point makes encapsulation or decapsulation fail. ECDSA verification accepts
   only the canonical DER encoding.
-- **Limits.** KMAC keys of 4 to 512 bytes and customisation strings of up to 512 bytes. No
-  cSHAKE.
+- **Limits.** KMAC keys of 4 to 512 bytes and customisation strings of up to 512 bytes.
+- **cSHAKE.** Not provided yet: OpenSSL has cSHAKE digests from 4.0 only. It will be added for
+  OpenSSL >= 4.0, under version checks, when a construction needs it (docs/TODO.md, item 18).
 - **Allocation.** OpenSSL allocates its key and context objects internally; pqhybrid frees each
   before returning, and secret scalars it passes in are cleansed from its own stack.
 <!-- END NOTES openssl -->
