@@ -95,7 +95,12 @@ static void test_error_queue(void) {
 #if defined(PQH_LOGGING)
 static int n_error, n_debug;
 
-/* Log callback counting the OpenSSL backend's ERROR and DEBUG records. */
+/**
+ * Log callback counting the OpenSSL backend's ERROR and DEBUG records.
+ *
+ * @param r the record
+ * @param user unused
+ */
 static void capture(const PQH_LOG_RECORD *r, void *user) {
     (void)user;
     if (strcmp(r->component, "backend/openssl") != 0) {

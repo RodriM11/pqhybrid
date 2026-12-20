@@ -17,19 +17,39 @@
 
 static uint8_t buf_a[MAX], buf_b[MAX], buf_c[MAX], buf_d[MAX], out[MAX], exp_[MAX];
 
-/* Decodes a hex vector into dst, recording a failure for malformed input. */
+/**
+ * Decodes a hexadecimal vector, recording a test failure for malformed input.
+ *
+ * @param[out] dst decoded bytes, at most MAX
+ * @param hex NUL-terminated hexadecimal string
+ * @return The number of bytes decoded.
+ */
 static size_t unhex(uint8_t *dst, const char *hex) {
     size_t n = pqh_test_unhex(dst, MAX, hex);
     CHECK(n != (size_t)-1);
     return n == (size_t)-1 ? 0 : n;
 }
 
-/* 1 for the SHA-2 identifiers. */
+/**
+ * Whether a hash identifier names a SHA-2 function.
+ *
+ * @param h hash identifier
+ * @return 1 for SHA-256, SHA-384 and SHA-512, 0 otherwise.
+ */
 static int is_sha2(PQH_HASH_ID h) {
     return h == PQH_HASH_SHA256 || h == PQH_HASH_SHA384 || h == PQH_HASH_SHA512;
 }
 
-/* Hashes msg incrementally, fed in pieces of `step` bytes. */
+/**
+ * Hashes a message incrementally, fed in pieces of a given size.
+ *
+ * @param h hash identifier (SHA-2 or SHA-3)
+ * @param msg the message
+ * @param len its length
+ * @param step size of each update
+ * @param[out] digest the digest, pqh_hash_len(h) bytes
+ * @return The first failing status, or PQH_SUCCESS.
+ */
 static PQH_STATUS incremental(PQH_HASH_ID h, const uint8_t *msg, size_t len, size_t step,
                               uint8_t *digest) {
     PQH_STATUS ret;

@@ -2,7 +2,12 @@
 
 #include "component_kem.h"
 
-/* Table entry of a component, or NULL if the identifier is out of range or not in the build. */
+/**
+ * Table entry of a component.
+ *
+ * @param id component identifier
+ * @return The entry, or NULL if id is out of range or the component is not in this build.
+ */
 static const PQH_COMP_KEM_IMPL *impl_of(PQH_KEM_COMP_ID id) {
     return (size_t)id < (size_t)PQH_KEM_COMP__COUNT ? pqh_comp_kem_table[id] : NULL;
 }
@@ -11,7 +16,14 @@ int pqh_comp_kem_available(PQH_KEM_COMP_ID id) {
     return impl_of(id) != NULL;
 }
 
-/* Common checks; *impl and *meta are set when PQH_SUCCESS is returned. */
+/**
+ * Checks common to every operation: the component is in the build and the library is initialised.
+ *
+ * @param id component identifier
+ * @param[out] impl the component's table entry, set on success
+ * @param[out] meta the component's metadata, set on success
+ * @return PQH_SUCCESS, PQH_ERR_UNSUPPORTED or PQH_ERR_NOT_INIT.
+ */
 static PQH_STATUS prepare(PQH_KEM_COMP_ID id, const PQH_COMP_KEM_IMPL **impl,
                           const PQH_KEM_COMP_META **meta) {
     *impl = impl_of(id);

@@ -41,7 +41,13 @@ static CAPTURED records[MAX_RECORDS];
 static size_t n_records = 0;
 static int user_tag;
 
-/* Bounded copy of a NUL-terminated string. */
+/**
+ * Bounded copy of a NUL-terminated string.
+ *
+ * @param[out] dst destination, always NUL-terminated
+ * @param dst_len its capacity
+ * @param src source string
+ */
 static void copy_str(char *dst, size_t dst_len, const char *src) {
     size_t n = strlen(src);
     if (n >= dst_len) {
@@ -51,7 +57,12 @@ static void copy_str(char *dst, size_t dst_len, const char *src) {
     dst[n] = '\0';
 }
 
-/* Log callback storing copies of the records. */
+/**
+ * Log callback storing copies of the records, up to MAX_RECORDS.
+ *
+ * @param record the record
+ * @param user must be &user_tag
+ */
 static void capture(const PQH_LOG_RECORD *record, void *user) {
     CAPTURED *c;
 
@@ -69,7 +80,11 @@ static void capture(const PQH_LOG_RECORD *record, void *user) {
     copy_str(c->message, sizeof(c->message), record->message);
 }
 
-/* Clears the captured records and sets the capturing callback and the level. */
+/**
+ * Clears the captured records and sets the capturing callback and the level.
+ *
+ * @param level level to set
+ */
 static void reset(PQH_LOG_LEVEL level) {
     n_records = 0;
     CHECK_EQ_INT(PQH_set_log_callback(capture, &user_tag), PQH_SUCCESS);
@@ -177,14 +192,27 @@ static void test_truncation(void) {
 #define SENTINEL 0xA5
 static int fail_ops = 0;
 
-/* Fake key generation writing SENTINEL bytes; fails when fail_ops is set. */
+/**
+ * Fake key generation writing SENTINEL bytes.
+ *
+ * @param[out] pk public key
+ * @param[out] sk secret key
+ * @return PQH_ERROR when fail_ops is set, PQH_SUCCESS otherwise.
+ */
 static PQH_STATUS fake_keypair(uint8_t *pk, uint8_t *sk) {
     memset(pk, SENTINEL, 8);
     memset(sk, SENTINEL, 16);
     return fail_ops ? PQH_ERROR : PQH_SUCCESS;
 }
 
-/* Fake encapsulation writing SENTINEL bytes; fails when fail_ops is set. */
+/**
+ * Fake encapsulation writing SENTINEL bytes.
+ *
+ * @param[out] ct ciphertext
+ * @param[out] ss shared secret
+ * @param pk public key
+ * @return PQH_ERROR when fail_ops is set, PQH_SUCCESS otherwise.
+ */
 static PQH_STATUS fake_encaps(uint8_t *ct, uint8_t *ss, const uint8_t *pk) {
     (void)pk;
     memset(ct, SENTINEL, 8);
@@ -192,7 +220,14 @@ static PQH_STATUS fake_encaps(uint8_t *ct, uint8_t *ss, const uint8_t *pk) {
     return fail_ops ? PQH_ERROR : PQH_SUCCESS;
 }
 
-/* Fake decapsulation writing SENTINEL bytes; fails when fail_ops is set. */
+/**
+ * Fake decapsulation writing SENTINEL bytes.
+ *
+ * @param[out] ss shared secret
+ * @param ct ciphertext (unused)
+ * @param sk secret key (unused)
+ * @return PQH_ERROR when fail_ops is set, PQH_SUCCESS otherwise.
+ */
 static PQH_STATUS fake_decaps(uint8_t *ss, const uint8_t *ct, const uint8_t *sk) {
     (void)ct;
     (void)sk;
@@ -214,13 +249,24 @@ static const PQH_KEM fake_template = {
     .decaps = fake_decaps,
 };
 
-/* Random source writing SENTINEL bytes and failing. */
+/**
+ * Random source writing SENTINEL bytes and failing.
+ *
+ * @param[out] buf output
+ * @param len its length
+ * @return PQH_ERROR.
+ */
 static PQH_STATUS failing_rand(uint8_t *buf, size_t len) {
     memset(buf, SENTINEL, len);
     return PQH_ERROR;
 }
 
-/* 1 if a record is printable text containing no SENTINEL bytes, raw or in hexadecimal. */
+/**
+ * Whether a captured record is printable text with no SENTINEL bytes, raw or in hexadecimal.
+ *
+ * @param c the record
+ * @return 1 if clean, 0 otherwise.
+ */
 static int record_is_clean(const CAPTURED *c) {
     for (size_t i = 0; i < c->message_len; i++) {
         unsigned char ch = (unsigned char)c->message[i];

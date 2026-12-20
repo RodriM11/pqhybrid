@@ -36,30 +36,78 @@ typedef struct PQH_KEM {
     PQH_STATUS (*decaps)(uint8_t *ss, const uint8_t *ct, const uint8_t *sk);
 } PQH_KEM;
 
-/** Returns a new object for the named algorithm, or NULL if unknown, not enabled in this build,
- *  or if the library is not initialised. */
+/**
+ * Creates an object for a KEM algorithm, selected by name.
+ *
+ * @param method_name algorithm name, as listed by PQH_KEM_alg_identifier()
+ * @return A new object, to be freed with PQH_KEM_free(); NULL if the name is NULL, unknown or not
+ *         enabled in this build, if the library is not initialised, or if memory is exhausted.
+ */
 PQH_API PQH_KEM *PQH_KEM_new(const char *method_name);
 
-/** Frees an object returned by PQH_KEM_new(). NULL is a no-op. */
+/**
+ * Frees an object returned by PQH_KEM_new().
+ *
+ * @param kem the object; NULL is a no-op
+ */
 PQH_API void PQH_KEM_free(PQH_KEM *kem);
 
-/** Generates a key pair. pk and sk must hold length_public_key and length_secret_key bytes. */
+/**
+ * Generates a key pair.
+ *
+ * @param kem algorithm
+ * @param[out] pk public key, length_public_key bytes
+ * @param[out] sk secret key, length_secret_key bytes; cleansed on failure
+ * @return PQH_SUCCESS; PQH_ERR_INVALID_ARG for a NULL argument; PQH_ERROR if generation fails.
+ */
 PQH_API PQH_STATUS PQH_KEM_keypair(const PQH_KEM *kem, uint8_t *pk, uint8_t *sk);
 
-/** Encapsulates to pk. ct and ss must hold length_ciphertext and length_shared_secret bytes. */
+/**
+ * Encapsulates a fresh shared secret to a public key.
+ *
+ * @param kem algorithm
+ * @param[out] ct ciphertext, length_ciphertext bytes
+ * @param[out] ss shared secret, length_shared_secret bytes; cleansed on failure
+ * @param pk recipient's public key, length_public_key bytes
+ * @return PQH_SUCCESS; PQH_ERR_INVALID_ARG for a NULL argument; PQH_ERROR if encapsulation fails
+ *         (including an invalid public key).
+ */
 PQH_API PQH_STATUS PQH_KEM_encaps(const PQH_KEM *kem, uint8_t *ct, uint8_t *ss, const uint8_t *pk);
 
-/** Decapsulates ct with sk. ss must hold length_shared_secret bytes. */
+/**
+ * Decapsulates a ciphertext. KEMs with implicit rejection return a pseudorandom shared secret,
+ * not an error, for an invalid ciphertext.
+ *
+ * @param kem algorithm
+ * @param[out] ss shared secret, length_shared_secret bytes; cleansed on failure
+ * @param ct ciphertext, length_ciphertext bytes
+ * @param sk secret key, length_secret_key bytes
+ * @return PQH_SUCCESS; PQH_ERR_INVALID_ARG for a NULL argument; PQH_ERROR if decapsulation fails.
+ */
 PQH_API PQH_STATUS PQH_KEM_decaps(const PQH_KEM *kem, uint8_t *ss, const uint8_t *ct,
                                   const uint8_t *sk);
 
-/** Number of KEM algorithms enabled in this build. */
+/**
+ * Number of KEM algorithms enabled in this build.
+ *
+ * @return The count; PQH_KEM_alg_identifier() accepts indices below it.
+ */
 PQH_API size_t PQH_KEM_alg_count(void);
 
-/** Name of the i-th enabled KEM algorithm, or NULL if i >= PQH_KEM_alg_count(). */
+/**
+ * Name of an enabled KEM algorithm.
+ *
+ * @param i index, below PQH_KEM_alg_count()
+ * @return The name (static string), or NULL if i is out of range.
+ */
 PQH_API const char *PQH_KEM_alg_identifier(size_t i);
 
-/** 1 if the named algorithm is enabled in this build, 0 otherwise. */
+/**
+ * Whether a KEM algorithm is enabled in this build.
+ *
+ * @param method_name algorithm name; NULL gives 0
+ * @return 1 if enabled, 0 otherwise.
+ */
 PQH_API int PQH_KEM_alg_is_enabled(const char *method_name);
 
 #ifdef __cplusplus

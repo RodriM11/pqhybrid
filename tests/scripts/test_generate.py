@@ -166,7 +166,14 @@ class Tree:
     """
 
     def __init__(self, algorithms, stages=ALL_STAGES, components=COMPONENTS, backend=BACKEND):
-        """Creates the tree and writes the selected fixture inputs and algorithms.yml."""
+        """Creates the tree and writes the selected fixture inputs and algorithms.yml.
+
+        Args:
+            algorithms: content of algorithms.yml (dedented).
+            stages: which fixture inputs to write (see ALL_STAGES).
+            components: content of components.def.
+            backend: content of the test backend's .def file.
+        """
         self.root = tempfile.mkdtemp(prefix="pqh-gen-")
         self.write("src/common/components/components.def", components)
         if "kem" in stages:
@@ -181,24 +188,49 @@ class Tree:
         self.write("algorithms.yml", textwrap.dedent(algorithms))
 
     def write(self, rel, content):
-        """Writes a file of the tree, creating its folders."""
+        """Writes a file of the tree, creating its folders.
+
+        Args:
+            rel: path relative to the tree's root.
+            content: the text to write.
+        """
         path = os.path.join(self.root, rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             f.write(content)
 
     def read(self, rel):
-        """Content of a file of the tree."""
+        """Reads a file of the tree.
+
+        Args:
+            rel: path relative to the tree's root.
+
+        Returns:
+            The file's text.
+        """
         with open(os.path.join(self.root, rel), encoding="utf-8") as f:
             return f.read()
 
     def exists(self, rel):
-        """Whether a file of the tree exists."""
+        """Whether a file of the tree exists.
+
+        Args:
+            rel: path relative to the tree's root.
+
+        Returns:
+            True if it exists.
+        """
         return os.path.exists(os.path.join(self.root, rel))
 
     def run(self, *args):
-        """Runs the generator's command-line entry point on this tree; returns its exit code
-        (0: success, 1: --check found differences, 2: invalid input)."""
+        """Runs the generator's command-line entry point on this tree.
+
+        Args:
+            *args: extra command-line arguments, e.g. "--check".
+
+        Returns:
+            The exit code: 0 (success), 1 (--check found differences) or 2 (invalid input).
+        """
         return generate.main(["--root", self.root, *args])
 
     def cleanup(self):
@@ -209,14 +241,27 @@ class Tree:
 class GeneratorTest(unittest.TestCase):
     """The generator tests; each builds its own fixture tree (see the module docstring)."""
     def tree(self, algorithms, **kw):
-        """Creates a fixture tree, removed automatically at the end of the test."""
+        """Creates a fixture tree, removed automatically at the end of the test.
+
+        Args:
+            algorithms: content of its algorithms.yml.
+            **kw: other arguments of Tree.
+
+        Returns:
+            The tree.
+        """
         t = Tree(algorithms, **kw)
         self.addCleanup(t.cleanup)
         return t
 
     def assertError(self, algorithms, fragment, **kw):
-        """Asserts that generating from this configuration fails with a message containing
-        `fragment`."""
+        """Asserts that generating from a configuration fails with a given message.
+
+        Args:
+            algorithms: content of algorithms.yml.
+            fragment: text the error message must contain.
+            **kw: other arguments of Tree.
+        """
         t = self.tree(algorithms, **kw)
         with self.assertRaises(generate.GenError) as cm:
             generate.outputs(t.root)

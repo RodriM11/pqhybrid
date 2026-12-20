@@ -9,7 +9,12 @@
 #include <stdint.h>
 #include <string.h>
 
-/* Value of one hexadecimal digit, or -1. */
+/**
+ * Value of one hexadecimal digit.
+ *
+ * @param c the character
+ * @return 0-15, or -1 if c is not a hexadecimal digit.
+ */
 static inline int pqh_test_nibble(char c) {
     if (c >= '0' && c <= '9') {
         return c - '0';
@@ -23,8 +28,15 @@ static inline int pqh_test_nibble(char c) {
     return -1;
 }
 
-/* Decodes hex into out (at most max bytes); returns the number of bytes, or (size_t)-1 for
- * invalid or too long input. */
+/**
+ * Decodes a hexadecimal string.
+ *
+ * @param[out] out decoded bytes
+ * @param max capacity of out
+ * @param hex NUL-terminated string of hexadecimal digit pairs
+ * @return The number of bytes decoded, or (size_t)-1 for an odd length, a non-hex character or
+ *         more than max bytes.
+ */
 static inline size_t pqh_test_unhex(uint8_t *out, size_t max, const char *hex) {
     size_t n = strlen(hex);
 

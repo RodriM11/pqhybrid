@@ -133,8 +133,16 @@ const char *pqh_openssl_md_name(PQH_OSSL_MD md) {
 /* --- errors -------------------------------------------------------------------------------- */
 
 #if defined(PQH_LOGGING)
-/* Logs `what` with the most recent OpenSSL error recorded since the mark, if any; without
- * error marks, with the most recent error in the queue. */
+
+/**
+ * Logs a failed step with the most recent OpenSSL error recorded since the mark (with error
+ * marks) or in the queue (without). Only the error's library, reason and location are logged,
+ * never OpenSSL's optional data string, whose content is not controlled.
+ *
+ * @param level level of the record (ERROR for failures, DEBUG for rejected input)
+ * @param function name of the failing function
+ * @param what fixed text naming the failed step
+ */
 static void log_last_error(PQH_LOG_LEVEL level, const char *function, const char *what) {
     char text[200];
     unsigned long e;
@@ -198,8 +206,15 @@ static const uint8_t order_p384[48] = {
 const PQH_OSSL_CURVE pqh_openssl_curve_p256 = {"P-256", 32, order_p256};
 const PQH_OSSL_CURVE pqh_openssl_curve_p384 = {"P-384", 48, order_p384};
 
-/* 1 if 0 < d < n, both big-endian of len bytes; constant time in d (one pass computing the
- * borrow of d - n and the OR of d's bytes). */
+/**
+ * Whether 0 < d < n, in constant time in d: one pass computes the borrow of d - n and the OR of
+ * d's bytes.
+ *
+ * @param d big-endian scalar (secret)
+ * @param n big-endian group order
+ * @param len length of both
+ * @return 1 if d is in [1, n-1], 0 otherwise.
+ */
 static int scalar_in_range(const uint8_t *d, const uint8_t *n, size_t len) {
     unsigned int borrow = 0, nonzero = 0;
 
@@ -212,8 +227,14 @@ static int scalar_in_range(const uint8_t *d, const uint8_t *n, size_t len) {
     return (int)(borrow & (((nonzero | (0u - nonzero)) >> 8) & 1u));
 }
 
-/* Copies a big-endian integer of len bytes into native byte order, the representation of
- * OSSL_PARAM integers. */
+/**
+ * Copies a big-endian integer into native byte order, the representation of OSSL_PARAM
+ * integers.
+ *
+ * @param[out] dst destination, len bytes
+ * @param src big-endian integer, len bytes
+ * @param len length of both
+ */
 static void be_to_native(uint8_t *dst, const uint8_t *src, size_t len) {
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
     for (size_t i = 0; i < len; i++) {
@@ -226,9 +247,15 @@ static void be_to_native(uint8_t *dst, const uint8_t *src, size_t len) {
 #endif
 }
 
-/* Builds an EC key on the curve from one key parameter (public point or private scalar) with
- * EVP_PKEY_fromdata(); selection is EVP_PKEY_PUBLIC_KEY or EVP_PKEY_KEYPAIR. NULL on failure,
- * including a point not on the curve. */
+/**
+ * Builds an EC key on a curve from one key parameter with EVP_PKEY_fromdata().
+ *
+ * @param curve the curve, whose group name is added to the parameters
+ * @param key_param the public point or the private scalar
+ * @param selection EVP_PKEY_PUBLIC_KEY or EVP_PKEY_KEYPAIR
+ * @return The key (freed by the caller), or NULL on failure, including a point not on the
+ *         curve.
+ */
 static EVP_PKEY *ec_fromdata(const PQH_OSSL_CURVE *curve, OSSL_PARAM *key_param, int selection) {
     EVP_PKEY_CTX *ctx;
     EVP_PKEY *pkey = NULL;

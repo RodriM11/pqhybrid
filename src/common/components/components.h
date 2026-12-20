@@ -37,8 +37,20 @@ typedef struct {
     uint32_t flags;
 } PQH_SIG_COMP_META;
 
-/* Metadata of a component, or NULL for an out-of-range ID. */
+/**
+ * Metadata of a KEM component.
+ *
+ * @param id component identifier
+ * @return The metadata (static), or NULL for an out-of-range identifier.
+ */
 PQH_INTERNAL const PQH_KEM_COMP_META *pqh_kem_comp_meta(PQH_KEM_COMP_ID id);
+
+/**
+ * Metadata of a signature component.
+ *
+ * @param id component identifier
+ * @return The metadata (static), or NULL for an out-of-range identifier.
+ */
 PQH_INTERNAL const PQH_SIG_COMP_META *pqh_sig_comp_meta(PQH_SIG_COMP_ID id);
 
 #endif /* PQH_COMPONENTS_H */

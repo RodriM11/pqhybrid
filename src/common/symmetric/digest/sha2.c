@@ -10,7 +10,15 @@
 #error "no symmetric backend selected (PQH_SYMMETRIC_BACKEND)"
 #endif
 
-/* Argument and initialisation checks, then the backend's one-shot digest. */
+/**
+ * Checks the arguments and the initialisation, then calls the backend's one-shot digest.
+ *
+ * @param variant PQH_SHA2_256, PQH_SHA2_384 or PQH_SHA2_512
+ * @param[out] out digest
+ * @param in input; may be NULL if len is 0
+ * @param len input length
+ * @return As pqh_sha256().
+ */
 static PQH_STATUS oneshot(int variant, uint8_t *out, const uint8_t *in, size_t len) {
     if (out == NULL || (in == NULL && len > 0)) {
         return PQH_ERR_INVALID_ARG;
@@ -34,7 +42,13 @@ PQH_STATUS pqh_sha512(uint8_t out[64], const uint8_t *in, size_t len) {
     return oneshot(PQH_SHA2_512, out, in, len);
 }
 
-/* Clears ctx, checks initialisation and lets the backend set up the context. */
+/**
+ * Clears the context, checks the initialisation and lets the backend set the context up.
+ *
+ * @param[out] ctx the context
+ * @param variant PQH_SHA2_256, PQH_SHA2_384 or PQH_SHA2_512
+ * @return As pqh_sha256_init().
+ */
 static PQH_STATUS init(pqh_sha2_ctx *ctx, int variant) {
     if (ctx == NULL) {
         return PQH_ERR_INVALID_ARG;

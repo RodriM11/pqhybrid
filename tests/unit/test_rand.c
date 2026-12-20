@@ -9,21 +9,37 @@
 
 static size_t override_calls = 0;
 
-/* Test override writing a known pattern. */
+/**
+ * Test override writing a known pattern and counting its calls.
+ *
+ * @param[out] buf output
+ * @param len its length
+ * @return PQH_SUCCESS.
+ */
 static PQH_STATUS fixed_source(uint8_t *buf, size_t len) {
     override_calls++;
     memset(buf, 0x42, len);
     return PQH_SUCCESS;
 }
 
-/* Test override that writes a pattern and fails. */
+/**
+ * Test override writing a pattern, as partial output, and failing.
+ *
+ * @param[out] buf output
+ * @param len its length
+ * @return PQH_ERROR.
+ */
 static PQH_STATUS failing_source(uint8_t *buf, size_t len) {
     memset(buf, 0x42, len); /* partial output that must be cleansed */
     return PQH_ERROR;
 }
 
-/* Two draws differ and are not zero; a 1000-byte draw spans several getentropy() chunks on
- * macOS. A false failure has probability 2^-512. */
+/**
+ * Checks a random source: two draws differ and are not zero, and a 1000-byte draw spans several
+ * getentropy() chunks on macOS. A false failure has probability 2^-512.
+ *
+ * @param source the source to check
+ */
 static void check_source(PQH_STATUS (*source)(uint8_t *, size_t)) {
     uint8_t a[64], b[64], big[1000];
 

@@ -9,7 +9,12 @@
 #include "../../../backend/openssl_helpers.h"
 #include "../hkdf.h"
 
-/* OpenSSL digest name of a hash identifier. */
+/**
+ * OpenSSL digest name of a hash identifier.
+ *
+ * @param h a known hash identifier
+ * @return A static string, e.g. "SHA2-256".
+ */
 static const char *md_name(PQH_HASH_ID h) {
     static const PQH_OSSL_MD map[PQH_HASH__COUNT] = {
         [PQH_HASH_SHA256] = PQH_OSSL_MD_SHA256,     [PQH_HASH_SHA384] = PQH_OSSL_MD_SHA384,
@@ -44,7 +49,22 @@ PQH_STATUS pqh_hmac_openssl(PQH_HASH_ID h, const uint8_t *key, size_t key_len, c
     return PQH_SUCCESS;
 }
 
-/* One HKDF call in the given mode (extract only or expand only) with the prefetched EVP_KDF. */
+/**
+ * One HKDF computation with the prefetched EVP_KDF, in extract-only or expand-only mode. Empty
+ * inputs are passed as valid pointers; an empty salt is not passed, so OpenSSL uses the default.
+ *
+ * @param mode EVP_KDF_HKDF_MODE_EXTRACT_ONLY or EVP_KDF_HKDF_MODE_EXPAND_ONLY
+ * @param h hash identifier
+ * @param key input keying material (extract) or pseudorandom key (expand)
+ * @param key_len its length
+ * @param salt salt (extract only)
+ * @param salt_len its length
+ * @param info context information (expand only)
+ * @param info_len its length
+ * @param[out] out output
+ * @param out_len output length
+ * @return PQH_SUCCESS, or PQH_ERROR if OpenSSL fails.
+ */
 static PQH_STATUS hkdf(int mode, PQH_HASH_ID h, const uint8_t *key, size_t key_len,
                        const uint8_t *salt, size_t salt_len, const uint8_t *info, size_t info_len,
                        uint8_t *out, size_t out_len) {

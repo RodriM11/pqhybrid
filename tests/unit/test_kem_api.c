@@ -11,21 +11,41 @@
 
 static int fail_next = 0;
 
-/* Fake key generation: fixed keys; fails when fail_next is set. */
+/**
+ * Fake key generation writing fixed bytes.
+ *
+ * @param[out] pk public key
+ * @param[out] sk secret key
+ * @return PQH_ERROR when fail_next is set, PQH_SUCCESS otherwise.
+ */
 static PQH_STATUS fake_keypair(uint8_t *pk, uint8_t *sk) {
     memset(pk, 0x11, 8);
     memset(sk, 0x22, 16);
     return fail_next ? PQH_ERROR : PQH_SUCCESS;
 }
 
-/* Fake encapsulation: ct copies pk, fixed shared secret; fails when fail_next is set. */
+/**
+ * Fake encapsulation writing fixed bytes (ct copies pk).
+ *
+ * @param[out] ct ciphertext
+ * @param[out] ss shared secret
+ * @param pk public key
+ * @return PQH_ERROR when fail_next is set, PQH_SUCCESS otherwise.
+ */
 static PQH_STATUS fake_encaps(uint8_t *ct, uint8_t *ss, const uint8_t *pk) {
     memcpy(ct, pk, 8);
     memset(ss, 0x33, 4);
     return fail_next ? PQH_ERROR : PQH_SUCCESS;
 }
 
-/* Fake decapsulation: the same fixed shared secret; fails when fail_next is set. */
+/**
+ * Fake decapsulation writing fixed bytes.
+ *
+ * @param[out] ss shared secret
+ * @param ct ciphertext (unused)
+ * @param sk secret key (unused)
+ * @return PQH_ERROR when fail_next is set, PQH_SUCCESS otherwise.
+ */
 static PQH_STATUS fake_decaps(uint8_t *ss, const uint8_t *ct, const uint8_t *sk) {
     (void)ct;
     (void)sk;

@@ -17,7 +17,11 @@
 static uint8_t pk[MAX], sk[MAX], ct[MAX], ss[MAX], ss2[MAX];
 static uint8_t pk2[MAX], sk2[MAX], ct2[MAX], seed[MAX];
 
-/* Runs every conformance check on one KEM component. */
+/**
+ * Runs every conformance check on one KEM component.
+ *
+ * @param id an available KEM component
+ */
 static void test_component(PQH_KEM_COMP_ID id) {
     const PQH_KEM_COMP_META *m = pqh_kem_comp_meta(id);
     const PQH_COMP_KEM_IMPL *impl = pqh_comp_kem_table[id];

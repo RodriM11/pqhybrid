@@ -34,22 +34,42 @@ typedef enum {
 } PQH_STATUS;
 
 /**
- * Initialises the library and its backends. Must be called before any other function.
- * Idempotent and thread-safe.
+ * Initialises the library and its backends (for OpenSSL, pqhybrid's own library context).
+ * Must be called before any other function except the logging set-up functions. Idempotent and
+ * thread-safe: concurrent and repeated calls initialise once.
+ *
+ * @return PQH_SUCCESS, or PQH_ERROR if a backend cannot be initialised (e.g. the OpenSSL loaded at
+ *         run time is older than the minimum version); the library then stays uninitialised.
  */
 PQH_API PQH_STATUS PQH_init(void);
 
-/** Releases the resources acquired by PQH_init(). Objects created before must be freed first. */
+/**
+ * Releases the resources acquired by PQH_init(). Every object created since must be freed first.
+ * Calling it when the library is not initialised does nothing.
+ */
 PQH_API void PQH_destroy(void);
 
-/** Version of the library, e.g. "0.1.0". */
+/**
+ * Version of the library.
+ *
+ * @return A static string, e.g. "0.1.0".
+ */
 PQH_API const char *PQH_version(void);
 
-/** Overwrites len bytes at p with zeros; not removed by compiler optimisation. NULL p is a no-op.
+/**
+ * Overwrites memory with zeros in a way the compiler does not remove.
+ *
+ * @param p   memory to cleanse; NULL is a no-op
+ * @param len number of bytes to cleanse
  */
 PQH_API void PQH_MEM_cleanse(void *p, size_t len);
 
-/** Cleanses len bytes at p, then frees p. NULL p is a no-op. */
+/**
+ * Cleanses heap memory, then frees it.
+ *
+ * @param p   memory obtained from malloc(); NULL is a no-op
+ * @param len number of bytes to cleanse before freeing
+ */
 PQH_API void PQH_MEM_secure_free(void *p, size_t len);
 
 #ifdef __cplusplus

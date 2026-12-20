@@ -17,7 +17,12 @@
 
 #define N_THREADS 8
 
-/* Thread body: one PQH_init() call, its result stored in arg. */
+/**
+ * Thread body: one PQH_init() call.
+ *
+ * @param arg PQH_STATUS receiving the result
+ * @return NULL.
+ */
 static void *init_thread(void *arg) {
     PQH_STATUS *ret = arg;
     *ret = PQH_init();

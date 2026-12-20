@@ -16,7 +16,14 @@ typedef struct {
     size_t sig_len;
 } EDDSA;
 
-/* Fresh key pair from OpenSSL's key generation. */
+/**
+ * Generates a key pair with OpenSSL's key generation.
+ *
+ * @param h the EdDSA parameters (key type, key and signature lengths)
+ * @param[out] pk public key, h->key_len bytes
+ * @param[out] sk private key, h->key_len bytes
+ * @return PQH_SUCCESS, or PQH_ERROR if OpenSSL fails.
+ */
 static PQH_STATUS eddsa_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
     const EDDSA *e = h;
 
@@ -28,7 +35,15 @@ static PQH_STATUS eddsa_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
     return PQH_SUCCESS;
 }
 
-/* Key pair whose private key is the seed; the public key is derived by OpenSSL. */
+/**
+ * Derives a key pair from a seed: the seed is the private key and OpenSSL derives the public key.
+ *
+ * @param h the EdDSA parameters
+ * @param[out] pk public key, h->key_len bytes
+ * @param[out] sk private key (a copy of the seed), h->key_len bytes
+ * @param seed seed, h->key_len bytes
+ * @return PQH_SUCCESS, or PQH_ERROR if OpenSSL fails.
+ */
 static PQH_STATUS eddsa_keypair_from_seed(const void *h, uint8_t *pk, uint8_t *sk,
                                           const uint8_t *seed) {
     const EDDSA *e = h;
@@ -47,7 +62,19 @@ static PQH_STATUS eddsa_keypair_from_seed(const void *h, uint8_t *pk, uint8_t *s
     return PQH_SUCCESS;
 }
 
-/* Pure EdDSA signature of m (no context string). */
+/**
+ * Signs a message with pure EdDSA (no context string; deterministic).
+ *
+ * @param h the EdDSA parameters
+ * @param[out] sig signature, h->sig_len bytes
+ * @param[out] sig_len set to h->sig_len
+ * @param m message; may be NULL if mlen is 0
+ * @param mlen message length
+ * @param ctx unused (no context support)
+ * @param ctxlen must be 0
+ * @param sk private key, h->key_len bytes
+ * @return PQH_SUCCESS; PQH_ERR_UNSUPPORTED for a non-empty context; PQH_ERROR if OpenSSL fails.
+ */
 static PQH_STATUS eddsa_sign(const void *h, uint8_t *sig, size_t *sig_len, const uint8_t *m,
                              size_t mlen, const uint8_t *ctx, size_t ctxlen, const uint8_t *sk) {
     const EDDSA *e = h;
@@ -81,7 +108,20 @@ static PQH_STATUS eddsa_sign(const void *h, uint8_t *sig, size_t *sig_len, const
     return PQH_SUCCESS;
 }
 
-/* Verifies a pure EdDSA signature; PQH_ERR_VERIFY for an invalid signature or public key. */
+/**
+ * Verifies a pure EdDSA signature.
+ *
+ * @param h the EdDSA parameters
+ * @param m message; may be NULL if mlen is 0
+ * @param mlen message length
+ * @param sig signature
+ * @param sig_len signature length
+ * @param ctx unused (no context support)
+ * @param ctxlen must be 0
+ * @param pk public key, h->key_len bytes
+ * @return PQH_SUCCESS for a valid signature; PQH_ERR_VERIFY for an invalid signature or public
+ *         key; PQH_ERR_UNSUPPORTED for a non-empty context; PQH_ERROR if OpenSSL fails.
+ */
 static PQH_STATUS eddsa_verify(const void *h, const uint8_t *m, size_t mlen, const uint8_t *sig,
                                size_t sig_len, const uint8_t *ctx, size_t ctxlen,
                                const uint8_t *pk) {

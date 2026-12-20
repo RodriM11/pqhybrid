@@ -10,7 +10,17 @@
 #error "no symmetric backend selected (PQH_SYMMETRIC_BACKEND)"
 #endif
 
-/* Common checks: known hash, output buffer, (pointer, length) pairs, library initialised. */
+/**
+ * Checks common to HMAC and HKDF.
+ *
+ * @param h hash identifier; must be known
+ * @param a first input; may be NULL only if a_len is 0
+ * @param a_len its length
+ * @param b second input; may be NULL only if b_len is 0
+ * @param b_len its length
+ * @param out output buffer; must not be NULL
+ * @return PQH_SUCCESS, PQH_ERR_INVALID_ARG or PQH_ERR_NOT_INIT.
+ */
 static PQH_STATUS check(PQH_HASH_ID h, const uint8_t *a, size_t a_len, const uint8_t *b,
                         size_t b_len, const uint8_t *out) {
     if (pqh_hash_len(h) == 0 || out == NULL || (a == NULL && a_len > 0) ||

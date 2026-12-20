@@ -20,7 +20,13 @@ typedef struct {
     char *values[PQH_RSP_MAX_FIELDS];
 } PQH_RSP;
 
-/* Loads a file; returns 0 on failure. */
+/**
+ * Loads a .rsp file into memory.
+ *
+ * @param[out] r reader to set up; to be closed with pqh_rsp_close()
+ * @param path file to read
+ * @return 1 on success, 0 if the file cannot be read.
+ */
 static inline int pqh_rsp_open(PQH_RSP *r, const char *path) {
     FILE *f = fopen(path, "rb");
     long size;
@@ -46,13 +52,22 @@ static inline int pqh_rsp_open(PQH_RSP *r, const char *path) {
     return 1;
 }
 
-/* Frees the file contents; the record fields become invalid. */
+/**
+ * Frees the file contents; the fields of the current record become invalid.
+ *
+ * @param r an opened reader
+ */
 static inline void pqh_rsp_close(PQH_RSP *r) {
     free(r->data);
     r->data = NULL;
 }
 
-/* Strips leading and trailing blanks in place; returns the first non-blank character. */
+/**
+ * Strips leading and trailing blanks in place.
+ *
+ * @param s NUL-terminated string, modified
+ * @return The first non-blank character of s.
+ */
 static inline char *pqh_rsp_trim(char *s) {
     char *end;
     while (*s == ' ' || *s == '\t') {
@@ -65,8 +80,13 @@ static inline char *pqh_rsp_trim(char *s) {
     return s;
 }
 
-/* Reads the next record; returns its number of fields, 0 at the end of the file, or -1 for a
- * malformed line or a record with too many fields. */
+/**
+ * Reads the next record: the following `key = value` lines up to a blank line.
+ *
+ * @param r an opened reader
+ * @return The record's number of fields, 0 at the end of the file, or -1 for a malformed line or a
+ *         record with more than PQH_RSP_MAX_FIELDS fields.
+ */
 static inline int pqh_rsp_next(PQH_RSP *r) {
     r->n = 0;
     while (*r->pos != '\0') {
@@ -99,7 +119,13 @@ static inline int pqh_rsp_next(PQH_RSP *r) {
     return (int)r->n;
 }
 
-/* Value of a field of the current record, or NULL. */
+/**
+ * Value of a field of the current record.
+ *
+ * @param r reader positioned on a record
+ * @param key field name
+ * @return The value, or NULL if the record has no such field.
+ */
 static inline const char *pqh_rsp_get(const PQH_RSP *r, const char *key) {
     for (size_t i = 0; i < r->n; i++) {
         if (strcmp(r->keys[i], key) == 0) {

@@ -16,7 +16,11 @@
 
 static uint8_t pk[MAX], sk[MAX], pk2[MAX], sk2[MAX], sig[MAX], sig2[MAX], msg[2000], seed[MAX];
 
-/* Runs every conformance check on one signature component. */
+/**
+ * Runs every conformance check on one signature component.
+ *
+ * @param id an available signature component
+ */
 static void test_component(PQH_SIG_COMP_ID id) {
     const PQH_SIG_COMP_META *m = pqh_sig_comp_meta(id);
     const PQH_COMP_SIG_IMPL *impl = pqh_comp_sig_table[id];

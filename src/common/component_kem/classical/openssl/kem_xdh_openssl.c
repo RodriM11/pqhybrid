@@ -17,7 +17,14 @@ typedef struct {
     size_t len;       /* key, ciphertext and shared secret length */
 } XDH;
 
-/* Fresh key pair from OpenSSL's key generation. */
+/**
+ * Generates a key pair with OpenSSL's key generation.
+ *
+ * @param h the XDH parameters (key type and length)
+ * @param[out] pk public key, h->len bytes
+ * @param[out] sk private key, h->len bytes
+ * @return PQH_SUCCESS, or PQH_ERROR if OpenSSL fails.
+ */
 static PQH_STATUS xdh_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
     const XDH *x = h;
 
@@ -29,7 +36,15 @@ static PQH_STATUS xdh_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
     return PQH_SUCCESS;
 }
 
-/* Key pair whose private key is the seed; the public key is derived by OpenSSL. */
+/**
+ * Derives a key pair from a seed: the seed is the private key and OpenSSL derives the public key.
+ *
+ * @param h the XDH parameters
+ * @param[out] pk public key, h->len bytes
+ * @param[out] sk private key (a copy of the seed), h->len bytes
+ * @param seed seed, h->len bytes
+ * @return PQH_SUCCESS, or PQH_ERROR if OpenSSL fails.
+ */
 static PQH_STATUS xdh_keypair_from_seed(const void *h, uint8_t *pk, uint8_t *sk,
                                         const uint8_t *seed) {
     const XDH *x = h;
@@ -48,8 +63,17 @@ static PQH_STATUS xdh_keypair_from_seed(const void *h, uint8_t *pk, uint8_t *sk,
     return PQH_SUCCESS;
 }
 
-/* Ephemeral key pair (its public key is ct) and key agreement with pk. Fails for an all-zero
- * output (small-order pk). */
+/**
+ * Encapsulates: generates an ephemeral key pair, whose public key is the ciphertext, and agrees
+ * on a shared secret with pk. The ephemeral private key is cleansed.
+ *
+ * @param h the XDH parameters
+ * @param[out] ct ciphertext (ephemeral public key), h->len bytes
+ * @param[out] ss shared secret, h->len bytes
+ * @param pk recipient's public key, h->len bytes
+ * @return PQH_SUCCESS, or PQH_ERROR if OpenSSL fails or the output is all zero (small-order
+ *         pk).
+ */
 static PQH_STATUS xdh_encaps(const void *h, uint8_t *ct, uint8_t *ss, const uint8_t *pk) {
     const XDH *x = h;
     uint8_t esk[56];
@@ -79,7 +103,16 @@ static PQH_STATUS xdh_encaps(const void *h, uint8_t *ct, uint8_t *ss, const uint
     return PQH_SUCCESS;
 }
 
-/* Key agreement between sk and the ephemeral public key ct. Fails for an all-zero output. */
+/**
+ * Decapsulates: agrees on the shared secret between sk and the ephemeral public key ct.
+ *
+ * @param h the XDH parameters
+ * @param[out] ss shared secret, h->len bytes
+ * @param ct ciphertext (ephemeral public key), h->len bytes
+ * @param sk private key, h->len bytes
+ * @return PQH_SUCCESS, or PQH_ERROR if OpenSSL fails or the output is all zero (small-order
+ *         ct).
+ */
 static PQH_STATUS xdh_decaps(const void *h, uint8_t *ss, const uint8_t *ct, const uint8_t *sk) {
     const XDH *x = h;
     EVP_PKEY *priv, *peer;

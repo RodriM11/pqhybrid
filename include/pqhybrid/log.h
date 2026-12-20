@@ -50,24 +50,31 @@ typedef struct {
 typedef void (*PQH_LOG_CALLBACK)(const PQH_LOG_RECORD *record, void *user);
 
 /**
- * Sets the callback receiving log records, and the pointer passed to it; NULL stops logging.
- * May be called before PQH_init(). Set it once, before other threads use the library: after a
- * change, calls to the previous callback already under way in other threads may still complete.
+ * Sets the callback receiving log records. May be called before PQH_init(). Set it once, before
+ * other threads use the library: after a change, calls to the previous callback already under way
+ * in other threads may still complete.
  *
+ * @param callback function receiving each record; NULL stops logging
+ * @param user pointer passed unchanged to the callback (ignored when callback is NULL)
  * @return PQH_SUCCESS, or PQH_ERR_UNSUPPORTED if the library was built without PQH_LOGGING.
  */
 PQH_API PQH_STATUS PQH_set_log_callback(PQH_LOG_CALLBACK callback, void *user);
 
 /**
- * Sets the most verbose level delivered; the default is PQH_LOG_WARN. PQH_LOG_NONE delivers
- * nothing.
+ * Sets the most verbose level delivered to the callback. May be called before PQH_init().
  *
+ * @param level PQH_LOG_NONE (nothing) to PQH_LOG_DEBUG (everything); the default is PQH_LOG_WARN
  * @return PQH_SUCCESS, PQH_ERR_INVALID_ARG for an unknown level, or PQH_ERR_UNSUPPORTED if the
- * library was built without PQH_LOGGING.
+ *         library was built without PQH_LOGGING.
  */
 PQH_API PQH_STATUS PQH_set_log_level(PQH_LOG_LEVEL level);
 
-/** Name of a level ("NONE", "ERROR", "WARN", "INFO", "DEBUG"), or "UNKNOWN". */
+/**
+ * Name of a log level.
+ *
+ * @param level any value
+ * @return "NONE", "ERROR", "WARN", "INFO" or "DEBUG", or "UNKNOWN" (static strings).
+ */
 PQH_API const char *PQH_log_level_string(PQH_LOG_LEVEL level);
 
 #ifdef __cplusplus

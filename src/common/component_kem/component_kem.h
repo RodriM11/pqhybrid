@@ -25,17 +25,64 @@ typedef struct {
 
 PQH_INTERNAL extern const PQH_COMP_KEM_IMPL *const pqh_comp_kem_table[PQH_KEM_COMP__COUNT + 1];
 
-/* 1 if the component is in this build. */
+/**
+ * Whether a KEM component is in this build.
+ *
+ * @param id component identifier; out-of-range values give 0
+ * @return 1 if its table entry exists, 0 otherwise.
+ */
 PQH_INTERNAL int pqh_comp_kem_available(PQH_KEM_COMP_ID id);
 
-/* All functions return PQH_ERR_UNSUPPORTED for a component not in this build (or, for
- * keypair_from_seed, whose backend does not implement it), PQH_ERR_INVALID_ARG for NULL
- * buffers and PQH_ERR_NOT_INIT before PQH_init(). On failure, sk and ss are cleansed. */
+/**
+ * Generates a key pair of a component.
+ *
+ * @param id component identifier
+ * @param[out] pk public key, pk_len bytes of the component's metadata
+ * @param[out] sk secret key, sk_len bytes; cleansed on failure
+ * @return PQH_SUCCESS; PQH_ERR_UNSUPPORTED for a component not in this build; PQH_ERR_INVALID_ARG
+ * for a NULL buffer; PQH_ERR_NOT_INIT before PQH_init(); PQH_ERROR if the backend fails.
+ */
 PQH_INTERNAL PQH_STATUS pqh_comp_kem_keypair(PQH_KEM_COMP_ID id, uint8_t *pk, uint8_t *sk);
+
+/**
+ * Derives a key pair of a component deterministically from a seed (SEED_KEYGEN).
+ *
+ * @param id component identifier
+ * @param[out] pk public key, pk_len bytes
+ * @param[out] sk secret key, sk_len bytes; cleansed on failure
+ * @param seed seed, seed_len bytes of the component's metadata
+ * @return PQH_SUCCESS; PQH_ERR_UNSUPPORTED for a component not in this build or whose backend
+ * does not implement seed key generation; PQH_ERR_INVALID_ARG for a NULL buffer;
+ * PQH_ERR_NOT_INIT before PQH_init(); PQH_ERROR if the backend fails.
+ */
 PQH_INTERNAL PQH_STATUS pqh_comp_kem_keypair_from_seed(PQH_KEM_COMP_ID id, uint8_t *pk, uint8_t *sk,
                                                        const uint8_t *seed);
+
+/**
+ * Encapsulates to a component public key.
+ *
+ * @param id component identifier
+ * @param[out] ct ciphertext, ct_len bytes
+ * @param[out] ss shared secret, ss_len bytes; cleansed on failure
+ * @param pk public key, pk_len bytes
+ * @return PQH_SUCCESS; PQH_ERR_UNSUPPORTED for a component not in this build; PQH_ERR_INVALID_ARG
+ * for a NULL buffer; PQH_ERR_NOT_INIT before PQH_init(); PQH_ERROR if the backend fails or rejects
+ * pk.
+ */
 PQH_INTERNAL PQH_STATUS pqh_comp_kem_encaps(PQH_KEM_COMP_ID id, uint8_t *ct, uint8_t *ss,
                                             const uint8_t *pk);
+
+/**
+ * Decapsulates a component ciphertext.
+ *
+ * @param id component identifier
+ * @param[out] ss shared secret, ss_len bytes; cleansed on failure
+ * @param ct ciphertext, ct_len bytes
+ * @param sk secret key, sk_len bytes
+ * @return PQH_SUCCESS; PQH_ERR_UNSUPPORTED for a component not in this build; PQH_ERR_INVALID_ARG
+ * for a NULL buffer; PQH_ERR_NOT_INIT before PQH_init(); PQH_ERROR if the backend fails or rejects
+ * ct or sk.
+ */
 PQH_INTERNAL PQH_STATUS pqh_comp_kem_decaps(PQH_KEM_COMP_ID id, uint8_t *ss, const uint8_t *ct,
                                             const uint8_t *sk);
 

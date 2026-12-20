@@ -10,7 +10,16 @@
 #error "no symmetric backend selected (PQH_SYMMETRIC_BACKEND)"
 #endif
 
-/* Argument and initialisation checks, then the backend's one-shot digest or XOF output. */
+/**
+ * Checks the arguments and the initialisation, then calls the backend's one-shot digest or XOF.
+ *
+ * @param variant one of PQH_SHA3_V_*
+ * @param[out] out digest or XOF output; may be NULL if out_len is 0
+ * @param out_len output length
+ * @param in input; may be NULL if len is 0
+ * @param len input length
+ * @return As pqh_sha3_256() and pqh_shake128().
+ */
 static PQH_STATUS oneshot(int variant, uint8_t *out, size_t out_len, const uint8_t *in,
                           size_t len) {
     if ((out == NULL && out_len > 0) || (in == NULL && len > 0)) {
@@ -46,7 +55,13 @@ PQH_STATUS pqh_shake256(uint8_t *out, size_t out_len, const uint8_t *in, size_t 
     return oneshot(PQH_SHA3_V_SHAKE256, out, out_len, in, len);
 }
 
-/* Clears ctx, checks initialisation and lets the backend set up the context. */
+/**
+ * Clears the context, checks the initialisation and lets the backend set the context up.
+ *
+ * @param[out] ctx the context
+ * @param variant one of PQH_SHA3_V_*
+ * @return As pqh_sha3_256_init().
+ */
 static PQH_STATUS init(pqh_sha3_ctx *ctx, int variant) {
     if (ctx == NULL) {
         return PQH_ERR_INVALID_ARG;

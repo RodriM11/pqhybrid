@@ -44,7 +44,15 @@ SOURCES = [
 
 
 def fixed_scalar(hex_value, length):
-    """A big-endian scalar of exactly `length` bytes, or None if it does not fit."""
+    """A big-endian scalar re-encoded with a fixed length.
+
+    Args:
+        hex_value: the scalar in hexadecimal, possibly with leading zeros.
+        length: the length wanted, in bytes.
+
+    Returns:
+        The scalar as hexadecimal of exactly `length` bytes, or None if it does not fit.
+    """
     raw = bytes.fromhex(hex_value).lstrip(b"\0")
     if len(raw) > length:
         return None
@@ -52,15 +60,29 @@ def fixed_scalar(hex_value, length):
 
 
 def convert(path, component, operation, sk_len, pk_len):
-    """Converts one Wycheproof JSON file; returns its bytes, the document, the records and the
-    number of vectors skipped per reason."""
+    """Converts one Wycheproof JSON file into .rsp records.
+
+    Args:
+        path: the JSON file.
+        component: pqhybrid component name, written in the first record.
+        operation: "decaps" or "verify".
+        sk_len: private-key length (decaps); for ECDH, the scalar length.
+        pk_len: public-key length; vectors with another length are skipped.
+
+    Returns:
+        (the file's bytes, the parsed document, the records, {reason: number skipped}).
+    """
     with open(path, "rb") as f:
         data = f.read()
     doc = json.loads(data)
     records, skipped = [], {}
 
     def skip(reason):
-        """Counts a skipped vector under its reason."""
+        """Counts a skipped vector.
+
+        Args:
+            reason: why the vector cannot be expressed.
+        """
         skipped[reason] = skipped.get(reason, 0) + 1
 
     for group in doc["testGroups"]:
@@ -93,7 +115,14 @@ def convert(path, component, operation, sk_len, pk_len):
 
 
 def main(argv=None):
-    """Command-line entry point: converts every file of SOURCES into the output directory."""
+    """Command-line entry point: converts every file of SOURCES.
+
+    Args:
+        argv: command-line arguments; None for sys.argv.
+
+    Returns:
+        The exit code, 0.
+    """
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("checkout", help="path to a checkout of C2SP/wycheproof")
     ap.add_argument("--out", default=os.path.join(

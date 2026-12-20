@@ -12,7 +12,14 @@
 /* Compiled only when one of its components is in the build. */
 #if defined(PQH_COMP_ENABLED_ECDH_P256) || defined(PQH_COMP_ENABLED_ECDH_P384)
 
-/* Fresh key pair, exported as uncompressed point and fixed-length scalar. */
+/**
+ * Generates a key pair.
+ *
+ * @param h the curve (PQH_OSSL_CURVE)
+ * @param[out] pk SEC1 uncompressed public point, 1 + 2 * len bytes
+ * @param[out] sk private scalar, len bytes, big-endian
+ * @return PQH_SUCCESS, or PQH_ERROR if OpenSSL fails.
+ */
 static PQH_STATUS ecdh_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
     pqh_openssl_err_mark();
     if (pqh_openssl_ec_keygen(h, pk, sk, NULL) != PQH_SUCCESS) {
@@ -22,7 +29,16 @@ static PQH_STATUS ecdh_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
     return PQH_SUCCESS;
 }
 
-/* Ephemeral key pair (its public key is ct) and ECDH with pk, which must be on the curve. */
+/**
+ * Encapsulates: generates an ephemeral key pair, whose public key is the ciphertext, and runs
+ * ECDH with pk. The ephemeral private key is cleansed.
+ *
+ * @param h the curve (PQH_OSSL_CURVE)
+ * @param[out] ct ciphertext (ephemeral public point), 1 + 2 * len bytes
+ * @param[out] ss shared secret (x-coordinate), len bytes
+ * @param pk recipient's public point, 1 + 2 * len bytes; must be uncompressed and on the curve
+ * @return PQH_SUCCESS, or PQH_ERROR for an invalid pk or an OpenSSL failure.
+ */
 static PQH_STATUS ecdh_encaps(const void *h, uint8_t *ct, uint8_t *ss, const uint8_t *pk) {
     const PQH_OSSL_CURVE *curve = h;
     uint8_t esk[48];
@@ -51,8 +67,16 @@ static PQH_STATUS ecdh_encaps(const void *h, uint8_t *ct, uint8_t *ss, const uin
     return PQH_SUCCESS;
 }
 
-/* ECDH between sk, a scalar in [1, n-1], and the ephemeral public key ct, which must be on
- * the curve. */
+/**
+ * Decapsulates: runs ECDH between sk and the ephemeral public point ct.
+ *
+ * @param h the curve (PQH_OSSL_CURVE)
+ * @param[out] ss shared secret (x-coordinate), len bytes
+ * @param ct ciphertext (ephemeral public point), 1 + 2 * len bytes; must be uncompressed and on
+ *        the curve
+ * @param sk private scalar, len bytes, big-endian; must be in [1, n-1]
+ * @return PQH_SUCCESS, or PQH_ERROR for an invalid ct or sk or an OpenSSL failure.
+ */
 static PQH_STATUS ecdh_decaps(const void *h, uint8_t *ss, const uint8_t *ct, const uint8_t *sk) {
     const PQH_OSSL_CURVE *curve = h;
     EVP_PKEY *priv, *peer;

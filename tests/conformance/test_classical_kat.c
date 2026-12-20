@@ -17,14 +17,31 @@
 
 static uint8_t a[256], b[256], c[256], d[256], out[256], out2[256];
 
-/* Decodes a hex vector into dst, recording a failure for malformed input. */
+/**
+ * Decodes a hexadecimal vector, recording a test failure for malformed input.
+ *
+ * @param[out] dst decoded bytes, at most sizeof(a)
+ * @param hex NUL-terminated hexadecimal string
+ * @return The number of bytes decoded.
+ */
 static size_t unhex(uint8_t *dst, const char *hex) {
     size_t n = pqh_test_unhex(dst, sizeof(a), hex);
     CHECK(n != (size_t)-1);
     return n;
 }
 
-/* RFC 7748, section 6: Alice's and Bob's key pairs and their shared secret. */
+/**
+ * Runs the key-agreement example of RFC 7748, section 6, on an XDH component: public keys derived
+ * from the private keys, the shared secret from both sides, and rejection of the all-zero point.
+ * Skipped if the component is not in the build.
+ *
+ * @param id X25519 or X448
+ * @param alice_sk Alice's private key (hex)
+ * @param alice_pk Alice's public key (hex)
+ * @param bob_sk Bob's private key (hex)
+ * @param bob_pk Bob's public key (hex)
+ * @param shared the shared secret (hex)
+ */
 static void xdh_rfc7748(PQH_KEM_COMP_ID id, const char *alice_sk, const char *alice_pk,
                         const char *bob_sk, const char *bob_pk, const char *shared) {
     const PQH_KEM_COMP_META *m = pqh_kem_comp_meta(id);
@@ -129,7 +146,16 @@ static const char *const order_p384 =
     "ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf"
     "581a0db248b0a77aecec196accc52973";
 
-/* EC encodings and validation for one curve: the KEM and the signature component share them. */
+/**
+ * Checks the EC encodings and validation rules of one curve, shared by its ECDH and ECDSA
+ * components: uncompressed points, rejection of compressed, infinity and off-curve points, and
+ * private scalars 0 and n rejected, 1 and n - 1 accepted. Skipped if either component is not in
+ * the build.
+ *
+ * @param kem the curve's ECDH component
+ * @param sig the curve's ECDSA component
+ * @param order the curve's group order n (hex, big-endian)
+ */
 static void ec_rules(PQH_KEM_COMP_ID kem, PQH_SIG_COMP_ID sig, const char *order) {
     const PQH_KEM_COMP_META *m = pqh_kem_comp_meta(kem);
     size_t n_len = m->sk_len, sig_len = 0;

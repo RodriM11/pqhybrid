@@ -2,7 +2,12 @@
 
 #include "component_sig.h"
 
-/* Table entry of a component, or NULL if the identifier is out of range or not in the build. */
+/**
+ * Table entry of a component.
+ *
+ * @param id component identifier
+ * @return The entry, or NULL if id is out of range or the component is not in this build.
+ */
 static const PQH_COMP_SIG_IMPL *impl_of(PQH_SIG_COMP_ID id) {
     return (size_t)id < (size_t)PQH_SIG_COMP__COUNT ? pqh_comp_sig_table[id] : NULL;
 }
@@ -12,8 +17,14 @@ int pqh_comp_sig_available(PQH_SIG_COMP_ID id) {
     return impl_of(id) != NULL;
 }
 
-/* Common checks of every operation: component in the build, library initialised; sets *impl and
- * *meta on success. */
+/**
+ * Checks common to every operation: the component is in the build and the library is initialised.
+ *
+ * @param id component identifier
+ * @param[out] impl the component's table entry, set on success
+ * @param[out] meta the component's metadata, set on success
+ * @return PQH_SUCCESS, PQH_ERR_UNSUPPORTED or PQH_ERR_NOT_INIT.
+ */
 static PQH_STATUS prepare(PQH_SIG_COMP_ID id, const PQH_COMP_SIG_IMPL **impl,
                           const PQH_SIG_COMP_META **meta) {
     *impl = impl_of(id);
@@ -27,8 +38,16 @@ static PQH_STATUS prepare(PQH_SIG_COMP_ID id, const PQH_COMP_SIG_IMPL **impl,
     return PQH_SUCCESS;
 }
 
-/* Context-string rules (section 7.3): an empty context is no context; a non-empty one needs
- * CTX_STR and is never ignored. */
+/**
+ * Context-string rules (section 7.3): an empty context is no context; a non-empty one needs
+ * CTX_STR and is never ignored.
+ *
+ * @param meta the component's metadata
+ * @param ctx context string; may be NULL if ctxlen is 0
+ * @param ctxlen context length
+ * @return PQH_SUCCESS; PQH_ERR_UNSUPPORTED for a non-empty context without CTX_STR;
+ *         PQH_ERR_INVALID_ARG for a NULL non-empty context.
+ */
 static PQH_STATUS check_ctx(const PQH_SIG_COMP_META *meta, const uint8_t *ctx, size_t ctxlen) {
     if (ctxlen == 0) {
         return PQH_SUCCESS;

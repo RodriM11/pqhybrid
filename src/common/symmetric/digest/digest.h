@@ -25,10 +25,24 @@ typedef enum {
 /* Largest output of a PQH_HASH_ID. */
 #define PQH_HASH_MAX_LEN 64
 
-/* Output length of a hash, or 0 for an unknown identifier. */
+/**
+ * Output length of a hash.
+ *
+ * @param h hash identifier
+ * @return The length in bytes, or 0 for an unknown identifier.
+ */
 PQH_INTERNAL size_t pqh_hash_len(PQH_HASH_ID h);
 
-/* out = h(in); out has pqh_hash_len(h) bytes. */
+/**
+ * One-shot hash by identifier: out = h(in).
+ *
+ * @param h hash identifier
+ * @param[out] out digest, pqh_hash_len(h) bytes
+ * @param in input; may be NULL if len is 0
+ * @param len input length
+ * @return PQH_SUCCESS; PQH_ERR_INVALID_ARG for an unknown identifier or a NULL buffer;
+ *         PQH_ERR_NOT_INIT before PQH_init(); PQH_ERROR if the backend fails.
+ */
 PQH_INTERNAL PQH_STATUS pqh_hash(PQH_HASH_ID h, uint8_t *out, const uint8_t *in, size_t len);
 
 #endif /* PQH_DIGEST_H */

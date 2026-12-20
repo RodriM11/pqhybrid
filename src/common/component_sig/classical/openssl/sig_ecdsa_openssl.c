@@ -17,7 +17,14 @@ typedef struct {
     PQH_OSSL_MD md;
 } ECDSA;
 
-/* Fresh key pair, exported as uncompressed point and fixed-length scalar. */
+/**
+ * Generates a key pair.
+ *
+ * @param h the ECDSA parameters (curve and digest)
+ * @param[out] pk SEC1 uncompressed public point, 1 + 2 * len bytes
+ * @param[out] sk private scalar, len bytes, big-endian
+ * @return PQH_SUCCESS, or PQH_ERROR if OpenSSL fails.
+ */
 static PQH_STATUS ecdsa_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
     const ECDSA *e = h;
 
@@ -29,7 +36,21 @@ static PQH_STATUS ecdsa_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
     return PQH_SUCCESS;
 }
 
-/* Hashes m with the component's digest and signs it; DER signature of at most *sig_len bytes. */
+/**
+ * Hashes a message with the component's digest and signs it; the nonce comes from the DRBG of
+ * pqhybrid's library context.
+ *
+ * @param h the ECDSA parameters (curve and digest)
+ * @param[out] sig DER signature
+ * @param[in,out] sig_len capacity of sig on entry, signature length on return
+ * @param m message; may be NULL if mlen is 0
+ * @param mlen message length
+ * @param ctx unused (no context support)
+ * @param ctxlen must be 0
+ * @param sk private scalar, len bytes, big-endian; must be in [1, n-1]
+ * @return PQH_SUCCESS; PQH_ERR_UNSUPPORTED for a non-empty context; PQH_ERROR for an invalid sk or
+ *         an OpenSSL failure.
+ */
 static PQH_STATUS ecdsa_sign(const void *h, uint8_t *sig, size_t *sig_len, const uint8_t *m,
                              size_t mlen, const uint8_t *ctx, size_t ctxlen, const uint8_t *sk) {
     const ECDSA *e = h;
@@ -64,7 +85,20 @@ static PQH_STATUS ecdsa_sign(const void *h, uint8_t *sig, size_t *sig_len, const
     return PQH_SUCCESS;
 }
 
-/* Verifies a DER signature of m; PQH_ERR_VERIFY for an invalid signature or public key. */
+/**
+ * Verifies a DER signature of a message; only the canonical encoding is accepted.
+ *
+ * @param h the ECDSA parameters (curve and digest)
+ * @param m message; may be NULL if mlen is 0
+ * @param mlen message length
+ * @param sig DER signature
+ * @param sig_len signature length
+ * @param ctx unused (no context support)
+ * @param ctxlen must be 0
+ * @param pk SEC1 uncompressed public point, 1 + 2 * len bytes
+ * @return PQH_SUCCESS for a valid signature; PQH_ERR_VERIFY for an invalid signature or public
+ *         key; PQH_ERR_UNSUPPORTED for a non-empty context; PQH_ERROR if OpenSSL fails.
+ */
 static PQH_STATUS ecdsa_verify(const void *h, const uint8_t *m, size_t mlen, const uint8_t *sig,
                                size_t sig_len, const uint8_t *ctx, size_t ctxlen,
                                const uint8_t *pk) {
