@@ -23,7 +23,9 @@ PQH_STATUS pqh_randombytes(uint8_t *buf, size_t len) {
     if (test_override != NULL) {
         ret = test_override(buf, len);
     } else {
-#if defined(PQH_RAND_SOURCE_SYSTEM)
+#if defined(PQH_RAND_SOURCE_OPENSSL)
+        ret = pqh_randombytes_openssl(buf, len);
+#elif defined(PQH_RAND_SOURCE_SYSTEM)
         ret = pqh_randombytes_system(buf, len);
 #else
 #error "no random source selected (PQH_RAND_SOURCE)"

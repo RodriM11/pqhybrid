@@ -4,7 +4,10 @@
 #include "components.h"
 
 static const PQH_KEM_COMP_META kem_meta[PQH_KEM_COMP__COUNT + 1] = {
-    {0},
+    [PQH_COMP_X25519] = {"X25519", PQH_ROLE_CLASSICAL, PQH_FAMILY_XDH, 32, 32, 32, 32, 32, PQH_COMP_F_SEED_KEYGEN},
+    [PQH_COMP_X448] = {"X448", PQH_ROLE_CLASSICAL, PQH_FAMILY_XDH, 56, 56, 56, 56, 56, PQH_COMP_F_SEED_KEYGEN},
+    [PQH_COMP_ECDH_P256] = {"ECDH-P256", PQH_ROLE_CLASSICAL, PQH_FAMILY_ECDH, 65, 32, 65, 32, 0, 0u},
+    [PQH_COMP_ECDH_P384] = {"ECDH-P384", PQH_ROLE_CLASSICAL, PQH_FAMILY_ECDH, 97, 48, 97, 48, 0, 0u},
 };
 
 /* A variable, not the enumerator, so that the check stays valid (and warning-free)
@@ -19,7 +22,9 @@ const PQH_KEM_COMP_META *pqh_kem_comp_meta(PQH_KEM_COMP_ID id) {
 }
 
 static const PQH_SIG_COMP_META sig_meta[PQH_SIG_COMP__COUNT + 1] = {
-    {0},
+    [PQH_COMP_ED25519] = {"Ed25519", PQH_ROLE_CLASSICAL, PQH_FAMILY_EDDSA, 32, 32, 64, 64, 32, PQH_COMP_F_SEED_KEYGEN},
+    [PQH_COMP_ECDSA_P256_SHA256] = {"ECDSA-P256-SHA256", PQH_ROLE_CLASSICAL, PQH_FAMILY_ECDSA, 65, 32, 8, 72, 0, PQH_COMP_F_VARLEN_SIG},
+    [PQH_COMP_ECDSA_P384_SHA384] = {"ECDSA-P384-SHA384", PQH_ROLE_CLASSICAL, PQH_FAMILY_ECDSA, 97, 48, 8, 104, 0, PQH_COMP_F_VARLEN_SIG},
 };
 
 /* A variable, not the enumerator, so that the check stays valid (and warning-free)

@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # User-facing build options (docs/DESIGN.md, section 11.1).
-# Backend role options (PQH_CLASSICAL_BACKEND, PQH_PQ_BACKEND, PQH_SYMMETRIC_BACKEND) are added
-# together with the first backend implementing each role.
+# Backend role options (section 9.1). PQH_PQ_BACKEND is added with the first PQ backend.
 
 option(BUILD_SHARED_LIBS "Build pqhybrid as a shared library" OFF)
 option(PQH_BUILD_TESTS "Build the test suite" ON)
@@ -16,6 +15,20 @@ if(NOT PQH_OPT_TARGET MATCHES "^(generic|auto)$")
 endif()
 
 set(PQH_USE_SANITIZER "" CACHE STRING "Sanitizers to enable, e.g. 'Address;Undefined'")
+
+# Backend of each role (section 9.1): it alone determines which components or primitives of that
+# role exist in the build. 'none' leaves the classical role empty (PQ/PQ-only builds).
+set(PQH_CLASSICAL_BACKEND "openssl" CACHE STRING "Backend of classical components: openssl or none")
+set_property(CACHE PQH_CLASSICAL_BACKEND PROPERTY STRINGS openssl none)
+if(NOT PQH_CLASSICAL_BACKEND MATCHES "^(openssl|none)$")
+    message(FATAL_ERROR "PQH_CLASSICAL_BACKEND must be 'openssl' or 'none', not "
+                        "'${PQH_CLASSICAL_BACKEND}'")
+endif()
+set(PQH_SYMMETRIC_BACKEND "openssl" CACHE STRING "Backend of symmetric primitives: openssl")
+set_property(CACHE PQH_SYMMETRIC_BACKEND PROPERTY STRINGS openssl)
+if(NOT PQH_SYMMETRIC_BACKEND STREQUAL "openssl")
+    message(FATAL_ERROR "PQH_SYMMETRIC_BACKEND must be 'openssl', not '${PQH_SYMMETRIC_BACKEND}'")
+endif()
 
 # Diagnostic logging through an application callback (docs/DESIGN.md, section 13.1). Off: the
 # logging calls are compiled out and PQH_set_log_callback() returns PQH_ERR_UNSUPPORTED.
@@ -31,10 +44,11 @@ if(NOT PQH_THREADS MATCHES "^(auto|pthread|c11)$")
     message(FATAL_ERROR "PQH_THREADS must be 'auto', 'pthread' or 'c11', not '${PQH_THREADS}'")
 endif()
 
-# Source of pqhybrid's own random bytes (section 10.2). 'openssl' becomes available, and the
-# default, with the OpenSSL backend.
-set(PQH_RAND_SOURCE_VALUES system)
-set(PQH_RAND_SOURCE "system" CACHE STRING "Source of pqhybrid's own random bytes")
+# Source of pqhybrid's own random bytes (section 10.2): the DRBG of pqhybrid's OpenSSL library
+# context, or the operating system. OpenSSL is in every build (symmetric role), so it is the
+# default.
+set(PQH_RAND_SOURCE_VALUES openssl system)
+set(PQH_RAND_SOURCE "openssl" CACHE STRING "Source of pqhybrid's own random bytes: openssl or system")
 set_property(CACHE PQH_RAND_SOURCE PROPERTY STRINGS ${PQH_RAND_SOURCE_VALUES})
 if(NOT PQH_RAND_SOURCE IN_LIST PQH_RAND_SOURCE_VALUES)
     message(FATAL_ERROR "PQH_RAND_SOURCE must be one of: ${PQH_RAND_SOURCE_VALUES}")

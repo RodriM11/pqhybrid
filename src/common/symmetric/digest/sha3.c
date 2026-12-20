@@ -1,0 +1,102 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* SHA-3 and SHAKE: argument checks and compile-time dispatch to the symmetric backend. */
+
+#include "sha3.h"
+
+#if defined(PQH_SYMMETRIC_BACKEND_OPENSSL)
+#define BACKEND(f) pqh_sha3_##f##_openssl
+#else
+#error "no symmetric backend selected (PQH_SYMMETRIC_BACKEND)"
+#endif
+
+static PQH_STATUS oneshot(int variant, uint8_t *out, size_t out_len, const uint8_t *in,
+                          size_t len) {
+    if ((out == NULL && out_len > 0) || (in == NULL && len > 0)) {
+        return PQH_ERR_INVALID_ARG;
+    }
+    if (!pqh_is_initialized()) {
+        return PQH_ERR_NOT_INIT;
+    }
+    if (out_len == 0) {
+        return PQH_SUCCESS;
+    }
+    return BACKEND(oneshot)(variant, out, out_len, in, len);
+}
+
+PQH_STATUS pqh_sha3_256(uint8_t out[32], const uint8_t *in, size_t len) {
+    return out == NULL ? PQH_ERR_INVALID_ARG : oneshot(PQH_SHA3_V_256, out, 32, in, len);
+}
+
+PQH_STATUS pqh_sha3_512(uint8_t out[64], const uint8_t *in, size_t len) {
+    return out == NULL ? PQH_ERR_INVALID_ARG : oneshot(PQH_SHA3_V_512, out, 64, in, len);
+}
+
+PQH_STATUS pqh_shake128(uint8_t *out, size_t out_len, const uint8_t *in, size_t len) {
+    return oneshot(PQH_SHA3_V_SHAKE128, out, out_len, in, len);
+}
+
+PQH_STATUS pqh_shake256(uint8_t *out, size_t out_len, const uint8_t *in, size_t len) {
+    return oneshot(PQH_SHA3_V_SHAKE256, out, out_len, in, len);
+}
+
+static PQH_STATUS init(pqh_sha3_ctx *ctx, int variant) {
+    if (ctx == NULL) {
+        return PQH_ERR_INVALID_ARG;
+    }
+    ctx->state = NULL;
+    if (!pqh_is_initialized()) {
+        return PQH_ERR_NOT_INIT;
+    }
+    return BACKEND(init)(ctx, variant);
+}
+
+PQH_STATUS pqh_sha3_256_init(pqh_sha3_ctx *ctx) {
+    return init(ctx, PQH_SHA3_V_256);
+}
+
+PQH_STATUS pqh_sha3_512_init(pqh_sha3_ctx *ctx) {
+    return init(ctx, PQH_SHA3_V_512);
+}
+
+PQH_STATUS pqh_shake128_init(pqh_sha3_ctx *ctx) {
+    return init(ctx, PQH_SHA3_V_SHAKE128);
+}
+
+PQH_STATUS pqh_shake256_init(pqh_sha3_ctx *ctx) {
+    return init(ctx, PQH_SHA3_V_SHAKE256);
+}
+
+PQH_STATUS pqh_sha3_update(pqh_sha3_ctx *ctx, const uint8_t *in, size_t len) {
+    if (ctx == NULL || ctx->state == NULL || (in == NULL && len > 0)) {
+        return PQH_ERR_INVALID_ARG;
+    }
+    return BACKEND(update)(ctx, in, len);
+}
+
+PQH_STATUS pqh_sha3_final(pqh_sha3_ctx *ctx, uint8_t *out) {
+    if (ctx == NULL || ctx->state == NULL) {
+        return PQH_ERR_INVALID_ARG;
+    }
+    if (out == NULL || ctx->out_len == 0) {
+        BACKEND(release)(ctx);
+        return PQH_ERR_INVALID_ARG;
+    }
+    return BACKEND(final)(ctx, out);
+}
+
+PQH_STATUS pqh_shake_squeeze(pqh_sha3_ctx *ctx, uint8_t *out, size_t out_len) {
+    if (ctx == NULL || ctx->state == NULL || ctx->out_len != 0 || (out == NULL && out_len > 0)) {
+        return PQH_ERR_INVALID_ARG;
+    }
+    if (out_len == 0) {
+        return PQH_SUCCESS;
+    }
+    return BACKEND(squeeze)(ctx, out, out_len);
+}
+
+void pqh_sha3_release(pqh_sha3_ctx *ctx) {
+    if (ctx != NULL && ctx->state != NULL) {
+        BACKEND(release)(ctx);
+    }
+}

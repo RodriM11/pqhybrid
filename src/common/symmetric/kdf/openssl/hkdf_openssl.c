@@ -1,0 +1,89 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* HMAC and HKDF through OpenSSL's EVP_MAC and EVP_KDF, prefetched from pqhybrid's library
+ * context. */
+
+#include <openssl/core_names.h>
+#include <openssl/kdf.h>
+
+#include "../../../backend/openssl_helpers.h"
+#include "../hkdf.h"
+
+static const char *md_name(PQH_HASH_ID h) {
+    static const PQH_OSSL_MD map[PQH_HASH__COUNT] = {
+        [PQH_HASH_SHA256] = PQH_OSSL_MD_SHA256,     [PQH_HASH_SHA384] = PQH_OSSL_MD_SHA384,
+        [PQH_HASH_SHA512] = PQH_OSSL_MD_SHA512,     [PQH_HASH_SHA3_256] = PQH_OSSL_MD_SHA3_256,
+        [PQH_HASH_SHA3_512] = PQH_OSSL_MD_SHA3_512,
+    };
+    return pqh_openssl_md_name(map[h]);
+}
+
+PQH_STATUS pqh_hmac_openssl(PQH_HASH_ID h, const uint8_t *key, size_t key_len, const uint8_t *data,
+                            size_t data_len, uint8_t *out) {
+    static const uint8_t empty = 0;
+    EVP_MAC_CTX *ctx;
+    OSSL_PARAM params[2];
+    size_t out_len = 0;
+    int ok;
+
+    params[0] =
+        OSSL_PARAM_construct_utf8_string(OSSL_MAC_PARAM_DIGEST, (char *)(uintptr_t)md_name(h), 0);
+    params[1] = OSSL_PARAM_construct_end();
+    pqh_openssl_begin();
+    ctx = EVP_MAC_CTX_new(pqh_openssl_mac(PQH_OSSL_MAC_HMAC));
+    ok = ctx != NULL && EVP_MAC_init(ctx, key_len > 0 ? key : &empty, key_len, params) == 1 &&
+         EVP_MAC_update(ctx, data, data_len) == 1 &&
+         EVP_MAC_final(ctx, out, &out_len, pqh_hash_len(h)) == 1 && out_len == pqh_hash_len(h);
+    EVP_MAC_CTX_free(ctx);
+    if (!ok) {
+        return PQH_OPENSSL_FAIL("HMAC");
+    }
+    pqh_openssl_end();
+    return PQH_SUCCESS;
+}
+
+static PQH_STATUS hkdf(int mode, PQH_HASH_ID h, const uint8_t *key, size_t key_len,
+                       const uint8_t *salt, size_t salt_len, const uint8_t *info, size_t info_len,
+                       uint8_t *out, size_t out_len) {
+    static const uint8_t empty = 0;
+    EVP_KDF_CTX *ctx;
+    OSSL_PARAM params[6], *p = params;
+    int ok;
+
+    *p++ = OSSL_PARAM_construct_int(OSSL_KDF_PARAM_MODE, &mode);
+    *p++ =
+        OSSL_PARAM_construct_utf8_string(OSSL_KDF_PARAM_DIGEST, (char *)(uintptr_t)md_name(h), 0);
+    *p++ = OSSL_PARAM_construct_octet_string(
+        OSSL_KDF_PARAM_KEY, (void *)(uintptr_t)(key_len > 0 ? key : &empty), key_len);
+    if (salt_len > 0) {
+        *p++ = OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_SALT, (void *)(uintptr_t)salt,
+                                                 salt_len);
+    }
+    if (info_len > 0) {
+        *p++ = OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_INFO, (void *)(uintptr_t)info,
+                                                 info_len);
+    }
+    *p = OSSL_PARAM_construct_end();
+    pqh_openssl_begin();
+    ctx = EVP_KDF_CTX_new(pqh_openssl_hkdf());
+    ok = ctx != NULL && EVP_KDF_derive(ctx, out, out_len, params) == 1;
+    EVP_KDF_CTX_free(ctx);
+    if (!ok) {
+        return PQH_OPENSSL_FAIL("HKDF");
+    }
+    pqh_openssl_end();
+    return PQH_SUCCESS;
+}
+
+PQH_STATUS pqh_hkdf_extract_openssl(PQH_HASH_ID h, const uint8_t *salt, size_t salt_len,
+                                    const uint8_t *ikm, size_t ikm_len, uint8_t *prk) {
+    return hkdf(EVP_KDF_HKDF_MODE_EXTRACT_ONLY, h, ikm, ikm_len, salt, salt_len, NULL, 0, prk,
+                pqh_hash_len(h));
+}
+
+PQH_STATUS pqh_hkdf_expand_openssl(PQH_HASH_ID h, const uint8_t *prk, size_t prk_len,
+                                   const uint8_t *info, size_t info_len, uint8_t *out,
+                                   size_t out_len) {
+    return hkdf(EVP_KDF_HKDF_MODE_EXPAND_ONLY, h, prk, prk_len, NULL, 0, info, info_len, out,
+                out_len);
+}

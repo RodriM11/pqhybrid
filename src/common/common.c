@@ -6,6 +6,10 @@
 #include "lock.h"
 #include "log.h"
 
+#if defined(PQH_HAVE_BACKEND_OPENSSL)
+#include "backend/openssl_helpers.h"
+#endif
+
 /* Serialises PQH_init() and PQH_destroy(). */
 static pqh_lock init_lock = PQH_LOCK_INIT;
 
@@ -17,7 +21,13 @@ PQH_STATUS PQH_init(void) {
         return PQH_ERROR;
     }
     if (!atomic_load(&initialized)) {
-        /* Backend initialisation is added here with the first backend. */
+#if defined(PQH_HAVE_BACKEND_OPENSSL)
+        if (pqh_openssl_init() != PQH_SUCCESS) {
+            pqh_lock_release(&init_lock);
+            pqh_log_error("init", "OpenSSL backend initialisation failed");
+            return PQH_ERROR;
+        }
+#endif
         atomic_store(&initialized, 1);
         pqh_log_info("init", "pqhybrid %s initialised", PQH_VERSION_TEXT);
     }
@@ -31,8 +41,10 @@ void PQH_destroy(void) {
         return;
     }
     if (atomic_load(&initialized)) {
-        /* Backend cleanup is added here with the first backend. */
         atomic_store(&initialized, 0);
+#if defined(PQH_HAVE_BACKEND_OPENSSL)
+        pqh_openssl_cleanup();
+#endif
         pqh_log_info("init", "pqhybrid destroyed");
     }
     pqh_lock_release(&init_lock);

@@ -18,6 +18,10 @@
 /* Source of pqhybrid's own random bytes */
 @PQH_RAND_SOURCE_DEFINE@
 
+/* Backend of each role */
+@PQH_BACKEND_DEFINES@
+/* Components compiled into the library */
+@PQH_COMP_ENABLE_DEFINES@
 /* Enabled algorithms */
 @PQH_ENABLE_DEFINES@
 #endif /* PQHYBRID_CONFIG_H */
