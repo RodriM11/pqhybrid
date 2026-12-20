@@ -35,10 +35,14 @@ ctest --test-dir build --output-on-failure
   `<type>(<scope>): <description>`.
 - Run `scripts/format.sh --check`, `scripts/check_spdx.sh` and `python3 scripts/check_docs.py`
   before pushing. Every file carries an `SPDX-License-Identifier`.
-- Every function has a minimal description: in C, a comment directly above its definition or
-  above its declaration in a header (one comment may cover a group of related declarations);
-  in Python, a docstring. This includes static helpers and test functions; a program's `main`
-  is described by the file's header comment.
+- Every function is documented: what it does, each input and output, and its result. In C, a
+  `/** ... */` comment directly above its definition, or above its declaration in a header,
+  with `@param` (or `@param[out]`, `@param[in,out]`) for every parameter and `@return` for
+  every non-void function, giving lengths, NULL handling and the status codes returned; one
+  comment may cover a group of header declarations with the same parameters. In Python, a
+  docstring with an `Args:` section for every parameter and a `Returns:` section when a value
+  is returned. This includes static helpers and test functions; a program's `main` is
+  described by the file's header comment.
 - After editing `algorithms.yml` or a `.def` file, run `python3 scripts/generate.py` and commit
   the generated files.
 - New code comes with tests; a new construction comes with its document in

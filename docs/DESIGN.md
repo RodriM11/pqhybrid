@@ -203,7 +203,7 @@ pqhybrid/
 │   ├── format.sh                                                     clang-format check/fix
 │   ├── check_spdx.sh                                                 SPDX header in every file
 │   ├── check_commits.sh                                              DCO sign-off and Conventional Commits
-│   ├── check_docs.py                                                 every function has a description (§18)
+│   ├── check_docs.py                                                 every function documented, with parameters and result (§18)
 │   └── vectors/                                                      importers for upstream test vectors (wycheproof.py, …)
 ├── docs/
 │   ├── DESIGN.md  TODO.md
@@ -1186,7 +1186,7 @@ OpenSSL 3.5 and liboqs 0.17.0 are built from source and cached where the runner 
 - DCO: `Signed-off-by` on every commit.
 - Conventional Commits for commit messages and PR titles.
 - Naming: public `PQH_*`; internal `pqh_*`; backend-specific files `<name>_<backend>.c`.
-- Every function has a minimal description: a comment above its definition, or above its declaration in a header (C), or a docstring (Python); `scripts/check_docs.py` checks it in CI.
+- Every function is documented, including each input and its result: in C, a `/** ... */` comment above its definition or its header declaration with `@param` for every parameter and `@return` for every non-void function; in Python, a docstring with `Args:` and `Returns:` sections. `scripts/check_docs.py` checks it in CI, and Clang builds use `-Wdocumentation`, which rejects `@param` names that do not match the function.
 - Work goes through pull requests; only the maintainer merges to `main`. Automated contributors (e.g. Claude, acting as a collaborator account without admin rights) open and update pull requests and reply to reviews, but never merge or enable auto-merge. GitHub does not enforce this (the repository has no rulesets, branch protection or required status checks, and will not get them), so CI results are checked by the maintainer before merging and the rule is binding on automated contributors through `CLAUDE.md`.
 
 ## 19. Documentation

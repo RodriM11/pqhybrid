@@ -47,10 +47,16 @@ before changing code; when a change conflicts with it, propose the change to the
 - No algorithm-specific public API; no public randomness API; no unnecessary allocation
   (heap for objects that outlive a call, stack for bounded per-operation temporaries;
   docs/DESIGN.md, sections 13-14); cleanse every secret temporary.
-- Every function introduced has a minimal description: a comment directly above its definition,
-  or above its declaration in a header (C; a comment may cover a group of declarations), or a
-  docstring (Python). Tests and static helpers included; `main` is described by the file's
-  header comment. `scripts/check_docs.py` checks it.
+- Every function is documented: what it does, each input and output, and its result.
+  - C: a `/** ... */` comment directly above its definition, or above its declaration in a
+    header, with `@param` (`@param[out]`, `@param[in,out]`) for every parameter and `@return`
+    for every non-void function, stating units, lengths, NULL handling and the status codes it
+    returns. One comment may cover a group of header declarations with the same parameters.
+  - Python: a docstring with `Args:` (every parameter) and `Returns:` (when a value is
+    returned).
+  - Tests and static helpers included; `main` is described by the file's header comment.
+    `scripts/check_docs.py` checks it; Clang builds add `-Wdocumentation`, which rejects
+    `@param` names that do not match the function.
 - Log through `pqh_log_{error,warn,info,debug}` (docs/DESIGN.md, section 13.1), never with
   secret data, messages, contexts or signatures as arguments, and never on paths whose timing
   must not depend on secrets. Every backend maps its errors to log records where they become a
