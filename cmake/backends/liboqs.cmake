@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# liboqs backend (docs/DESIGN.md, sections 9.2 and 9.3): PQ components (ML-KEM, HQC, ML-DSA).
+# liboqs backend (docs/DESIGN.md, sections 9.2 and 9.3): PQ components (ML-KEM, HQC, ML-DSA,
+# SLH-DSA).
 # Included when it is the PQ backend, or the interop backend of the tests (then optional: if not
 # found, PQH_LIBOQS_FOUND is set OFF). Sets the variables described in cmake/backends.cmake.
 #
 # The installation used is found through its CMake package (liboqsConfig.cmake); set
-# liboqs_DIR or CMAKE_PREFIX_PATH to choose one. The minimum version (liboqs.def) is checked
-# here and, against the library loaded at run time, by PQH_init(). Components the
+# liboqs_ROOT, liboqs_DIR or CMAKE_PREFIX_PATH to choose one. The minimum version (liboqs.def,
+# 0.17.0) is enforced three times, as for OpenSSL: here, against the installation found; at
+# compile time, against the headers used (#error in liboqs_helpers.h); and in PQH_init(), against
+# the library loaded at run time. A development version (e.g. 0.18.0-dev from liboqs main)
+# counts as its release number. Components the
 # installation does not enable (oqsconfig.h, OQS_ENABLE_KEM_* / OQS_ENABLE_SIG_*) are
 # unavailable.
 

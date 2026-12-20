@@ -17,6 +17,17 @@
 
 #include <oqs/oqs.h>
 
+/* The minimum version holds for the headers compiled against, as well as for the installation
+ * found at configure time and the library loaded at run time (docs/DESIGN.md, section 9.3). */
+#if !defined(PQH_LIBOQS_MIN_VERSION_NUMBER) || !defined(PQH_LIBOQS_MIN_VERSION_TEXT)
+#error "PQH_LIBOQS_MIN_VERSION_NUMBER/TEXT not defined: build with CMake"
+#endif
+#if !defined(OQS_VERSION_MAJOR) || !defined(OQS_VERSION_MINOR) || !defined(OQS_VERSION_PATCH) ||   \
+    OQS_VERSION_MAJOR * 10000 + OQS_VERSION_MINOR * 100 + OQS_VERSION_PATCH <                      \
+        PQH_LIBOQS_MIN_VERSION_NUMBER
+#error "pqhybrid requires liboqs 0.17.0 or later (headers of an older version are in use)"
+#endif
+
 #include "../internal.h"
 #include "../log.h"
 
