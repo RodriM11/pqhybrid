@@ -16,23 +16,25 @@ typedef struct {
     size_t sig_len;
 } EDDSA;
 
+/* Fresh key pair from OpenSSL's key generation. */
 static PQH_STATUS eddsa_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
     const EDDSA *e = h;
 
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     if (pqh_openssl_raw_keygen(e->type, e->key_len, pk, sk, NULL) != PQH_SUCCESS) {
         return PQH_OPENSSL_FAIL("key generation");
     }
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
 
+/* Key pair whose private key is the seed; the public key is derived by OpenSSL. */
 static PQH_STATUS eddsa_keypair_from_seed(const void *h, uint8_t *pk, uint8_t *sk,
                                           const uint8_t *seed) {
     const EDDSA *e = h;
     EVP_PKEY *key;
 
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     key = pqh_openssl_raw_private(e->type, e->key_len, seed, pk);
     if (key == NULL) {
         return PQH_OPENSSL_FAIL("private key import");
@@ -41,10 +43,11 @@ static PQH_STATUS eddsa_keypair_from_seed(const void *h, uint8_t *pk, uint8_t *s
     for (size_t i = 0; i < e->key_len; i++) {
         sk[i] = seed[i];
     }
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
 
+/* Pure EdDSA signature of m (no context string). */
 static PQH_STATUS eddsa_sign(const void *h, uint8_t *sig, size_t *sig_len, const uint8_t *m,
                              size_t mlen, const uint8_t *ctx, size_t ctxlen, const uint8_t *sk) {
     const EDDSA *e = h;
@@ -57,7 +60,7 @@ static PQH_STATUS eddsa_sign(const void *h, uint8_t *sig, size_t *sig_len, const
     if (ctxlen != 0) {
         return PQH_ERR_UNSUPPORTED;
     }
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     key = pqh_openssl_raw_private(e->type, e->key_len, sk, NULL);
     if (key == NULL) {
         return PQH_OPENSSL_FAIL("private key import");
@@ -74,10 +77,11 @@ static PQH_STATUS eddsa_sign(const void *h, uint8_t *sig, size_t *sig_len, const
         return PQH_OPENSSL_FAIL("signing");
     }
     *sig_len = len;
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
 
+/* Verifies a pure EdDSA signature; PQH_ERR_VERIFY for an invalid signature or public key. */
 static PQH_STATUS eddsa_verify(const void *h, const uint8_t *m, size_t mlen, const uint8_t *sig,
                                size_t sig_len, const uint8_t *ctx, size_t ctxlen,
                                const uint8_t *pk) {
@@ -90,7 +94,7 @@ static PQH_STATUS eddsa_verify(const void *h, const uint8_t *m, size_t mlen, con
     if (ctxlen != 0) {
         return PQH_ERR_UNSUPPORTED;
     }
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     key = pqh_openssl_raw_public(e->type, e->key_len, pk);
     if (key == NULL) {
         PQH_OPENSSL_REJECT("public key import");
@@ -110,7 +114,7 @@ static PQH_STATUS eddsa_verify(const void *h, const uint8_t *m, size_t mlen, con
         PQH_OPENSSL_REJECT("verification");
         return PQH_ERR_VERIFY;
     }
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
 

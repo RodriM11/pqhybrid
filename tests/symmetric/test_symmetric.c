@@ -47,7 +47,9 @@ static PQH_STATUS incremental(PQH_HASH_ID h, const uint8_t *msg, size_t len, siz
         return ret;
     } else {
         pqh_sha3_ctx ctx;
-        ret = h == PQH_HASH_SHA3_256 ? pqh_sha3_256_init(&ctx) : pqh_sha3_512_init(&ctx);
+        ret = h == PQH_HASH_SHA3_256   ? pqh_sha3_256_init(&ctx)
+              : h == PQH_HASH_SHA3_384 ? pqh_sha3_384_init(&ctx)
+                                       : pqh_sha3_512_init(&ctx);
         for (size_t i = 0; ret == PQH_SUCCESS && i < len; i += step) {
             ret = pqh_sha3_update(&ctx, msg + i, len - i < step ? len - i : step);
         }

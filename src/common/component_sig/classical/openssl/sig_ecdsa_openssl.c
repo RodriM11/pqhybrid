@@ -17,17 +17,19 @@ typedef struct {
     PQH_OSSL_MD md;
 } ECDSA;
 
+/* Fresh key pair, exported as uncompressed point and fixed-length scalar. */
 static PQH_STATUS ecdsa_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
     const ECDSA *e = h;
 
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     if (pqh_openssl_ec_keygen(e->curve, pk, sk, NULL) != PQH_SUCCESS) {
         return PQH_OPENSSL_FAIL("key generation");
     }
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
 
+/* Hashes m with the component's digest and signs it; DER signature of at most *sig_len bytes. */
 static PQH_STATUS ecdsa_sign(const void *h, uint8_t *sig, size_t *sig_len, const uint8_t *m,
                              size_t mlen, const uint8_t *ctx, size_t ctxlen, const uint8_t *sk) {
     const ECDSA *e = h;
@@ -40,7 +42,7 @@ static PQH_STATUS ecdsa_sign(const void *h, uint8_t *sig, size_t *sig_len, const
     if (ctxlen != 0) {
         return PQH_ERR_UNSUPPORTED;
     }
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     key = pqh_openssl_ec_private(e->curve, sk);
     if (key == NULL) {
         return PQH_OPENSSL_FAIL("private key import");
@@ -58,10 +60,11 @@ static PQH_STATUS ecdsa_sign(const void *h, uint8_t *sig, size_t *sig_len, const
         return PQH_OPENSSL_FAIL("signing");
     }
     *sig_len = len;
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
 
+/* Verifies a DER signature of m; PQH_ERR_VERIFY for an invalid signature or public key. */
 static PQH_STATUS ecdsa_verify(const void *h, const uint8_t *m, size_t mlen, const uint8_t *sig,
                                size_t sig_len, const uint8_t *ctx, size_t ctxlen,
                                const uint8_t *pk) {
@@ -74,7 +77,7 @@ static PQH_STATUS ecdsa_verify(const void *h, const uint8_t *m, size_t mlen, con
     if (ctxlen != 0) {
         return PQH_ERR_UNSUPPORTED;
     }
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     key = pqh_openssl_ec_public(e->curve, pk);
     if (key == NULL) {
         PQH_OPENSSL_REJECT("public key import");
@@ -94,7 +97,7 @@ static PQH_STATUS ecdsa_verify(const void *h, const uint8_t *m, size_t mlen, con
         PQH_OPENSSL_REJECT("verification");
         return PQH_ERR_VERIFY;
     }
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
 

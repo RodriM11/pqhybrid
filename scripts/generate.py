@@ -35,10 +35,10 @@ FLAGS = ("SEED_KEYGEN", "CTX_STR", "VARLEN_SIG")
 PARAM_TYPES = ("BYTES", "HASH")
 CONSTRUCTION_FLAGS = ("DEFINITIONS_ALLOWED", "RAW_SHARED_SECRET")
 # Values of HASH parameters: the PQH_HASH_ID enumerators of src/common/symmetric/symmetric.h.
-HASH_IDS = ("SHA256", "SHA384", "SHA512", "SHA3_256", "SHA3_512")
+HASH_IDS = ("SHA256", "SHA384", "SHA512", "SHA3_256", "SHA3_384", "SHA3_512")
 # Symmetric primitives a backend can declare with PQH_BACKEND_SYMMETRIC (docs/DESIGN.md, 8).
-SYMMETRIC_PRIMITIVES = ("SHA256", "SHA384", "SHA512", "SHA3_256", "SHA3_512", "SHAKE128",
-                        "SHAKE256", "HMAC", "HKDF", "KMAC128", "KMAC256")
+SYMMETRIC_PRIMITIVES = ("SHA256", "SHA384", "SHA512", "SHA3_256", "SHA3_384", "SHA3_512",
+                        "SHAKE128", "SHAKE256", "HMAC", "HKDF", "KMAC128", "KMAC256")
 
 
 class GenError(Exception):

@@ -12,22 +12,24 @@
 /* Compiled only when one of its components is in the build. */
 #if defined(PQH_COMP_ENABLED_ECDH_P256) || defined(PQH_COMP_ENABLED_ECDH_P384)
 
+/* Fresh key pair, exported as uncompressed point and fixed-length scalar. */
 static PQH_STATUS ecdh_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     if (pqh_openssl_ec_keygen(h, pk, sk, NULL) != PQH_SUCCESS) {
         return PQH_OPENSSL_FAIL("key generation");
     }
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
 
+/* Ephemeral key pair (its public key is ct) and ECDH with pk, which must be on the curve. */
 static PQH_STATUS ecdh_encaps(const void *h, uint8_t *ct, uint8_t *ss, const uint8_t *pk) {
     const PQH_OSSL_CURVE *curve = h;
     uint8_t esk[48];
     EVP_PKEY *eph = NULL, *peer;
     PQH_STATUS ret;
 
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     peer = pqh_openssl_ec_public(curve, pk);
     if (peer == NULL) {
         PQH_OPENSSL_REJECT("public key import");
@@ -45,16 +47,18 @@ static PQH_STATUS ecdh_encaps(const void *h, uint8_t *ct, uint8_t *ss, const uin
     if (ret != PQH_SUCCESS) {
         return PQH_OPENSSL_FAIL("key agreement");
     }
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
 
+/* ECDH between sk, a scalar in [1, n-1], and the ephemeral public key ct, which must be on
+ * the curve. */
 static PQH_STATUS ecdh_decaps(const void *h, uint8_t *ss, const uint8_t *ct, const uint8_t *sk) {
     const PQH_OSSL_CURVE *curve = h;
     EVP_PKEY *priv, *peer;
     PQH_STATUS ret;
 
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     priv = pqh_openssl_ec_private(curve, sk);
     if (priv == NULL) {
         return PQH_OPENSSL_FAIL("private key import");
@@ -72,7 +76,7 @@ static PQH_STATUS ecdh_decaps(const void *h, uint8_t *ss, const uint8_t *ct, con
         PQH_OPENSSL_REJECT("key agreement");
         return PQH_ERROR;
     }
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
 

@@ -9,15 +9,17 @@
 #include "../../../backend/openssl_helpers.h"
 #include "../hkdf.h"
 
+/* OpenSSL digest name of a hash identifier. */
 static const char *md_name(PQH_HASH_ID h) {
     static const PQH_OSSL_MD map[PQH_HASH__COUNT] = {
         [PQH_HASH_SHA256] = PQH_OSSL_MD_SHA256,     [PQH_HASH_SHA384] = PQH_OSSL_MD_SHA384,
         [PQH_HASH_SHA512] = PQH_OSSL_MD_SHA512,     [PQH_HASH_SHA3_256] = PQH_OSSL_MD_SHA3_256,
-        [PQH_HASH_SHA3_512] = PQH_OSSL_MD_SHA3_512,
+        [PQH_HASH_SHA3_384] = PQH_OSSL_MD_SHA3_384, [PQH_HASH_SHA3_512] = PQH_OSSL_MD_SHA3_512,
     };
     return pqh_openssl_md_name(map[h]);
 }
 
+/* HMAC with the prefetched EVP_MAC; an empty key is passed as a valid pointer. */
 PQH_STATUS pqh_hmac_openssl(PQH_HASH_ID h, const uint8_t *key, size_t key_len, const uint8_t *data,
                             size_t data_len, uint8_t *out) {
     static const uint8_t empty = 0;
@@ -29,7 +31,7 @@ PQH_STATUS pqh_hmac_openssl(PQH_HASH_ID h, const uint8_t *key, size_t key_len, c
     params[0] =
         OSSL_PARAM_construct_utf8_string(OSSL_MAC_PARAM_DIGEST, (char *)(uintptr_t)md_name(h), 0);
     params[1] = OSSL_PARAM_construct_end();
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     ctx = EVP_MAC_CTX_new(pqh_openssl_mac(PQH_OSSL_MAC_HMAC));
     ok = ctx != NULL && EVP_MAC_init(ctx, key_len > 0 ? key : &empty, key_len, params) == 1 &&
          EVP_MAC_update(ctx, data, data_len) == 1 &&
@@ -38,10 +40,11 @@ PQH_STATUS pqh_hmac_openssl(PQH_HASH_ID h, const uint8_t *key, size_t key_len, c
     if (!ok) {
         return PQH_OPENSSL_FAIL("HMAC");
     }
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
 
+/* One HKDF call in the given mode (extract only or expand only) with the prefetched EVP_KDF. */
 static PQH_STATUS hkdf(int mode, PQH_HASH_ID h, const uint8_t *key, size_t key_len,
                        const uint8_t *salt, size_t salt_len, const uint8_t *info, size_t info_len,
                        uint8_t *out, size_t out_len) {
@@ -64,23 +67,25 @@ static PQH_STATUS hkdf(int mode, PQH_HASH_ID h, const uint8_t *key, size_t key_l
                                                  info_len);
     }
     *p = OSSL_PARAM_construct_end();
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     ctx = EVP_KDF_CTX_new(pqh_openssl_hkdf());
     ok = ctx != NULL && EVP_KDF_derive(ctx, out, out_len, params) == 1;
     EVP_KDF_CTX_free(ctx);
     if (!ok) {
         return PQH_OPENSSL_FAIL("HKDF");
     }
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
 
+/* HKDF-Extract: prk of hash length. */
 PQH_STATUS pqh_hkdf_extract_openssl(PQH_HASH_ID h, const uint8_t *salt, size_t salt_len,
                                     const uint8_t *ikm, size_t ikm_len, uint8_t *prk) {
     return hkdf(EVP_KDF_HKDF_MODE_EXTRACT_ONLY, h, ikm, ikm_len, salt, salt_len, NULL, 0, prk,
                 pqh_hash_len(h));
 }
 
+/* HKDF-Expand: out_len bytes (limits checked by hkdf.c). */
 PQH_STATUS pqh_hkdf_expand_openssl(PQH_HASH_ID h, const uint8_t *prk, size_t prk_len,
                                    const uint8_t *info, size_t info_len, uint8_t *out,
                                    size_t out_len) {

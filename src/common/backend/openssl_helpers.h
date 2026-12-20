@@ -7,13 +7,15 @@
  * and freed in PQH_destroy(); the application's default context and providers are never used
  * or changed. Digest, MAC and KDF algorithm objects are fetched once, at initialisation.
  *
- * Error handling: every backend function starts with pqh_openssl_begin(), which sets a mark in
- * the thread's OpenSSL error queue, and ends with pqh_openssl_end() on success or
- * PQH_OPENSSL_FAIL() on failure. Both remove the errors recorded since the mark, so the
+ * Error handling: OpenSSL records errors in a queue per thread, shared with the application.
+ * Every backend function therefore starts with pqh_openssl_err_mark(), which marks the current
+ * end of the calling thread's queue, and ends with pqh_openssl_err_pop() on success or
+ * PQH_OPENSSL_FAIL() on failure. Both remove the errors recorded after the mark, so the
  * application's own entries are left untouched; on failure the most recent one is logged first
  * (component "backend/openssl", level ERROR). PQH_OPENSSL_REJECT() is used instead for input
  * the caller supplied and the operation rejected (an invalid signature or point): it logs at
- * DEBUG, since such input can come from a peer. */
+ * DEBUG, since such input can come from a peer. The mark cannot be set once in PQH_init(): the
+ * queue is per thread, and each call must delimit its own errors. */
 
 #ifndef PQH_OPENSSL_HELPERS_H
 #define PQH_OPENSSL_HELPERS_H
@@ -36,9 +38,12 @@
 
 /* --- library context and prefetched objects --------------------------------------------- */
 
-/* Fails, without creating anything, if the libcrypto loaded at run time is older than the
- * minimum version. */
+/* Creates the library context and fetches the algorithm objects. Called only by PQH_init(),
+ * under its lock and while the library is not initialised; returns PQH_SUCCESS at once if the
+ * context already exists, so a second call creates nothing. Fails, without creating anything,
+ * if the libcrypto loaded at run time is older than the minimum version. */
 PQH_INTERNAL PQH_STATUS pqh_openssl_init(void);
+/* Frees everything pqh_openssl_init() created; safe to call again or after a failed init. */
 PQH_INTERNAL void pqh_openssl_cleanup(void);
 
 /* pqhybrid's library context; NULL before PQH_init() and after PQH_destroy(). */
@@ -49,6 +54,7 @@ typedef enum {
     PQH_OSSL_MD_SHA384,
     PQH_OSSL_MD_SHA512,
     PQH_OSSL_MD_SHA3_256,
+    PQH_OSSL_MD_SHA3_384,
     PQH_OSSL_MD_SHA3_512,
     PQH_OSSL_MD_SHAKE128,
     PQH_OSSL_MD_SHAKE256,
@@ -72,13 +78,16 @@ PQH_INTERNAL const char *pqh_openssl_md_name(PQH_OSSL_MD md);
 
 /* --- errors -------------------------------------------------------------------------------- */
 
-PQH_INTERNAL void pqh_openssl_begin(void);
-PQH_INTERNAL void pqh_openssl_end(void);
+/* Marks the current end of the calling thread's error queue (ERR_set_mark). */
+PQH_INTERNAL void pqh_openssl_err_mark(void);
+/* Removes the errors recorded since the last mark, and the mark (ERR_pop_to_mark). */
+PQH_INTERNAL void pqh_openssl_err_pop(void);
+/* Use through PQH_OPENSSL_FAIL() and PQH_OPENSSL_REJECT(). */
 PQH_INTERNAL PQH_STATUS pqh_openssl_fail(const char *function, const char *what);
 PQH_INTERNAL void pqh_openssl_reject(const char *function, const char *what);
 
 /* Logs the most recent OpenSSL error with `what` (a fixed text naming the failed step), clears
- * the errors since pqh_openssl_begin() and evaluates to PQH_ERROR. */
+ * the errors since pqh_openssl_err_mark() and evaluates to PQH_ERROR. */
 #define PQH_OPENSSL_FAIL(what) pqh_openssl_fail(__func__, what)
 /* Same for rejected caller input, logged at DEBUG; evaluates to nothing. */
 #define PQH_OPENSSL_REJECT(what) pqh_openssl_reject(__func__, what)

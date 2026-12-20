@@ -17,23 +17,25 @@ typedef struct {
     size_t len;       /* key, ciphertext and shared secret length */
 } XDH;
 
+/* Fresh key pair from OpenSSL's key generation. */
 static PQH_STATUS xdh_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
     const XDH *x = h;
 
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     if (pqh_openssl_raw_keygen(x->type, x->len, pk, sk, NULL) != PQH_SUCCESS) {
         return PQH_OPENSSL_FAIL("key generation");
     }
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
 
+/* Key pair whose private key is the seed; the public key is derived by OpenSSL. */
 static PQH_STATUS xdh_keypair_from_seed(const void *h, uint8_t *pk, uint8_t *sk,
                                         const uint8_t *seed) {
     const XDH *x = h;
     EVP_PKEY *key;
 
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     key = pqh_openssl_raw_private(x->type, x->len, seed, pk);
     if (key == NULL) {
         return PQH_OPENSSL_FAIL("private key import");
@@ -42,17 +44,19 @@ static PQH_STATUS xdh_keypair_from_seed(const void *h, uint8_t *pk, uint8_t *sk,
     for (size_t i = 0; i < x->len; i++) {
         sk[i] = seed[i];
     }
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
 
+/* Ephemeral key pair (its public key is ct) and key agreement with pk. Fails for an all-zero
+ * output (small-order pk). */
 static PQH_STATUS xdh_encaps(const void *h, uint8_t *ct, uint8_t *ss, const uint8_t *pk) {
     const XDH *x = h;
     uint8_t esk[56];
     EVP_PKEY *eph = NULL, *peer;
     PQH_STATUS ret;
 
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     peer = pqh_openssl_raw_public(x->type, x->len, pk);
     if (peer == NULL) {
         PQH_OPENSSL_REJECT("public key import");
@@ -71,16 +75,17 @@ static PQH_STATUS xdh_encaps(const void *h, uint8_t *ct, uint8_t *ss, const uint
         PQH_OPENSSL_REJECT("key agreement");
         return PQH_ERROR;
     }
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
 
+/* Key agreement between sk and the ephemeral public key ct. Fails for an all-zero output. */
 static PQH_STATUS xdh_decaps(const void *h, uint8_t *ss, const uint8_t *ct, const uint8_t *sk) {
     const XDH *x = h;
     EVP_PKEY *priv, *peer;
     PQH_STATUS ret;
 
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     priv = pqh_openssl_raw_private(x->type, x->len, sk, NULL);
     if (priv == NULL) {
         return PQH_OPENSSL_FAIL("private key import");
@@ -98,7 +103,7 @@ static PQH_STATUS xdh_decaps(const void *h, uint8_t *ss, const uint8_t *ct, cons
         PQH_OPENSSL_REJECT("key agreement");
         return PQH_ERROR;
     }
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
 

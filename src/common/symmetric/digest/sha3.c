@@ -28,6 +28,10 @@ PQH_STATUS pqh_sha3_256(uint8_t out[32], const uint8_t *in, size_t len) {
     return out == NULL ? PQH_ERR_INVALID_ARG : oneshot(PQH_SHA3_V_256, out, 32, in, len);
 }
 
+PQH_STATUS pqh_sha3_384(uint8_t out[48], const uint8_t *in, size_t len) {
+    return out == NULL ? PQH_ERR_INVALID_ARG : oneshot(PQH_SHA3_V_384, out, 48, in, len);
+}
+
 PQH_STATUS pqh_sha3_512(uint8_t out[64], const uint8_t *in, size_t len) {
     return out == NULL ? PQH_ERR_INVALID_ARG : oneshot(PQH_SHA3_V_512, out, 64, in, len);
 }
@@ -53,6 +57,10 @@ static PQH_STATUS init(pqh_sha3_ctx *ctx, int variant) {
 
 PQH_STATUS pqh_sha3_256_init(pqh_sha3_ctx *ctx) {
     return init(ctx, PQH_SHA3_V_256);
+}
+
+PQH_STATUS pqh_sha3_384_init(pqh_sha3_ctx *ctx) {
+    return init(ctx, PQH_SHA3_V_384);
 }
 
 PQH_STATUS pqh_sha3_512_init(pqh_sha3_ctx *ctx) {

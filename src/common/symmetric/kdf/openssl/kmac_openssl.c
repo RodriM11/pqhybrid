@@ -7,6 +7,7 @@
 #include "../../../backend/openssl_helpers.h"
 #include "../kmac.h"
 
+/* KMAC with the prefetched EVP_MAC; output length and customisation set before the key. */
 PQH_STATUS pqh_kmac_openssl(PQH_KMAC_ID k, const uint8_t *key, size_t key_len, const uint8_t *data,
                             size_t data_len, const uint8_t *custom, size_t custom_len, uint8_t *out,
                             size_t out_len) {
@@ -21,7 +22,7 @@ PQH_STATUS pqh_kmac_openssl(PQH_KMAC_ID k, const uint8_t *key, size_t key_len, c
                                                  custom_len);
     }
     *p = OSSL_PARAM_construct_end();
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     ctx = EVP_MAC_CTX_new(
         pqh_openssl_mac(k == PQH_KMAC_128 ? PQH_OSSL_MAC_KMAC128 : PQH_OSSL_MAC_KMAC256));
     /* The output size must be set before the key: it is part of KMAC's input. */
@@ -32,6 +33,6 @@ PQH_STATUS pqh_kmac_openssl(PQH_KMAC_ID k, const uint8_t *key, size_t key_len, c
     if (!ok) {
         return PQH_OPENSSL_FAIL("KMAC");
     }
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }

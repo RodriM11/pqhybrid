@@ -26,8 +26,8 @@ static EVP_KDF *hkdf = NULL;
 static const char *const md_names[PQH_OSSL_MD__COUNT] = {
     [PQH_OSSL_MD_SHA256] = "SHA2-256",    [PQH_OSSL_MD_SHA384] = "SHA2-384",
     [PQH_OSSL_MD_SHA512] = "SHA2-512",    [PQH_OSSL_MD_SHA3_256] = "SHA3-256",
-    [PQH_OSSL_MD_SHA3_512] = "SHA3-512",  [PQH_OSSL_MD_SHAKE128] = "SHAKE-128",
-    [PQH_OSSL_MD_SHAKE256] = "SHAKE-256",
+    [PQH_OSSL_MD_SHA3_384] = "SHA3-384",  [PQH_OSSL_MD_SHA3_512] = "SHA3-512",
+    [PQH_OSSL_MD_SHAKE128] = "SHAKE-128", [PQH_OSSL_MD_SHAKE256] = "SHAKE-256",
 };
 
 static const char *const mac_names[PQH_OSSL_MAC__COUNT] = {
@@ -36,14 +36,20 @@ static const char *const mac_names[PQH_OSSL_MAC__COUNT] = {
     [PQH_OSSL_MAC_KMAC256] = "KMAC-256",
 };
 
+/* Checks the run-time version, creates the library context, loads the default provider into it
+ * and fetches every digest, MAC and KDF the backend uses. On failure, everything created is
+ * freed again. */
 PQH_STATUS pqh_openssl_init(void) {
+    if (libctx != NULL) { /* already initialised: PQH_init() never gets here twice */
+        return PQH_SUCCESS;
+    }
     /* The library loaded may differ from the headers built against (a shared libcrypto). */
     if (OpenSSL_version_num() < (unsigned long)PQH_OPENSSL_MIN_VERSION_NUMBER) {
         pqh_log_error("backend/openssl", "OpenSSL %s loaded; %s or later is required",
                       OpenSSL_version(OPENSSL_VERSION_STRING), PQH_OPENSSL_MIN_VERSION_TEXT);
         return PQH_ERROR;
     }
-    pqh_openssl_begin();
+    pqh_openssl_err_mark();
     libctx = OSSL_LIB_CTX_new();
     if (libctx == NULL) {
         return PQH_OPENSSL_FAIL("OSSL_LIB_CTX_new");
@@ -72,12 +78,14 @@ PQH_STATUS pqh_openssl_init(void) {
         pqh_openssl_cleanup();
         return PQH_OPENSSL_FAIL("fetching HKDF");
     }
-    pqh_openssl_end();
+    pqh_openssl_err_pop();
     pqh_log_info("backend/openssl", "OpenSSL %s, own library context",
                  OpenSSL_version(OPENSSL_VERSION_STRING));
     return PQH_SUCCESS;
 }
 
+/* Frees the fetched objects, unloads the provider and frees the context, in reverse order of
+ * creation; each pointer is reset, so a second call does nothing. */
 void pqh_openssl_cleanup(void) {
     EVP_KDF_free(hkdf);
     hkdf = NULL;
@@ -97,37 +105,45 @@ void pqh_openssl_cleanup(void) {
     libctx = NULL;
 }
 
+/* pqhybrid's library context, or NULL outside PQH_init() .. PQH_destroy(). */
 OSSL_LIB_CTX *pqh_openssl_libctx(void) {
     return libctx;
 }
 
+/* Prefetched digest md, or NULL when not initialised. */
 const EVP_MD *pqh_openssl_md(PQH_OSSL_MD md) {
     return mds[md];
 }
 
+/* Prefetched MAC mac, or NULL when not initialised. */
 EVP_MAC *pqh_openssl_mac(PQH_OSSL_MAC mac) {
     return macs[mac];
 }
 
+/* Prefetched HKDF, or NULL when not initialised. */
 EVP_KDF *pqh_openssl_hkdf(void) {
     return hkdf;
 }
 
+/* OpenSSL name of digest md; valid whether or not the library is initialised. */
 const char *pqh_openssl_md_name(PQH_OSSL_MD md) {
     return md_names[md];
 }
 
 /* --- errors -------------------------------------------------------------------------------- */
 
-void pqh_openssl_begin(void) {
+/* Marks the current end of the calling thread's error queue; see openssl_helpers.h. */
+void pqh_openssl_err_mark(void) {
     ERR_set_mark();
 }
 
-void pqh_openssl_end(void) {
+/* Removes the errors recorded since the last mark, and the mark. */
+void pqh_openssl_err_pop(void) {
     ERR_pop_to_mark();
 }
 
 #if defined(PQH_LOGGING)
+/* Logs `what` with the most recent OpenSSL error recorded since the mark, if any. */
 static void log_last_error(PQH_LOG_LEVEL level, const char *function, const char *what) {
     char text[200];
     unsigned long e;
@@ -147,6 +163,7 @@ static void log_last_error(PQH_LOG_LEVEL level, const char *function, const char
 }
 #endif
 
+/* Logs a failure at ERROR, removes the errors since the mark; always PQH_ERROR. */
 PQH_STATUS pqh_openssl_fail(const char *function, const char *what) {
 #if defined(PQH_LOGGING)
     log_last_error(PQH_LOG_ERROR, function, what);
@@ -158,6 +175,7 @@ PQH_STATUS pqh_openssl_fail(const char *function, const char *what) {
     return PQH_ERROR;
 }
 
+/* Logs rejected caller input at DEBUG, removes the errors since the mark. */
 void pqh_openssl_reject(const char *function, const char *what) {
 #if defined(PQH_LOGGING)
     log_last_error(PQH_LOG_DEBUG, function, what);
@@ -170,6 +188,7 @@ void pqh_openssl_reject(const char *function, const char *what) {
 
 /* --- keys ---------------------------------------------------------------------------------- */
 
+/* Orders n of the NIST curves (FIPS 186-5 / SP 800-186), big-endian. */
 static const uint8_t order_p256[32] = {
     0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
     0xbc, 0xe6, 0xfa, 0xad, 0xa7, 0x17, 0x9e, 0x84, 0xf3, 0xb9, 0xca, 0xc2, 0xfc, 0x63, 0x25, 0x51,
@@ -184,7 +203,8 @@ static const uint8_t order_p384[48] = {
 const PQH_OSSL_CURVE pqh_openssl_curve_p256 = {"P-256", 32, order_p256};
 const PQH_OSSL_CURVE pqh_openssl_curve_p384 = {"P-384", 48, order_p384};
 
-/* 1 if 0 < d < n, both big-endian of len bytes; constant time in d. */
+/* 1 if 0 < d < n, both big-endian of len bytes; constant time in d (one pass computing the
+ * borrow of d - n and the OR of d's bytes). */
 static int scalar_in_range(const uint8_t *d, const uint8_t *n, size_t len) {
     unsigned int borrow = 0, nonzero = 0;
 
@@ -197,7 +217,8 @@ static int scalar_in_range(const uint8_t *d, const uint8_t *n, size_t len) {
     return (int)(borrow & (((nonzero | (0u - nonzero)) >> 8) & 1u));
 }
 
-/* OSSL_PARAM integers are in native byte order. */
+/* Copies a big-endian integer of len bytes into native byte order, the representation of
+ * OSSL_PARAM integers. */
 static void be_to_native(uint8_t *dst, const uint8_t *src, size_t len) {
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
     for (size_t i = 0; i < len; i++) {
@@ -210,6 +231,9 @@ static void be_to_native(uint8_t *dst, const uint8_t *src, size_t len) {
 #endif
 }
 
+/* Builds an EC key on the curve from one key parameter (public point or private scalar) with
+ * EVP_PKEY_fromdata(); selection is EVP_PKEY_PUBLIC_KEY or EVP_PKEY_KEYPAIR. NULL on failure,
+ * including a point not on the curve. */
 static EVP_PKEY *ec_fromdata(const PQH_OSSL_CURVE *curve, OSSL_PARAM *key_param, int selection) {
     EVP_PKEY_CTX *ctx;
     EVP_PKEY *pkey = NULL;
@@ -229,6 +253,7 @@ static EVP_PKEY *ec_fromdata(const PQH_OSSL_CURVE *curve, OSSL_PARAM *key_param,
     return pkey;
 }
 
+/* EC public key from a SEC1 uncompressed point (header). */
 EVP_PKEY *pqh_openssl_ec_public(const PQH_OSSL_CURVE *curve, const uint8_t *pk) {
     OSSL_PARAM p;
 
@@ -240,6 +265,8 @@ EVP_PKEY *pqh_openssl_ec_public(const PQH_OSSL_CURVE *curve, const uint8_t *pk) 
     return ec_fromdata(curve, &p, EVP_PKEY_PUBLIC_KEY);
 }
 
+/* EC private key from a big-endian scalar in [1, n-1] (header). The native-order copy of the
+ * scalar is cleansed. */
 EVP_PKEY *pqh_openssl_ec_private(const PQH_OSSL_CURVE *curve, const uint8_t *sk) {
     uint8_t native[48];
     OSSL_PARAM p;
@@ -255,6 +282,7 @@ EVP_PKEY *pqh_openssl_ec_private(const PQH_OSSL_CURVE *curve, const uint8_t *sk)
     return pkey;
 }
 
+/* Generates an EC key pair and exports it in pqhybrid's encodings (header). */
 PQH_STATUS pqh_openssl_ec_keygen(const PQH_OSSL_CURVE *curve, uint8_t *pk, uint8_t *sk,
                                  EVP_PKEY **pkey_out) {
     EVP_PKEY_CTX *ctx;
@@ -292,6 +320,7 @@ end:
     return ret;
 }
 
+/* Generates a raw-key pair (X25519, X448, Ed25519) and exports both keys (header). */
 PQH_STATUS pqh_openssl_raw_keygen(const char *type, size_t len, uint8_t *pk, uint8_t *sk,
                                   EVP_PKEY **pkey_out) {
     EVP_PKEY_CTX *ctx;
@@ -314,6 +343,7 @@ PQH_STATUS pqh_openssl_raw_keygen(const char *type, size_t len, uint8_t *pk, uin
     return ret;
 }
 
+/* Raw-key private key from its bytes, optionally exporting the public key (header). */
 EVP_PKEY *pqh_openssl_raw_private(const char *type, size_t len, const uint8_t *sk, uint8_t *pk) {
     EVP_PKEY *pkey = EVP_PKEY_new_raw_private_key_ex(libctx, type, NULL, sk, len);
     size_t pk_len = len;
@@ -326,10 +356,13 @@ EVP_PKEY *pqh_openssl_raw_private(const char *type, size_t len, const uint8_t *s
     return pkey;
 }
 
+/* Raw-key public key from its bytes (header). */
 EVP_PKEY *pqh_openssl_raw_public(const char *type, size_t len, const uint8_t *pk) {
     return EVP_PKEY_new_raw_public_key_ex(libctx, type, NULL, pk, len);
 }
 
+/* ECDH/XDH key agreement with peer validation; the output must be exactly len bytes
+ * (header). */
 PQH_STATUS pqh_openssl_derive(EVP_PKEY *priv, EVP_PKEY *peer, uint8_t *ss, size_t len) {
     EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_from_pkey(libctx, priv, NULL);
     size_t out_len = 0;

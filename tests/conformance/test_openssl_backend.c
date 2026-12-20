@@ -34,9 +34,19 @@ static void test_library_context(void) {
     for (int i = 0; i < PQH_OSSL_MD__COUNT; i++) {
         CHECK(pqh_openssl_md((PQH_OSSL_MD)i) != NULL);
     }
+    /* a second pqh_openssl_init() creates nothing; PQH_init() itself never makes one */
+    {
+        OSSL_LIB_CTX *ctx = pqh_openssl_libctx();
+        CHECK_EQ_INT(pqh_openssl_init(), PQH_SUCCESS);
+        CHECK(pqh_openssl_libctx() == ctx);
+        CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
+        CHECK(pqh_openssl_libctx() == ctx);
+    }
     PQH_destroy();
     CHECK(pqh_openssl_libctx() == NULL);
     CHECK(pqh_openssl_md(PQH_OSSL_MD_SHA256) == NULL);
+    pqh_openssl_cleanup(); /* a second cleanup does nothing */
+    CHECK(pqh_openssl_libctx() == NULL);
 
     /* initialise, use and destroy several times */
     for (int round = 0; round < 3; round++) {
