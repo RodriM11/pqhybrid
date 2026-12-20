@@ -9,7 +9,7 @@
  *   PQH_BACKEND_SYMMETRIC(primitive, ...)
  *   PQH_BACKEND_RAND()                       usable as PQH_RAND_SOURCE
  *
- * Implementations: src/common/component_{kem,sig}/classical/openssl/, and
+ * Implementations: src/common/component_{kem,sig}/classical/openssl/ and pq/openssl/, and
  * src/common/symmetric/{digest,kdf}/openssl/.
  */
 
@@ -21,9 +21,16 @@ PQH_BACKEND_KEM_IMPL(classical, X448,      SEED_KEYGEN)
 PQH_BACKEND_KEM_IMPL(classical, ECDH_P256, 0)
 PQH_BACKEND_KEM_IMPL(classical, ECDH_P384, 0)
 
+PQH_BACKEND_KEM_IMPL(pq,        ML_KEM_512,  SEED_KEYGEN)
+PQH_BACKEND_KEM_IMPL(pq,        ML_KEM_768,  SEED_KEYGEN)
+PQH_BACKEND_KEM_IMPL(pq,        ML_KEM_1024, SEED_KEYGEN)
+
 PQH_BACKEND_SIG_IMPL(classical, ED25519,           SEED_KEYGEN)
 PQH_BACKEND_SIG_IMPL(classical, ECDSA_P256_SHA256, 0)
 PQH_BACKEND_SIG_IMPL(classical, ECDSA_P384_SHA384, 0)
+PQH_BACKEND_SIG_IMPL(pq,        ML_DSA_44,         SEED_KEYGEN | CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,        ML_DSA_65,         SEED_KEYGEN | CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,        ML_DSA_87,         SEED_KEYGEN | CTX_STR)
 
 PQH_BACKEND_SYMMETRIC(SHA256, SHA384, SHA512, SHA3_256, SHA3_384, SHA3_512, SHAKE128, SHAKE256)
 PQH_BACKEND_SYMMETRIC(HMAC, HKDF, KMAC128, KMAC256)

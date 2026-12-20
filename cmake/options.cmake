@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # User-facing build options (docs/DESIGN.md, section 11.1).
-# Backend role options (section 9.1). PQH_PQ_BACKEND is added with the first PQ backend.
 
 option(BUILD_SHARED_LIBS "Build pqhybrid as a shared library" OFF)
 option(PQH_BUILD_TESTS "Build the test suite" ON)
 option(PQH_WERROR "Treat compiler warnings as errors" OFF)
+# With the tests, also compile the PQ implementations of the backend not selected for the PQ role
+# (when it is installed), so that the interop tests compare both (section 15.2). They are never
+# reachable through the component tables.
 option(PQH_TEST_INTEROP "Compile non-selected backend implementations for interop tests" ON)
 
 set(PQH_OPT_TARGET "generic" CACHE STRING "Optimisation target: generic or auto (-march=native)")
@@ -23,6 +25,11 @@ set_property(CACHE PQH_CLASSICAL_BACKEND PROPERTY STRINGS openssl none)
 if(NOT PQH_CLASSICAL_BACKEND MATCHES "^(openssl|none)$")
     message(FATAL_ERROR "PQH_CLASSICAL_BACKEND must be 'openssl' or 'none', not "
                         "'${PQH_CLASSICAL_BACKEND}'")
+endif()
+set(PQH_PQ_BACKEND "liboqs" CACHE STRING "Backend of PQ components: liboqs or openssl")
+set_property(CACHE PQH_PQ_BACKEND PROPERTY STRINGS liboqs openssl)
+if(NOT PQH_PQ_BACKEND MATCHES "^(liboqs|openssl)$")
+    message(FATAL_ERROR "PQH_PQ_BACKEND must be 'liboqs' or 'openssl', not '${PQH_PQ_BACKEND}'")
 endif()
 set(PQH_SYMMETRIC_BACKEND "openssl" CACHE STRING "Backend of symmetric primitives: openssl")
 set_property(CACHE PQH_SYMMETRIC_BACKEND PROPERTY STRINGS openssl)

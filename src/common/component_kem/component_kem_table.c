@@ -3,6 +3,33 @@
 
 #include "component_kem.h"
 
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_ML_KEM_512)
+PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_ml_kem_512;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ML_KEM_512)
+PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_512;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_ML_KEM_768)
+PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_ml_kem_768;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ML_KEM_768)
+PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_768;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_ML_KEM_1024)
+PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_ml_kem_1024;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ML_KEM_1024)
+PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_1024;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_HQC_1)
+PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_hqc_1;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_HQC_3)
+PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_hqc_3;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_HQC_5)
+PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_hqc_5;
+#endif
 #if defined(PQH_CLASSICAL_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_X25519)
 PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_classical_openssl_x25519;
 #endif
@@ -18,6 +45,30 @@ PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_classical_openssl_ecdh_p384;
 
 /* One extra element, so that the array is never empty. */
 const PQH_COMP_KEM_IMPL *const pqh_comp_kem_table[PQH_KEM_COMP__COUNT + 1] = {
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_ML_KEM_512)
+    [PQH_COMP_ML_KEM_512] = &pqh_pq_liboqs_ml_kem_512,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ML_KEM_512)
+    [PQH_COMP_ML_KEM_512] = &pqh_pq_openssl_ml_kem_512,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_ML_KEM_768)
+    [PQH_COMP_ML_KEM_768] = &pqh_pq_liboqs_ml_kem_768,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ML_KEM_768)
+    [PQH_COMP_ML_KEM_768] = &pqh_pq_openssl_ml_kem_768,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_ML_KEM_1024)
+    [PQH_COMP_ML_KEM_1024] = &pqh_pq_liboqs_ml_kem_1024,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ML_KEM_1024)
+    [PQH_COMP_ML_KEM_1024] = &pqh_pq_openssl_ml_kem_1024,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_HQC_1)
+    [PQH_COMP_HQC_1] = &pqh_pq_liboqs_hqc_1,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_HQC_3)
+    [PQH_COMP_HQC_3] = &pqh_pq_liboqs_hqc_3,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_HQC_5)
+    [PQH_COMP_HQC_5] = &pqh_pq_liboqs_hqc_5,
+#endif
 #if defined(PQH_CLASSICAL_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_X25519)
     [PQH_COMP_X25519] = &pqh_classical_openssl_x25519,
 #endif

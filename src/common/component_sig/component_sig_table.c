@@ -3,6 +3,24 @@
 
 #include "component_sig.h"
 
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_ML_DSA_44)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_ml_dsa_44;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ML_DSA_44)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_ml_dsa_44;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_ML_DSA_65)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_ml_dsa_65;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ML_DSA_65)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_ml_dsa_65;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_ML_DSA_87)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_ml_dsa_87;
+#endif
+#if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ML_DSA_87)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_ml_dsa_87;
+#endif
 #if defined(PQH_CLASSICAL_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ED25519)
 PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_classical_openssl_ed25519;
 #endif
@@ -15,6 +33,21 @@ PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_classical_openssl_ecdsa_p384_sha
 
 /* One extra element, so that the array is never empty. */
 const PQH_COMP_SIG_IMPL *const pqh_comp_sig_table[PQH_SIG_COMP__COUNT + 1] = {
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_ML_DSA_44)
+    [PQH_COMP_ML_DSA_44] = &pqh_pq_liboqs_ml_dsa_44,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ML_DSA_44)
+    [PQH_COMP_ML_DSA_44] = &pqh_pq_openssl_ml_dsa_44,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_ML_DSA_65)
+    [PQH_COMP_ML_DSA_65] = &pqh_pq_liboqs_ml_dsa_65,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ML_DSA_65)
+    [PQH_COMP_ML_DSA_65] = &pqh_pq_openssl_ml_dsa_65,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_ML_DSA_87)
+    [PQH_COMP_ML_DSA_87] = &pqh_pq_liboqs_ml_dsa_87,
+#elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ML_DSA_87)
+    [PQH_COMP_ML_DSA_87] = &pqh_pq_openssl_ml_dsa_87,
+#endif
 #if defined(PQH_CLASSICAL_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ED25519)
     [PQH_COMP_ED25519] = &pqh_classical_openssl_ed25519,
 #endif
