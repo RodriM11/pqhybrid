@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Hybrid algorithms shipped by pqhybrid (docs/DESIGN.md, section 12.1). After editing, run:
+#   python3 scripts/generate.py
+#
+# Under each construction (src/kem/<construction>/ or src/sig/<construction>/), every algorithm
+# to build is listed explicitly, either:
+#   - by name, selecting an algorithm from the construction's spec table; or
+#   - as a mapping defining a new algorithm, where the construction allows it:
+#       - name: <algorithm name>
+#         components: [<component ID>, ...]   (any order)
+#         <parameter>: <value>                (the construction's per-algorithm parameters)
+# There are no wildcards.
+
+kem: {}
+
+sig: {}

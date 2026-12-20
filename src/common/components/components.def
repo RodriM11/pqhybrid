@@ -1,0 +1,16 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * Component catalogue (docs/DESIGN.md, section 7.1). One line per component:
+ *
+ *   PQH_KEM_COMPONENT(ID, "name", role, family, pk, sk, ct, ss, seed, flags)
+ *   PQH_SIG_COMPONENT(ID, "name", role, family, pk, sk, sig_min, sig_max, seed, flags)
+ *
+ * role:   CLASSICAL or PQ
+ * family: algorithm family, e.g. MLKEM, HQC, MLDSA, ECDH, XDH, ECDSA, EDDSA
+ * sizes:  canonical encodings, in bytes (section 7.2)
+ * seed:   seed length for SEED_KEYGEN components, else 0
+ * flags:  0, or SEED_KEYGEN, CTX_STR, VARLEN_SIG joined with '|' (section 7.3.1)
+ *
+ * Components are added with the backends implementing them.
+ */
