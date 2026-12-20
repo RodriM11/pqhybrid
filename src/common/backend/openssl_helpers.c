@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include <openssl/core_names.h>
+#include <openssl/crypto.h>
 #include <openssl/err.h>
 #include <openssl/kdf.h>
 #include <openssl/params.h>
@@ -36,6 +37,12 @@ static const char *const mac_names[PQH_OSSL_MAC__COUNT] = {
 };
 
 PQH_STATUS pqh_openssl_init(void) {
+    /* The library loaded may differ from the headers built against (a shared libcrypto). */
+    if (OpenSSL_version_num() < (unsigned long)PQH_OPENSSL_MIN_VERSION_NUMBER) {
+        pqh_log_error("backend/openssl", "OpenSSL %s loaded; %s or later is required",
+                      OpenSSL_version(OPENSSL_VERSION_STRING), PQH_OPENSSL_MIN_VERSION_TEXT);
+        return PQH_ERROR;
+    }
     pqh_openssl_begin();
     libctx = OSSL_LIB_CTX_new();
     if (libctx == NULL) {

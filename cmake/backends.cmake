@@ -9,6 +9,7 @@
 #   PQH_BACKEND_DEFINES                 macros for pqhybrid_config.h: PQH_HAVE_BACKEND_<NAME> per
 #                                       backend in the build, PQH_<ROLE>_BACKEND_<NAME> per role
 #   PQH_BACKEND_SOURCES                 the backends' sources, relative to src/
+#   PQH_BACKEND_COMPILE_DEFINITIONS     the backends' internal compile definitions
 
 include(alg_support_generated)
 
@@ -30,6 +31,7 @@ endif()
 list(REMOVE_DUPLICATES _pqh_used_backends)
 
 set(PQH_BACKEND_SOURCES "")
+set(PQH_BACKEND_COMPILE_DEFINITIONS "")
 foreach(_be IN LISTS _pqh_used_backends)
     if(NOT _be IN_LIST PQH_ALL_BACKENDS)
         message(FATAL_ERROR "Unknown backend '${_be}'. Known: ${PQH_ALL_BACKENDS}")
@@ -37,6 +39,7 @@ foreach(_be IN LISTS _pqh_used_backends)
     include(backends/${_be})
     string(TOUPPER "${_be}" _BE)
     list(APPEND PQH_BACKEND_SOURCES ${PQH_${_BE}_SOURCES})
+    list(APPEND PQH_BACKEND_COMPILE_DEFINITIONS ${PQH_${_BE}_COMPILE_DEFINITIONS})
 endforeach()
 
 set(PQH_BACKEND_DEFINES "")

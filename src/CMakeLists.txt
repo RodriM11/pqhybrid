@@ -36,6 +36,8 @@ target_include_directories(pqhybrid_obj
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR})
 
+# Internal definitions of the backends; PUBLIC so that tests built on pqhybrid_obj see them.
+target_compile_definitions(pqhybrid_obj PUBLIC ${PQH_BACKEND_COMPILE_DEFINITIONS})
 target_link_libraries(pqhybrid_obj PUBLIC OpenSSL::Crypto
                                           $<$<STREQUAL:${PQH_THREADS_IMPL},pthread>:Threads::Threads>
                                    PRIVATE pqh_compile_options)

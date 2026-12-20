@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
-/* OpenSSL backend specifics (docs/DESIGN.md, sections 9.3, 13 and 13.1): pqhybrid's own library
- * context, created by PQH_init() and freed by PQH_destroy(); repeated initialisation; the
- * application's entries in the OpenSSL error queue left untouched; and backend errors reported
- * as log records (ERROR for failures, DEBUG for rejected input). */
+/* OpenSSL backend specifics (docs/DESIGN.md, sections 9.3, 13 and 13.1): the minimum version;
+ * pqhybrid's own library context, created by PQH_init() and freed by PQH_destroy(); repeated
+ * initialisation; the application's entries in the OpenSSL error queue left untouched; and
+ * backend errors reported as log records (ERROR for failures, DEBUG for rejected input). */
 
 #include <string.h>
 
+#include <openssl/crypto.h>
 #include <openssl/err.h>
 
 #include <pqhybrid/pqhybrid.h>
@@ -17,6 +18,13 @@
 #include "common/log.h"
 
 static uint8_t pk[128], sk[128], ct[128], ss[128];
+
+/* The minimum version holds for the headers compiled with and for the library loaded. */
+static void test_version(void) {
+    CHECK(OPENSSL_VERSION_NUMBER >= PQH_OPENSSL_MIN_VERSION_NUMBER);
+    CHECK(OpenSSL_version_num() >= (unsigned long)PQH_OPENSSL_MIN_VERSION_NUMBER);
+    CHECK(PQH_OPENSSL_MIN_VERSION_NUMBER == 0x30500000L);
+}
 
 static void test_library_context(void) {
     CHECK(pqh_openssl_libctx() == NULL);
@@ -106,6 +114,7 @@ int main(void) {
         printf("OpenSSL classical components not in this build: skipped\n");
         return 77;
     }
+    test_version();
     test_library_context();
     test_error_queue();
 #if defined(PQH_LOGGING)

@@ -60,7 +60,9 @@ Minimum version: 3.5.0.
 <!-- BEGIN NOTES openssl -->
 - **Version.** OpenSSL 3.5 or later: 3.5 is the first release with ML-KEM and ML-DSA (used by the
   PQ role), and the first long-term-support release with `EVP_DigestSqueeze()` (incremental
-  SHAKE output) and `ERR_count_to_mark()`.
+  SHAKE output) and `ERR_count_to_mark()`. It is the minimum: configuring against an older
+  installation fails, compiling against older headers stops with an `#error`, and `PQH_init()`
+  fails if the libcrypto loaded at run time is older. CI checks that OpenSSL 3.0 is rejected.
 - **Discovery.** CMake's `find_package(OpenSSL 3.5 COMPONENTS Crypto)`; set `OPENSSL_ROOT_DIR` to
   choose an installation. Only libcrypto is used. OpenSSL is required in every build, since it
   is the only symmetric backend.

@@ -18,12 +18,26 @@
 #ifndef PQH_OPENSSL_HELPERS_H
 #define PQH_OPENSSL_HELPERS_H
 
+#include <openssl/opensslv.h>
+
+/* Minimum version (openssl.def), passed by cmake/backends/openssl.cmake. The configure-time
+ * check covers the installation found; this one the headers actually compiled with;
+ * pqh_openssl_init() the library loaded at run time. */
+#if !defined(PQH_OPENSSL_MIN_VERSION_NUMBER) || !defined(PQH_OPENSSL_MIN_VERSION_TEXT)
+#error "PQH_OPENSSL_MIN_VERSION_NUMBER/TEXT not defined: build with CMake"
+#endif
+#if OPENSSL_VERSION_NUMBER < PQH_OPENSSL_MIN_VERSION_NUMBER
+#error "pqhybrid requires OpenSSL 3.5 or later (headers of an older version are in use)"
+#endif
+
 #include <openssl/evp.h>
 
 #include "../internal.h"
 
 /* --- library context and prefetched objects --------------------------------------------- */
 
+/* Fails, without creating anything, if the libcrypto loaded at run time is older than the
+ * minimum version. */
 PQH_INTERNAL PQH_STATUS pqh_openssl_init(void);
 PQH_INTERNAL void pqh_openssl_cleanup(void);
 
