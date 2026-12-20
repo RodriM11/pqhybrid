@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: Apache-2.0
+# Repository checks: SPDX headers, generated files and generated documentation up to date.
+
+name: Repository checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repo-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REPO: ${{ github.repository }}
+  TOKEN: ${{ github.token }}
+  REF: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  spdx:
+    name: SPDX headers
+    runs-on: ubuntu-24.04
+    steps:
+      # The repository uses SHA-256 object IDs: .github/scripts/checkout.sh clones it with that
+      # object format explicitly (actions/checkout is not used).
+      - name: Check out (SHA-256 repository)
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
+            -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
+          bash /tmp/checkout.sh
+      - name: Check SPDX headers
+        run: scripts/check_spdx.sh
+
+  generated:
+    name: Generated files up to date
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install dependencies
+        run: sudo apt-get update -q && sudo apt-get install -y -q python3-yaml
+      # The repository uses SHA-256 object IDs: .github/scripts/checkout.sh clones it with that
+      # object format explicitly (actions/checkout is not used).
+      - name: Check out (SHA-256 repository)
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
+            -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
+          bash /tmp/checkout.sh
+      - name: Check generated files
+        run: python3 scripts/generate.py --check
+
+  docs:
+    name: docs/ALGORITHMS.md up to date
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install dependencies
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml
+      # The repository uses SHA-256 object IDs: .github/scripts/checkout.sh clones it with that
+      # object format explicitly (actions/checkout is not used).
+      - name: Check out (SHA-256 repository)
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
+            -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
+          bash /tmp/checkout.sh
+      - name: Build pqh_info
+        run: |
+          cmake -S . -B build -G Ninja -DPQH_BUILD_TESTS=OFF
+          cmake --build build --target pqh_info
+      - name: Compare with pqh_info --markdown
+        run: |
+          build/tools/pqh_info --markdown > /tmp/ALGORITHMS.md
+          diff -u docs/ALGORITHMS.md /tmp/ALGORITHMS.md

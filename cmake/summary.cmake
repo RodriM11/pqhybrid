@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Configuration summary printed at the end of configure (section 11.2).
+
+message(STATUS "")
+message(STATUS "pqhybrid ${PROJECT_VERSION} configuration")
+message(STATUS "  Build type:          ${CMAKE_BUILD_TYPE}")
+message(STATUS "  Shared library:      ${BUILD_SHARED_LIBS}")
+message(STATUS "  Optimisation target: ${PQH_OPT_TARGET}")
+message(STATUS "  Random source:       ${PQH_RAND_SOURCE}")
+message(STATUS "  Logging:             ${PQH_LOGGING}")
+message(STATUS "  Threads:             ${PQH_THREADS_IMPL} (PQH_THREADS=${PQH_THREADS})")
+if(PQH_USE_SANITIZER)
+    message(STATUS "  Sanitizers:          ${PQH_USE_SANITIZER}")
+endif()
+list(LENGTH PQH_ALL_ALGORITHMS _n_all)
+list(LENGTH PQH_ENABLED_ALGORITHMS _n_enabled)
+message(STATUS "  Algorithms:          ${_n_enabled} enabled of ${_n_all} declared")
+foreach(_alg IN LISTS PQH_ALL_ALGORITHMS)
+    string(TOUPPER "${_alg}" _ALG)
+    if(PQH_ENABLE_${_ALG})
+        message(STATUS "    [x] ${_alg}")
+    else()
+        message(STATUS "    [ ] ${_alg}")
+    endif()
+endforeach()
+message(STATUS "")

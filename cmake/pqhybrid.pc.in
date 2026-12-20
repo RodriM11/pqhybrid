@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+
+prefix=@CMAKE_INSTALL_PREFIX@
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: pqhybrid
+Description: Hybrid post-quantum KEMs and signatures
+Version: @PROJECT_VERSION@
+Libs: -L${libdir} -lpqhybrid
+Libs.private: @PQH_PC_LIBS_PRIVATE@
+Cflags: -I${includedir}

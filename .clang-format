@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Formatting rules for pqhybrid C code, checked in CI with clang-format 18 (scripts/format.sh).
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 100
+BreakBeforeBraces: Attach
+PointerAlignment: Right
+SortIncludes: Never
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AlignConsecutiveMacros: Consecutive
+IndentPPDirectives: None

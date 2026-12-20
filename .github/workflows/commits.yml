@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0
+# DCO sign-off and Conventional Commits, for every commit of a pull request and its title.
+
+name: Commits
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: commits-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REPO: ${{ github.repository }}
+  TOKEN: ${{ github.token }}
+  REF: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  commits:
+    name: DCO and Conventional Commits
+    runs-on: ubuntu-24.04
+    steps:
+      # The repository uses SHA-256 object IDs: .github/scripts/checkout.sh clones it with that
+      # object format explicitly (actions/checkout is not used).
+      - name: Check out (SHA-256 repository)
+        env:
+          DEPTH: "200"
+          EXTRA_REF: ${{ github.event.pull_request.base.sha }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
+            -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
+          bash /tmp/checkout.sh
+      - name: Check commits
+        run: scripts/check_commits.sh "$(git merge-base ${{ github.event.pull_request.base.sha }} HEAD)" HEAD
+      - name: Check pull request title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! printf '%s\n' "$TITLE" | grep -qE '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9_./-]+\))?!?: .+'; then
+            echo "PR title is not a Conventional Commit: $TITLE"
+            exit 1
+          fi

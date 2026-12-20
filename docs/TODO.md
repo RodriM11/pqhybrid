@@ -1,0 +1,25 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# TODO
+
+Work deferred beyond v1, from docs/DESIGN.md, section 21.3. Items move to GitHub issues as they are picked up.
+
+1. `reference` backend in portable C, removing the need for an external library for the classical and symmetric roles:
+   - classical: X25519/X448, ECDH P-256/384/521, ECDSA, Ed25519/Ed448, RSA; constant-time, from verified or audited sources (e.g. fiat-crypto field arithmetic);
+   - symmetric: SHA-2/SHA-3 imported from liboqs's portable code (MIT, attributed in `NOTICE`), HMAC/HKDF/KMAC on top.
+2. Bit-exact keygen/encaps/sign KATs against external vectors through the test DRBG, where randomness consumption can be matched.
+3. Prepared-key API, if benchmarks justify it.
+4. DER/PEM encodings with OIDs.
+5. Algorithm definitions from an additional file outside the repository (`PQH_EXTRA_ALGORITHMS`, mandatory name prefix).
+6. liboqs as a symmetric backend (SHA-2/SHA-3).
+7. Optional OpenSSL library-context setter (`pqhybrid/backend/openssl.h`) for callers using their own FIPS provider.
+8. Additional backends (e.g. AWS-LC).
+9. Windows/MSVC support, including a `system` random source (`BCryptGenRandom`).
+10. Benchmarks in CI with regression tracking.
+11. Fuzzing of decoding and length-checking paths.
+12. HQC variants: re-check names and sizes after FIPS 207 publication; add vectors when available.
+13. Give HMAC its own API (`symmetric/kdf/hmac.{h,c}` or a `symmetric/mac/` group) if a construction needs it directly.
+14. Key combiners binding encapsulation keys (`SHA3-256-CT-EK`, `HKDF-SHA256-CT-EK`, `KMAC256-CT-EK`), as allowed by SP 800-227 §4.6.3: they bind the derived key to the recipient's public keys, which matters when a classical DH component is used and the surrounding protocol does not bind keys itself. They require a new component capability, derivation of the public key from the secret key at decapsulation (free for ML-KEM; one scalar multiplication for X25519/ECDH; to be checked for HQC).
+15. Key combiners from published generic hybrid-KEM specifications (CFRG), once stable.
+16. Per-algorithm hooks (hand-written code in an algorithm's folder), only if a spec ever requires behaviour that neither a construction parameter nor a component can express.
+17. HQC: once FIPS 207 is published, confirm the 32-byte seed as the canonical private-key format and re-evaluate `SEED_KEYGEN` for HQC components (requires a backend implementing seed key generation; liboqs 0.17.0 does not).

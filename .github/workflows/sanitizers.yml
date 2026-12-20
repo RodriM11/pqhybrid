@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0
+# Build and test with AddressSanitizer and UndefinedBehaviorSanitizer (Clang).
+
+name: Sanitizers
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sanitizers-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REPO: ${{ github.repository }}
+  TOKEN: ${{ github.token }}
+  REF: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  asan-ubsan:
+    name: ASan + UBSan / logging=${{ matrix.logging }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        logging: ["OFF", "ON"]
+    steps:
+      - name: Install dependencies
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml libclang-rt-18-dev
+      # The repository uses SHA-256 object IDs: .github/scripts/checkout.sh clones it with that
+      # object format explicitly (actions/checkout is not used).
+      - name: Check out (SHA-256 repository)
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
+            -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
+          bash /tmp/checkout.sh
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Debug -DPQH_WERROR=ON -DPQH_LOGGING=${{ matrix.logging }} "-DPQH_USE_SANITIZER=Address;Undefined"
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

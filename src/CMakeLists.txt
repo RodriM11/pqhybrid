@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# All library code is compiled once into an object library. The installed library is built from
+# it; test binaries link it directly, which gives them access to internal (hidden) symbols.
+add_library(pqhybrid_obj OBJECT
+    common/common.c
+    common/log.c
+    common/mem.c
+    common/rand/rand.c
+    common/rand/rand_system.c
+    common/components/comp_ids.c
+    kem/kem.c
+    kem/kem_table.c
+    sig/sig.c
+    sig/sig_table.c)
+
+set_target_properties(pqhybrid_obj PROPERTIES
+    C_VISIBILITY_PRESET hidden
+    POSITION_INDEPENDENT_CODE ON)
+
+target_include_directories(pqhybrid_obj
+    PUBLIC
+        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+        $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR})
+
+target_link_libraries(pqhybrid_obj PUBLIC $<$<STREQUAL:${PQH_THREADS_IMPL},pthread>:Threads::Threads>
+                                   PRIVATE pqh_compile_options)
+
+add_library(pqhybrid $<TARGET_OBJECTS:pqhybrid_obj>)
+target_include_directories(pqhybrid PUBLIC
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+    $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_link_libraries(pqhybrid PUBLIC $<$<STREQUAL:${PQH_THREADS_IMPL},pthread>:Threads::Threads>
+                              PRIVATE $<BUILD_INTERFACE:pqh_compile_options>)
+set_target_properties(pqhybrid PROPERTIES
+    VERSION ${PROJECT_VERSION}
+    SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+    C_VISIBILITY_PRESET hidden)
+add_library(pqhybrid::pqhybrid ALIAS pqhybrid)
+
+# Enabled algorithms: their generated variant.c, and the code of the constructions they use
+# (docs/DESIGN.md, section 11.2).
+set(_pqh_constructions "")
+foreach(_alg IN LISTS PQH_ENABLED_ALGORITHMS)
+    target_sources(pqhybrid_obj PRIVATE ${PQH_ALG_SOURCE_${_alg}})
+    list(APPEND _pqh_constructions ${PQH_ALG_CONSTRUCTION_${_alg}})
+endforeach()
+list(REMOVE_DUPLICATES _pqh_constructions)
+foreach(_c IN LISTS _pqh_constructions)
+    add_subdirectory(${_c})
+endforeach()
