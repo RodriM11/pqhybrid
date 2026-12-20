@@ -53,7 +53,7 @@ Every part of the design follows these requirements; a change that conflicts wit
 
 **Process**
 
-- **Pull requests only.** All changes land through pull requests reviewed and merged by the maintainer; automated contributors open and update pull requests but never merge (§18).
+- **Pull requests only.** All changes land through pull requests reviewed and merged by the maintainer; automated contributors open and update pull requests but never merge (§18). GitHub does not enforce this for the repository (no branch protection or required checks), so the rule is binding on contributors themselves and stated in `CLAUDE.md`.
 
 ## 2. Terminology
 
@@ -1142,7 +1142,7 @@ OpenSSL 3.5 and liboqs 0.17.0 are built from source and cached where the runner 
 - DCO: `Signed-off-by` on every commit.
 - Conventional Commits for commit messages and PR titles.
 - Naming: public `PQH_*`; internal `pqh_*`; backend-specific files `<name>_<backend>.c`.
-- Work goes through pull requests; only the maintainer merges to `main`. Automated contributors (e.g. Claude, acting as a collaborator account without admin rights) open and update pull requests and reply to reviews, but never merge or enable auto-merge. Once rulesets are available for the repository, a ruleset on `main` enforces this.
+- Work goes through pull requests; only the maintainer merges to `main`. Automated contributors (e.g. Claude, acting as a collaborator account without admin rights) open and update pull requests and reply to reviews, but never merge or enable auto-merge. GitHub does not enforce this (the repository has no rulesets, branch protection or required status checks, and will not get them), so CI results are checked by the maintainer before merging and the rule is binding on automated contributors through `CLAUDE.md`.
 
 ## 19. Documentation
 
