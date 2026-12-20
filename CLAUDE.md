@@ -43,8 +43,9 @@ before changing code; when a change conflicts with it, propose the change to the
 
 - C11; public identifiers `PQH_*`, internal `pqh_*`; backend files `<name>_<backend>.c` in a
   `<backend>/` folder.
-- No algorithm-specific public API; no public randomness API; no heap allocation in hybrid code
-  paths; cleanse every secret temporary.
+- No algorithm-specific public API; no public randomness API; no unnecessary allocation
+  (heap for objects that outlive a call, stack for bounded per-operation temporaries;
+  docs/DESIGN.md, sections 13-14); cleanse every secret temporary.
 - Log through `pqh_log_{error,warn,info,debug}` (docs/DESIGN.md, section 13.1), never with
   secret data, messages, contexts or signatures as arguments, and never on paths whose timing
   must not depend on secrets. Every backend maps its errors to log records where they become a

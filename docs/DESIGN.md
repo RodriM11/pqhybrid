@@ -41,9 +41,9 @@ Every part of the design follows these requirements; a change that conflicts wit
 
 **Security and efficiency**
 
-- **Secret hygiene.** No heap allocation in hybrid code paths; every secret temporary is cleansed; outputs are cleansed on failure; constructions never branch on secret data; signature verification always runs every component (§13).
+- **Secret hygiene.** Every secret temporary is cleansed, on the stack or on the heap; outputs are cleansed on failure; constructions never branch on secret data; signature verification always runs every component (§13).
 - **Diagnostics without leakage.** Optional logging, compiled out by default, delivers records only to an application callback and never includes secrets or timing that depends on them (§13.1).
-- **Efficiency.** Backend implementations resolved at compile time; no per-call allocation or name lookup; component values addressed as slices of composite buffers; incremental hashing (§14).
+- **Efficiency.** Backend implementations resolved at compile time; name lookup only when an object is created; no unnecessary allocation or copying; component values addressed as slices of composite buffers; incremental hashing (§14).
 
 **Quality**
 
@@ -1050,7 +1050,7 @@ Generated files carry a "do not edit" header and are committed. Their layout is 
 ## 13. Errors, memory and secrets
 
 - All internal functions return `PQH_STATUS`; backend errors are mapped to it, and backend error queues (OpenSSL) are cleared.
-- No heap allocation in hybrid code paths: pqhybrid's own temporaries are on the stack, sized by generated maximum-length constants. Backend libraries allocate internally as their APIs require (OpenSSL's `EVP_PKEY`, `EVP_MD_CTX` and similar objects, including the state of incremental hash contexts, §8); pqhybrid frees every such object before returning.
+- Memory is allocated where it is needed and not otherwise (§14): objects that outlive a call (`PQH_KEM`, `PQH_SIG`, a combiner's domain separator) are on the heap; per-operation temporaries of bounded size are on the stack, sized by generated maximum-length constants. Backend libraries allocate internally as their APIs require (OpenSSL's `EVP_PKEY`, `EVP_MD_CTX` and similar objects, including the state of incremental hash contexts, §8); pqhybrid frees every such object before returning, and heap memory holding secrets with `PQH_MEM_secure_free()`.
 - Every secret temporary (component shared secrets, KDF inputs, expanded keys from seeds) is cleansed before return, on success and failure.
 - On failure, output secret buffers (`ss`, `sk`) are cleansed; no partial results are returned.
 - Constructions never branch on secret data; KEM decapsulation behaviour on invalid input (implicit rejection vs error) follows each spec exactly.
@@ -1087,6 +1087,7 @@ const char *PQH_log_level_string(PQH_LOG_LEVEL level);
 - Backend implementations resolved at compile time; component dispatch is one array lookup and one indirect call; liboqs called through its per-algorithm functions.
 - OpenSSL algorithm objects prefetched once in `PQH_init()`.
 - Component values addressed as slices of the composite buffers; no copies.
+- No unnecessary allocation: the heap holds objects whose lifetime spans calls, created once by `PQH_KEM_new()` / `PQH_SIG_new()`; the operations themselves use stack temporaries of bounded size (§13). Allocations made inside backends are the backends' own cost and are measured by the benchmarks.
 - Hashing in combiners and prehashes is incremental; inputs are not concatenated into temporary buffers.
 - Release builds use `-O3`; optional LTO; `PQH_OPT_TARGET` as in liboqs.
 - Known cost: with a byte-based API, OpenSSL rebuilds `EVP_PKEY` objects from bytes on every call. Benchmarks report key-import time separately; a prepared-key API is deferred until the numbers justify it.
