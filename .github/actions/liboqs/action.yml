@@ -1,42 +1,73 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Provides liboqs for the liboqs PQ backend and the PQ interop tests, and sets liboqs_ROOT, which
-# find_package(liboqs) reads. A release is built from source as a shared library, with only the
-# algorithms pqhybrid uses, and cached per version, OS and architecture. Run after the OpenSSL
-# action; liboqs is built with its own SHA-2/SHA-3 code (OQS_USE_OPENSSL=OFF), so the cache does
-# not depend on the OpenSSL build.
+# find_package(liboqs) reads. liboqs is built from source as a shared library, with only the
+# algorithms pqhybrid uses, and cached per commit, algorithm list, OS and architecture.
+#
+# `ref` is a release tag (default: the minimum, 0.17.0) or a branch, e.g. `main` to test against
+# liboqs's development version before a release; a branch is resolved to its current commit,
+# so the cache follows it. liboqs is built with its own SHA-2/SHA-3 code (OQS_USE_OPENSSL=OFF),
+# so the cache does not depend on the OpenSSL build.
 
 name: liboqs
 description: Build (cached) liboqs and export liboqs_ROOT
 inputs:
-  version:
-    description: liboqs release
+  ref:
+    description: liboqs tag or branch to build
     default: "0.17.0"
+  algorithms:
+    description: OQS_MINIMAL_BUILD list (the algorithms pqhybrid uses)
+    default: "KEM_ml_kem_512;KEM_ml_kem_768;KEM_ml_kem_1024;KEM_hqc_1;KEM_hqc_3;KEM_hqc_5;SIG_ml_dsa_44;SIG_ml_dsa_65;SIG_ml_dsa_87;SIG_slh_dsa_pure_sha2_128s;SIG_slh_dsa_pure_sha2_128f;SIG_slh_dsa_pure_sha2_192s;SIG_slh_dsa_pure_sha2_192f;SIG_slh_dsa_pure_sha2_256s;SIG_slh_dsa_pure_sha2_256f;SIG_slh_dsa_pure_shake_128s;SIG_slh_dsa_pure_shake_128f;SIG_slh_dsa_pure_shake_192s;SIG_slh_dsa_pure_shake_192f;SIG_slh_dsa_pure_shake_256s;SIG_slh_dsa_pure_shake_256f"
+outputs:
+  commit:
+    description: the liboqs commit built
+    value: ${{ steps.resolve.outputs.commit }}
 runs:
   using: composite
   steps:
+    - name: Resolve liboqs ${{ inputs.ref }}
+      id: resolve
+      shell: bash
+      run: |
+        url=https://github.com/open-quantum-safe/liboqs.git
+        refs=$(git ls-remote "$url" "refs/tags/${{ inputs.ref }}" "refs/tags/${{ inputs.ref }}^{}" "refs/heads/${{ inputs.ref }}")
+        # an annotated tag's commit is on its ^{} line
+        commit=$(printf '%s\n' "$refs" | awk '$2 ~ /\^\{\}$/ {print $1; exit}')
+        [ -n "$commit" ] || commit=$(printf '%s\n' "$refs" | head -n 1 | cut -f1)
+        if [ -z "$commit" ]; then
+          echo "liboqs ref '${{ inputs.ref }}' not found" >&2
+          exit 1
+        fi
+        algs=$(printf '%s' "${{ inputs.algorithms }}" | sha256sum | cut -c1-12)
+        echo "commit=$commit" >> "$GITHUB_OUTPUT"
+        echo "key=liboqs-$commit-$algs-${{ runner.os }}-${{ runner.arch }}-v2" >> "$GITHUB_OUTPUT"
+        echo "prefix=$HOME/.cache/pqh-liboqs-$commit-$algs" >> "$GITHUB_OUTPUT"
+        echo "liboqs ${{ inputs.ref }} is commit $commit"
     - name: Restore liboqs from the cache
       id: cache
       uses: actions/cache@v4
       with:
-        path: ~/.cache/pqh-liboqs-${{ inputs.version }}
-        key: liboqs-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}-v2
-    - name: Build liboqs ${{ inputs.version }}
+        path: ${{ steps.resolve.outputs.prefix }}
+        key: ${{ steps.resolve.outputs.key }}
+    - name: Build liboqs ${{ inputs.ref }}
       if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
       run: |
         src="$RUNNER_TEMP/liboqs-src"
-        git clone -q --depth 1 -b "${{ inputs.version }}" https://github.com/open-quantum-safe/liboqs.git "$src"
+        git init -q "$src"
+        git -C "$src" fetch -q --depth 1 https://github.com/open-quantum-safe/liboqs.git "${{ steps.resolve.outputs.commit }}"
+        git -C "$src" checkout -q FETCH_HEAD
         cmake -S "$src" -B "$RUNNER_TEMP/liboqs-build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-          -DCMAKE_INSTALL_PREFIX="$HOME/.cache/pqh-liboqs-${{ inputs.version }}" \
+          -DCMAKE_INSTALL_PREFIX="${{ steps.resolve.outputs.prefix }}" \
           -DBUILD_SHARED_LIBS=ON -DOQS_BUILD_ONLY_LIB=ON -DOQS_USE_OPENSSL=OFF -DOQS_DIST_BUILD=ON \
-          "-DOQS_MINIMAL_BUILD=KEM_ml_kem_512;KEM_ml_kem_768;KEM_ml_kem_1024;KEM_hqc_1;KEM_hqc_3;KEM_hqc_5;SIG_ml_dsa_44;SIG_ml_dsa_65;SIG_ml_dsa_87;SIG_slh_dsa_pure_sha2_128s;SIG_slh_dsa_pure_sha2_128f;SIG_slh_dsa_pure_sha2_192s;SIG_slh_dsa_pure_sha2_192f;SIG_slh_dsa_pure_sha2_256s;SIG_slh_dsa_pure_sha2_256f;SIG_slh_dsa_pure_shake_128s;SIG_slh_dsa_pure_shake_128f;SIG_slh_dsa_pure_shake_192s;SIG_slh_dsa_pure_shake_192f;SIG_slh_dsa_pure_shake_256s;SIG_slh_dsa_pure_shake_256f"
+          "-DOQS_MINIMAL_BUILD=${{ inputs.algorithms }}"
         cmake --build "$RUNNER_TEMP/liboqs-build"
         cmake --install "$RUNNER_TEMP/liboqs-build"
-    - name: Use liboqs ${{ inputs.version }}
+    - name: Use liboqs ${{ inputs.ref }}
       shell: bash
       run: |
-        prefix="$HOME/.cache/pqh-liboqs-${{ inputs.version }}"
+        prefix="${{ steps.resolve.outputs.prefix }}"
         echo "liboqs_ROOT=$prefix" >> "$GITHUB_ENV"
         echo "LD_LIBRARY_PATH=$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
         echo "DYLD_LIBRARY_PATH=$prefix/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+        grep OQS_VERSION_TEXT "$prefix/include/oqs/oqsconfig.h"

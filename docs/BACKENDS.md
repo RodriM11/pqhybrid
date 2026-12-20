@@ -84,7 +84,10 @@ Minimum version: 0.17.0.
 - **Role.** PQ, and the default PQ backend: ML-KEM, ML-DSA, SLH-DSA (liboqs's pure SLH-DSA,
   `OQS_SIG_slh_dsa_pure_*`, all twelve parameter sets) and HQC.
 - **Version.** 0.17.0 or later, checked at configure time (`OQS_VERSION_TEXT` in the installed
-  `oqsconfig.h`) and in `PQH_init()` (`OQS_version()` of the library loaded).
+  `oqsconfig.h`), at compile time (an `#error` against the headers' `OQS_VERSION_*`) and in
+  `PQH_init()` (`OQS_version()` of the library loaded). CI checks that 0.16.0 is rejected, and
+  also builds and tests against liboqs main. A development version (`0.18.0-dev`) counts as its
+  release number.
 - **Discovery.** `find_package(liboqs CONFIG)`; set `liboqs_ROOT` or `CMAKE_PREFIX_PATH` to choose
   an installation. A component disabled in that installation (`OQS_ENABLE_KEM_*` or
   `OQS_ENABLE_SIG_*` off in `oqsconfig.h`) is not provided, and algorithms using it are
