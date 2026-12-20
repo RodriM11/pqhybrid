@@ -10,6 +10,7 @@ Inputs, relative to the repository root:
 
 Outputs (committed; `--check` verifies they are up to date):
   src/common/components/comp_ids.{h,c}
+  src/common/component_kem/component_kem_table.c, src/common/component_sig/component_sig_table.c
   src/kem/kem_table.c, src/sig/sig_table.c
   src/{kem,sig}/<construction>/<algorithm>/variant.c
   cmake/alg_support_generated.cmake
@@ -33,6 +34,11 @@ ROLES = ("CLASSICAL", "PQ")
 FLAGS = ("SEED_KEYGEN", "CTX_STR", "VARLEN_SIG")
 PARAM_TYPES = ("BYTES", "HASH")
 CONSTRUCTION_FLAGS = ("DEFINITIONS_ALLOWED", "RAW_SHARED_SECRET")
+# Values of HASH parameters: the PQH_HASH_ID enumerators of src/common/symmetric/symmetric.h.
+HASH_IDS = ("SHA256", "SHA384", "SHA512", "SHA3_256", "SHA3_512")
+# Symmetric primitives a backend can declare with PQH_BACKEND_SYMMETRIC (docs/DESIGN.md, 8).
+SYMMETRIC_PRIMITIVES = ("SHA256", "SHA384", "SHA512", "SHA3_256", "SHA3_512", "SHAKE128",
+                        "SHAKE256", "HMAC", "HKDF", "KMAC128", "KMAC256")
 
 
 class GenError(Exception):
@@ -155,6 +161,12 @@ def _bytes_arg(value, where):
     return _cstring(value, where)
 
 
+def _hash_id(value, where):
+    if value not in HASH_IDS:
+        raise GenError(f"{where}: unknown hash '{value}'; expected one of {list(HASH_IDS)}")
+    return value
+
+
 def load_components(root):
     path = os.path.join(root, "src/common/components/components.def")
     comps = {}
@@ -274,7 +286,10 @@ def _parse_construction(path, folder, ctype):
         comps = dict(zip([s["name"] for s in slots], args[1:1 + len(slots)]))
         pvals = {}
         for p, a in zip(params, args[1 + len(slots):]):
-            pvals[p["name"]] = _bytes_arg(a, where) if p["type"] == "BYTES" else a.strip()
+            if p["type"] == "BYTES":
+                pvals[p["name"]] = _bytes_arg(a, where)
+            else:
+                pvals[p["name"]] = _hash_id(a.strip(), f"{where}: {p['name']}")
         c["spec_algs"][name] = {"slots": comps, "params": pvals, "where": where}
     return c
 
@@ -308,11 +323,20 @@ def load_backends(root):
                 impls.append({"type": macro[12:15], "role": args[0].upper(), "id": args[1],
                               "flags": _flags(args[2], where), "where": where})
             elif macro == "PQH_BACKEND_SYMMETRIC":
-                symmetric.extend(a.strip() for a in args)
+                for a in args:
+                    if a.strip() not in SYMMETRIC_PRIMITIVES:
+                        raise GenError(f"{where}: unknown symmetric primitive '{a.strip()}'; "
+                                       f"expected one of {list(SYMMETRIC_PRIMITIVES)}")
+                    symmetric.append(a.strip())
             else:
                 rand = True
         if b is None:
             raise GenError(f"{path}: missing PQH_BACKEND")
+        seen = set()
+        for impl in impls:
+            if impl["id"] in seen:
+                raise GenError(f"{impl['where']}: '{impl['id']}' declared twice")
+            seen.add(impl["id"])
         b.update(impls=impls, symmetric=symmetric, rand=rand)
         backends[b["name"]] = b
     return backends
@@ -479,9 +503,9 @@ def _load_entry(c, entry, comps, where):
         if p["type"] == "BYTES":
             params[p["name"]] = _yaml_bytes(v, f"{where}: {p['name']}")
         else:
-            if not isinstance(v, str) or not re.fullmatch(r"[A-Z0-9_]+", v):
+            if not isinstance(v, str):
                 raise GenError(f"{where}: {p['name']} must be a {p['type']} identifier")
-            params[p["name"]] = v
+            params[p["name"]] = _hash_id(v, f"{where}: {p['name']}")
     return {"name": name, "construction": c, "slots": assign, "params": params,
             "standard": False}
 
@@ -560,6 +584,40 @@ def gen_comp_ids(comps):
         s.append("}")
         s.append("")
     return "\n".join(h), "\n".join(s).rstrip("\n") + "\n"
+
+
+def gen_comp_table(ctype, comps, backends):
+    """component_{kem,sig}_table.c: for each component, the entry of the backend configured for
+    its role (docs/DESIGN.md, section 7.4). Entries are compiled only for enabled components."""
+    lt = ctype.lower()
+    impl_t = f"PQH_COMP_{ctype}_IMPL"
+    lst = [c for c in comps.values() if c["type"] == ctype]
+    srcs = "src/common/components/components.def, src/common/backend/<backend>.def"
+    out = [SPDX_C, f"/* {GENERATED} Source: {srcs} */", "", f'#include "component_{lt}.h"', ""]
+    entries = []
+    for c in lst:
+        impls = [(n, i) for n, b in sorted(backends.items()) for i in b["impls"]
+                 if i["id"] == c["id"]]
+        for n, i in impls:
+            cond = (f"defined(PQH_{i['role']}_BACKEND_{n.upper()}) && "
+                    f"defined(PQH_COMP_ENABLED_{c['id']})")
+            sym = f"pqh_{i['role'].lower()}_{n}_{c['id'].lower()}"
+            entries.append((c, cond, sym))
+    for _, cond, sym in entries:
+        out += [f"#if {cond}", f"PQH_INTERNAL extern const {impl_t} {sym};", "#endif"]
+    if entries:
+        out.append("")
+    out.append("/* One extra element, so that the array is never empty. */")
+    out.append(f"const {impl_t} *const pqh_comp_{lt}_table[PQH_{ctype}_COMP__COUNT + 1] = {{")
+    for c in lst:
+        mine = [(cond, sym) for cc, cond, sym in entries if cc is c]
+        for k, (cond, sym) in enumerate(mine):
+            out.append(f"#{'if' if k == 0 else 'elif'} {cond}")
+            out.append(f"    [PQH_COMP_{c['id']}] = &{sym},")
+        if mine:
+            out.append("#endif")
+    out += ["    NULL,", "};", ""]
+    return "\n".join(out)
 
 
 def symbol(alg):
@@ -670,8 +728,32 @@ def gen_table(ctype, algs):
     return "\n".join(out)
 
 
-def gen_cmake(algs):
-    out = [SPDX_HASH, f"# {GENERATED} Source: algorithms.yml", ""]
+def gen_cmake(algs, comps, backends):
+    out = [SPDX_HASH, f"# {GENERATED} Source: algorithms.yml, components.def, backend .def files",
+           ""]
+    out.append("# Components: type and role")
+    out.append("set(PQH_ALL_COMPONENTS")
+    out += [f"    {cid}" for cid in comps]
+    out += [")"]
+    for cid, c in comps.items():
+        out.append(f"set(PQH_COMP_TYPE_{cid} {c['type']})")
+        out.append(f"set(PQH_COMP_ROLE_{cid} {c['role']})")
+    out.append("")
+    out.append("# Backends: minimum version, components per role with the flags supported, "
+               "symmetric primitives, random source")
+    out.append("set(PQH_ALL_BACKENDS " + " ".join(sorted(backends)) + ")")
+    for n, b in sorted(backends.items()):
+        out.append(f"set(PQH_BACKEND_MIN_VERSION_{n} {b['min_version']})")
+        for role in ROLES:
+            ids = [i["id"] for i in b["impls"] if i["role"] == role]
+            out.append(f"set(PQH_BACKEND_COMPONENTS_{n}_{role} {' '.join(ids)})".replace(" )", ")"))
+        for i in b["impls"]:
+            if i["flags"]:
+                out.append(f"set(PQH_BACKEND_FLAGS_{n}_{i['id']} {' '.join(i['flags'])})")
+        out.append(f"set(PQH_BACKEND_SYMMETRIC_{n} {' '.join(b['symmetric'])})".replace(" )", ")"))
+        out.append(f"set(PQH_BACKEND_RAND_{n} {'ON' if b['rand'] else 'OFF'})")
+    out.append("")
+    out.append("# Algorithms: construction, source, components, and the flags each slot requires")
     names = [cmake_name(a) for a in algs]
     out.append("set(PQH_ALL_ALGORITHMS")
     out += [f"    {n}" for n in names]
@@ -683,6 +765,10 @@ def gen_cmake(algs):
         out.append(f"set(PQH_ALG_SOURCE_{n} "
                    f"{c['type'].lower()}/{c['name']}/{dir_name(a['name'])}/variant.c)")
         out.append(f"set(PQH_ALG_COMPONENTS_{n} {' '.join(a['slots'].values())})")
+        for s in c["slots"]:
+            cid = a["slots"].get(s["name"])
+            if cid and s["flags"]:
+                out.append(f"set(PQH_ALG_REQUIRED_FLAGS_{n}_{cid} {' '.join(s['flags'])})")
     return "\n".join(out).rstrip("\n") + "\n"
 
 
@@ -713,8 +799,8 @@ def gen_backends_md(backends, comps, existing):
     names = sorted(backends)
     for role, title in (("CLASSICAL", "Classical role"), ("PQ", "PQ role")):
         out += [f"## {title}", ""]
-        ids = sorted({i["id"] for b in backends.values() for i in b["impls"]
-                      if i["role"] == role})
+        provided = {i["id"] for b in backends.values() for i in b["impls"] if i["role"] == role}
+        ids = [cid for cid in comps if cid in provided]  # catalogue order
         if not ids:
             out += ["No backend implements this role yet.", ""]
             continue
@@ -731,7 +817,7 @@ def gen_backends_md(backends, comps, existing):
             out.append(f"| {label} | " + " | ".join(cells) + " |")
         out.append("")
     out += ["## Symmetric role", ""]
-    prims = sorted({p for b in backends.values() for p in b["symmetric"]})
+    prims = [p for p in SYMMETRIC_PRIMITIVES if any(p in b["symmetric"] for b in backends.values())]
     if not prims:
         out += ["No backend implements this role yet.", ""]
     else:
@@ -777,13 +863,15 @@ def outputs(root):
     h, c = gen_comp_ids(comps)
     files["src/common/components/comp_ids.h"] = h
     files["src/common/components/comp_ids.c"] = c
+    files["src/common/component_kem/component_kem_table.c"] = gen_comp_table("KEM", comps, backends)
+    files["src/common/component_sig/component_sig_table.c"] = gen_comp_table("SIG", comps, backends)
     files["src/kem/kem_table.c"] = gen_table("KEM", algs)
     files["src/sig/sig_table.c"] = gen_table("SIG", algs)
     for a in algs:
         c = a["construction"]
         files[f"src/{c['type'].lower()}/{c['name']}/{dir_name(a['name'])}/variant.c"] = \
             gen_variant(a)
-    files["cmake/alg_support_generated.cmake"] = gen_cmake(algs)
+    files["cmake/alg_support_generated.cmake"] = gen_cmake(algs, comps, backends)
     md_path = os.path.join(root, "docs/BACKENDS.md")
     existing = read_text(md_path)
     files["docs/BACKENDS.md"] = gen_backends_md(backends, comps, existing)
