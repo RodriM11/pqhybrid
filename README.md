@@ -1,0 +1,39 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# pqhybrid
+
+A C library of hybrid KEMs and hybrid signatures: algorithms combining two or more independent
+components, classical and/or post-quantum, according to published constructions (LAMPS
+composite, X-Wing, the TLS hybrid groups, …).
+
+- Crypto-agile API: algorithms are selected by name at runtime; no identifier in the API names
+  an algorithm.
+- Components come from interchangeable backends (OpenSSL, liboqs), one per role, selected at
+  build time.
+- Every algorithm is tested against the published test vectors of its specification.
+
+**Status:** early development. The library skeleton is in place; components and algorithms are
+being added (see [docs/DESIGN.md](docs/DESIGN.md), section 21.2).
+
+## Documentation
+
+- [Design](docs/DESIGN.md): architecture and design requirements
+- [Algorithms](docs/ALGORITHMS.md): every construction and algorithm available
+- [Backends](docs/BACKENDS.md): every backend and what it provides for each role
+- [TODO](docs/TODO.md): deferred work
+- [Contributing](CONTRIBUTING.md)
+
+## Building
+
+```sh
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+cmake --install build --prefix /usr/local
+```
+
+Consumers use `find_package(pqhybrid)` and link `pqhybrid::pqhybrid`, or pkg-config `pqhybrid`.
+
+## Licence
+
+Apache License 2.0; see [LICENSE](LICENSE).

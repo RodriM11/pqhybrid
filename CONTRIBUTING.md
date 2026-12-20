@@ -1,0 +1,40 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# Contributing to pqhybrid
+
+The design of the library, and the requirements every change must follow, are in
+[docs/DESIGN.md](docs/DESIGN.md).
+
+## Requirements
+
+- CMake ≥ 3.22, a C11 compiler (GCC or Clang), Python 3 with PyYAML.
+- clang-format 18, for `scripts/format.sh`.
+- Git with SHA-256 repository support: the repository uses SHA-256 object IDs. Use a recent Git
+  (SHA-256 support appeared in Git 2.29); some Git GUIs and libgit2-based tools do not support
+  it yet.
+
+## Building and testing
+
+```sh
+cmake -S . -B build -DPQH_WERROR=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+## Changes
+
+- All changes go through pull requests; only the maintainer merges.
+- Every commit is signed off (Developer Certificate of Origin): add
+  `Signed-off-by: Your Name <you@example.org>` matching the commit author, e.g. with
+  `git commit -s`.
+- Commit subjects and pull request titles follow
+  [Conventional Commits](https://www.conventionalcommits.org/):
+  `<type>(<scope>): <description>`.
+- Run `scripts/format.sh --check` and `scripts/check_spdx.sh` before pushing. Every file carries
+  an `SPDX-License-Identifier`.
+- After editing `algorithms.yml` or a `.def` file, run `python3 scripts/generate.py` and commit
+  the generated files.
+- New code comes with tests; a new construction comes with its document in
+  `docs/constructions/`, following `docs/constructions/TEMPLATE.md`.
+
+By contributing, you agree that your contributions are licensed under the Apache License 2.0.

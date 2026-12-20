@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: Apache-2.0
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REPO: ${{ github.repository }}
+  TOKEN: ${{ github.token }}
+  REF: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  build-test:
+    name: ${{ matrix.os }} / ${{ matrix.cc }} / shared=${{ matrix.shared }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        cc: [gcc, clang]
+        shared: ["OFF", "ON"]
+        include:
+          - os: macos-15
+            cc: clang
+            shared: "OFF"
+          - os: macos-15
+            cc: clang
+            shared: "ON"
+    steps:
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja && python3 -m pip install --break-system-packages pyyaml
+      - name: Check out (SHA-256 repository)
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
+            -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
+          bash /tmp/checkout.sh
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DPQH_WERROR=ON
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+      - name: Install and build a find_package() consumer
+        run: |
+          cmake --install build --prefix "$RUNNER_TEMP/prefix"
+          cmake -S tests/install -B build-consumer -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/prefix"
+          cmake --build build-consumer
+          LD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib" DYLD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib" build-consumer/consumer
+
+  sanitizers:
+    name: ASan + UBSan
+    runs-on: ubuntu-24.04
+    steps:
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml libclang-rt-18-dev
+      - name: Check out (SHA-256 repository)
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
+            -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
+          bash /tmp/checkout.sh
+      - run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Debug -DPQH_WERROR=ON "-DPQH_USE_SANITIZER=Address;Undefined"
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+
+  valgrind:
+    name: Valgrind memcheck
+    runs-on: ubuntu-24.04
+    steps:
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml valgrind
+      - name: Check out (SHA-256 repository)
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
+            -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
+          bash /tmp/checkout.sh
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPQH_WERROR=ON
+      - run: cmake --build build
+      - name: Run unit tests under Valgrind
+        run: |
+          for t in build/tests/test_*; do
+            valgrind --quiet --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite "$t"
+          done
+
+  quality:
+    name: Format, SPDX, generated files, docs
+    runs-on: ubuntu-24.04
+    steps:
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml clang-format-18
+      - name: Check out (SHA-256 repository)
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
+            -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
+          bash /tmp/checkout.sh
+      - name: clang-format 18
+        run: CLANG_FORMAT=clang-format-18 scripts/format.sh --check
+      - name: SPDX headers
+        run: scripts/check_spdx.sh
+      - name: Generated files up to date
+        run: python3 scripts/generate.py --check
+      - name: docs/ALGORITHMS.md up to date
+        run: |
+          cmake -S . -B build -G Ninja
+          cmake --build build --target pqh_info
+          build/tools/pqh_info --markdown > /tmp/ALGORITHMS.md
+          diff -u docs/ALGORITHMS.md /tmp/ALGORITHMS.md
+
+  commits:
+    name: DCO and Conventional Commits
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out (SHA-256 repository)
+        env:
+          DEPTH: "200"
+          EXTRA_REF: ${{ github.event.pull_request.base.sha }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
+            -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
+          bash /tmp/checkout.sh
+      - name: Check commits
+        run: scripts/check_commits.sh "$(git merge-base ${{ github.event.pull_request.base.sha }} HEAD)" HEAD
+      - name: Check pull request title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! printf '%s\n' "$TITLE" | grep -qE '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9_./-]+\))?!?: .+'; then
+            echo "PR title is not a Conventional Commit: $TITLE"
+            exit 1
+          fi

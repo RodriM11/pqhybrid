@@ -1,0 +1,44 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# Working rules for Claude in this repository
+
+`docs/DESIGN.md` is the reference for every design decision. Read the parts relevant to a task
+before changing code; when a change conflicts with it, propose the change to the design first
+(section 1.1 explains how requirements change).
+
+## Pull requests
+
+- Work on branches named `claude/<topic>`; one pull request per item of the plan
+  (docs/DESIGN.md, section 21.2) or per review request.
+- Open pull requests as drafts; mark them ready only when CI passes.
+- Never merge, approve, or enable auto-merge. Only the maintainer (@RodriM11) merges.
+- Reply to review comments in their threads; push fixes as new commits; do not force-push
+  after a review has started.
+- Pull request descriptions state what changed, how it was tested, and anything that needs the
+  maintainer's decision.
+
+## Commits
+
+- Conventional Commits subjects: `<type>(<scope>): <description>`, types build, chore, ci, docs,
+  feat, fix, perf, refactor, revert, style, test.
+- Author and sign-off: `Rodrigo Martín Sánchez-Ledesma <rodrma01@ucm.es>`, with a
+  `Signed-off-by` trailer matching the author (DCO) and a `Co-authored-by: Claude
+  <noreply@anthropic.com>` trailer.
+
+## Before pushing
+
+- `python3 scripts/generate.py` after any change to `algorithms.yml` or a `.def` file; commit
+  the generated files.
+- `scripts/format.sh --check` (clang-format 18), `scripts/check_spdx.sh`.
+- Build with `-DPQH_WERROR=ON` and run `ctest`; for security-relevant code also the ASan/UBSan
+  and Valgrind configurations used in `.github/workflows/ci.yml`.
+- Regenerate `docs/ALGORITHMS.md` with `build/tools/pqh_info --markdown` when algorithms change.
+
+## Code
+
+- C11; public identifiers `PQH_*`, internal `pqh_*`; backend files `<name>_<backend>.c` in a
+  `<backend>/` folder.
+- No algorithm-specific public API; no public randomness API; no heap allocation in hybrid code
+  paths; cleanse every secret temporary.
+- Every new component, primitive, construction and algorithm comes with tests and, for a
+  construction, its document in `docs/constructions/`.
