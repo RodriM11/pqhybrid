@@ -75,7 +75,8 @@ Minimum version: 3.5.0.
   library context, as does `PQH_RAND_SOURCE=openssl` (the default).
 - **Errors.** Each backend function records the position of the thread's OpenSSL error queue
   on entry and removes everything recorded after it before returning, so the application's
-  own errors are kept. With `PQH_LOGGING`, the last OpenSSL error of a failed operation is
+  own errors are kept. `-DPQH_OPENSSL_ERROR_MARKS=OFF` compiles this out: OpenSSL's errors then
+  stay in the queue, as after a direct OpenSSL call, for the application to handle. With `PQH_LOGGING`, the last OpenSSL error of a failed operation is
   logged at ERROR, and the rejection of an invalid peer input (point, ciphertext, signature) at
   DEBUG.
 - **Validation.** EC public keys and ciphertexts must be uncompressed SEC1 points on the curve;

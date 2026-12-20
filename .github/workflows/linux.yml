@@ -22,7 +22,7 @@ env:
 
 jobs:
   build-test:
-    name: ${{ matrix.os }} / ${{ matrix.cc }} / shared=${{ matrix.shared }} / threads=${{ matrix.threads }} / logging=${{ matrix.logging }}
+    name: ${{ matrix.os }} / ${{ matrix.cc }} / shared=${{ matrix.shared }} / threads=${{ matrix.threads }} / logging=${{ matrix.logging }} / error-marks=${{ matrix.err_marks || 'ON' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -53,6 +53,12 @@ jobs:
             shared: "ON"
             threads: auto
             logging: "ON"
+          - os: ubuntu-24.04
+            cc: gcc
+            shared: "OFF"
+            threads: auto
+            logging: "ON"
+            err_marks: "OFF"
     steps:
       - name: Install dependencies
         run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml
@@ -66,7 +72,7 @@ jobs:
       - name: OpenSSL
         uses: ./.github/actions/openssl
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DPQH_THREADS=${{ matrix.threads }} -DPQH_LOGGING=${{ matrix.logging }} -DPQH_WERROR=ON
+        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DPQH_THREADS=${{ matrix.threads }} -DPQH_LOGGING=${{ matrix.logging }} -DPQH_OPENSSL_ERROR_MARKS=${{ matrix.err_marks || 'ON' }} -DPQH_WERROR=ON
       - name: Build
         run: cmake --build build
       - name: Test

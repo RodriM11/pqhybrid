@@ -30,6 +30,12 @@ if(NOT PQH_SYMMETRIC_BACKEND STREQUAL "openssl")
     message(FATAL_ERROR "PQH_SYMMETRIC_BACKEND must be 'openssl', not '${PQH_SYMMETRIC_BACKEND}'")
 endif()
 
+# OpenSSL backend: delimit pqhybrid's entries in the thread's OpenSSL error queue with a mark on
+# every backend call and remove them before returning (docs/DESIGN.md, section 9.3). OFF: no
+# marks; OpenSSL's errors stay in the queue, as after a direct OpenSSL call, for the
+# application to handle.
+option(PQH_OPENSSL_ERROR_MARKS "Remove pqhybrid's errors from the OpenSSL error queue" ON)
+
 # Diagnostic logging through an application callback (docs/DESIGN.md, section 13.1). Off: the
 # logging calls are compiled out and PQH_set_log_callback() returns PQH_ERR_UNSUPPORTED.
 option(PQH_LOGGING "Compile in diagnostic logging (delivered only to an application callback)" OFF)

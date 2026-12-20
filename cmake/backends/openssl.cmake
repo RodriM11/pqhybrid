@@ -26,6 +26,9 @@ list(GET _v 2 _patch)
 math(EXPR _num "(${_major} << 28) | (${_minor} << 20) | (${_patch} << 4)" OUTPUT_FORMAT HEXADECIMAL)
 set(PQH_OPENSSL_COMPILE_DEFINITIONS "PQH_OPENSSL_MIN_VERSION_NUMBER=${_num}L"
                                     "PQH_OPENSSL_MIN_VERSION_TEXT=\"${PQH_BACKEND_MIN_VERSION_openssl}\"")
+if(PQH_OPENSSL_ERROR_MARKS)
+    list(APPEND PQH_OPENSSL_COMPILE_DEFINITIONS PQH_OPENSSL_ERROR_MARKS)
+endif()
 
 set(PQH_OPENSSL_SOURCES common/backend/openssl_helpers.c)
 if(PQH_CLASSICAL_BACKEND STREQUAL "openssl")

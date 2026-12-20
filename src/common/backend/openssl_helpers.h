@@ -15,7 +15,12 @@
  * (component "backend/openssl", level ERROR). PQH_OPENSSL_REJECT() is used instead for input
  * the caller supplied and the operation rejected (an invalid signature or point): it logs at
  * DEBUG, since such input can come from a peer. The mark cannot be set once in PQH_init(): the
- * queue is per thread, and each call must delimit its own errors. */
+ * queue is per thread, and each call must delimit its own errors.
+ *
+ * The marks are compiled in only with PQH_OPENSSL_ERROR_MARKS (CMake option, ON by default).
+ * Without it, mark and pop expand to nothing, failures are still logged (with the most recent
+ * error in the queue, which may then be the application's), and OpenSSL's errors are left in
+ * the thread's queue, as after a direct OpenSSL call, for the application to handle. */
 
 #ifndef PQH_OPENSSL_HELPERS_H
 #define PQH_OPENSSL_HELPERS_H
@@ -32,6 +37,7 @@
 #error "pqhybrid requires OpenSSL 3.5 or later (headers of an older version are in use)"
 #endif
 
+#include <openssl/err.h>
 #include <openssl/evp.h>
 
 #include "../internal.h"
@@ -78,16 +84,23 @@ PQH_INTERNAL const char *pqh_openssl_md_name(PQH_OSSL_MD md);
 
 /* --- errors -------------------------------------------------------------------------------- */
 
+#if defined(PQH_OPENSSL_ERROR_MARKS)
 /* Marks the current end of the calling thread's error queue (ERR_set_mark). */
-PQH_INTERNAL void pqh_openssl_err_mark(void);
+#define pqh_openssl_err_mark() ((void)ERR_set_mark())
 /* Removes the errors recorded since the last mark, and the mark (ERR_pop_to_mark). */
-PQH_INTERNAL void pqh_openssl_err_pop(void);
+#define pqh_openssl_err_pop() ((void)ERR_pop_to_mark())
+#else
+/* Error marks disabled (PQH_OPENSSL_ERROR_MARKS off): no code. */
+#define pqh_openssl_err_mark() ((void)0)
+#define pqh_openssl_err_pop()  ((void)0)
+#endif
 /* Use through PQH_OPENSSL_FAIL() and PQH_OPENSSL_REJECT(). */
 PQH_INTERNAL PQH_STATUS pqh_openssl_fail(const char *function, const char *what);
 PQH_INTERNAL void pqh_openssl_reject(const char *function, const char *what);
 
 /* Logs the most recent OpenSSL error with `what` (a fixed text naming the failed step), clears
- * the errors since pqh_openssl_err_mark() and evaluates to PQH_ERROR. */
+ * the errors since pqh_openssl_err_mark() (with PQH_OPENSSL_ERROR_MARKS) and evaluates to
+ * PQH_ERROR. */
 #define PQH_OPENSSL_FAIL(what) pqh_openssl_fail(__func__, what)
 /* Same for rejected caller input, logged at DEBUG; evaluates to nothing. */
 #define PQH_OPENSSL_REJECT(what) pqh_openssl_reject(__func__, what)

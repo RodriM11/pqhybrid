@@ -132,18 +132,9 @@ const char *pqh_openssl_md_name(PQH_OSSL_MD md) {
 
 /* --- errors -------------------------------------------------------------------------------- */
 
-/* Marks the current end of the calling thread's error queue; see openssl_helpers.h. */
-void pqh_openssl_err_mark(void) {
-    ERR_set_mark();
-}
-
-/* Removes the errors recorded since the last mark, and the mark. */
-void pqh_openssl_err_pop(void) {
-    ERR_pop_to_mark();
-}
-
 #if defined(PQH_LOGGING)
-/* Logs `what` with the most recent OpenSSL error recorded since the mark, if any. */
+/* Logs `what` with the most recent OpenSSL error recorded since the mark, if any; without
+ * error marks, with the most recent error in the queue. */
 static void log_last_error(PQH_LOG_LEVEL level, const char *function, const char *what) {
     char text[200];
     unsigned long e;
@@ -153,7 +144,11 @@ static void log_last_error(PQH_LOG_LEVEL level, const char *function, const char
     }
     /* Only the library, reason and source location of the error: OpenSSL's optional data
      * string is not logged, as its content is not controlled. */
+#if defined(PQH_OPENSSL_ERROR_MARKS)
     e = ERR_count_to_mark() > 0 ? ERR_peek_last_error() : 0;
+#else
+    e = ERR_peek_last_error();
+#endif
     if (e == 0) {
         pqh_log_emit(level, "backend/openssl", function, "%s failed", what);
         return;
@@ -171,7 +166,7 @@ PQH_STATUS pqh_openssl_fail(const char *function, const char *what) {
     (void)function;
     (void)what;
 #endif
-    ERR_pop_to_mark();
+    pqh_openssl_err_pop();
     return PQH_ERROR;
 }
 
@@ -183,7 +178,7 @@ void pqh_openssl_reject(const char *function, const char *what) {
     (void)function;
     (void)what;
 #endif
-    ERR_pop_to_mark();
+    pqh_openssl_err_pop();
 }
 
 /* --- keys ---------------------------------------------------------------------------------- */

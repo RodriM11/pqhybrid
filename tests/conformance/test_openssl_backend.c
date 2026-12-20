@@ -59,7 +59,9 @@ static void test_library_context(void) {
     }
 }
 
-/* Failing and succeeding operations leave the application's OpenSSL errors untouched. */
+/* Failing and succeeding operations leave the application's OpenSSL errors untouched. With
+ * error marks (PQH_OPENSSL_ERROR_MARKS) pqhybrid's own errors are removed; without, the failing
+ * operation's errors follow the application's in the queue. */
 static void test_error_queue(void) {
     unsigned long mine;
 
@@ -76,10 +78,17 @@ static void test_error_queue(void) {
     CHECK_EQ_INT(pqh_comp_kem_decaps(PQH_COMP_ECDH_P256, ss, ct, sk), PQH_ERROR);
     CHECK_EQ_INT(pqh_comp_kem_encaps(PQH_COMP_ECDH_P256, ct, ss, pk), PQH_SUCCESS);
 
+#if defined(PQH_OPENSSL_ERROR_MARKS)
     /* the application's entry is still the only one */
     CHECK(ERR_peek_last_error() == mine);
     CHECK(ERR_get_error() == mine);
     CHECK(ERR_get_error() == 0);
+#else
+    /* the application's entry is still first, followed by the failure's */
+    CHECK(ERR_get_error() == mine);
+    CHECK(ERR_get_error() != 0);
+    ERR_clear_error();
+#endif
     PQH_destroy();
 }
 
@@ -115,6 +124,7 @@ static void test_log_records(void) {
     CHECK_EQ_INT(n_debug, 1);
 
     /* an unusable private key: ERROR */
+    ERR_clear_error();
     memset(sk, 0, 32);
     CHECK_EQ_INT(pqh_comp_kem_decaps(PQH_COMP_ECDH_P256, ss, pk, sk), PQH_ERROR);
     CHECK_EQ_INT(n_error, 1);
