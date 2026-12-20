@@ -1,5 +1,72 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Tests of scripts/generate.py on self-contained fixture trees."""
+"""Tests of the code generator, scripts/generate.py (docs/DESIGN.md, section 12).
+
+What is tested
+--------------
+The generator turns four kinds of input into committed C and CMake code:
+
+  algorithms.yml                          which algorithms the library ships
+  src/common/components/components.def    the component catalogue
+  src/{kem,sig}/<construction>/construction.def
+                                          each construction's slots, parameters and spec table
+  src/common/backend/<backend>.def        what each backend provides
+
+These tests check two things: that valid inputs produce the expected outputs, and that every
+invalid input listed in DESIGN.md section 12.3 is rejected with a precise error message.
+
+How the tests work
+------------------
+The real repository has no components or constructions yet, so the tests never touch it.
+Instead, each test builds a small, self-contained repository in a temporary directory (a
+"fixture tree", class `Tree` below), runs the generator on it with `--root`, and inspects the
+files it wrote or the error it raised. The temporary directory is removed afterwards.
+
+A fixture tree contains invented inputs, defined as strings at the top of this file:
+
+  COMPONENTS            seven components covering every case the generator distinguishes:
+                        KEM and signature components, PQ and classical roles, several families,
+                        components with and without SEED_KEYGEN, with CTX_STR, and two
+                        variable-length (VARLEN_SIG) signature components.
+  KEM_CONSTRUCTION      "test_kem": two required slots (pq, which requires SEED_KEYGEN, and
+                        classical), a UNIQUE byte-string parameter `label`, definitions allowed,
+                        and a spec table of two algorithms (one label given as a string, one
+                        with HEX(...)).
+  CONCAT_CONSTRUCTION   "test_concat": slots distinguished only by family, two of them optional,
+                        a raw shared secret, definitions not allowed.
+  SIG_CONSTRUCTION      "test_sig": a pq slot requiring CTX_STR, a classical slot, and two
+                        parameters (a UNIQUE `label` and a `prehash` hash identifier).
+  BACKEND               one backend declaring a few components, symmetric primitives and a
+                        random source.
+  KEM_HEADER            a construction header for "test_kem" that follows the generator's naming
+                        conventions (DESIGN.md section 6.1), so that generated code can be
+                        compiled.
+
+The `algorithms.yml` of each fixture is given by the test itself, as a YAML string.
+
+Test groups
+-----------
+Valid inputs (test_empty ... test_generated_code_compiles):
+  - an empty configuration generates empty but valid tables;
+  - selecting spec algorithms and defining new ones produces the expected variant.c contents
+    (slot assignment by role whatever the order given, optional slots, raw-secret flag,
+    parameters), template tables and CMake data;
+  - `--check` reports out-of-date and stale files, and regeneration removes stale ones;
+  - docs/BACKENDS.md is generated from the backend declarations and keeps its hand-written notes;
+  - generated C compiles with -Wall -Wextra -Werror against the fixture's construction header.
+
+Rejected inputs (test_unknown_construction ... test_component_consistency), one test per rule of
+DESIGN.md section 12.3: unknown construction or spec algorithm, wildcards, definitions where not
+allowed, missing or unexpected definition fields, unknown components, unassignable slots,
+missing required flags, reused UNIQUE parameters (against the spec table and between
+definitions), duplicate names, more than one VARLEN_SIG component, a backend claiming a flag the
+component's standard does not define, and inconsistent component declarations.
+
+Running
+-------
+  python3 -m unittest discover -s tests/scripts -p "test_*.py" -v
+
+CTest runs the same command as the `generator` test.
+"""
 
 import os
 import shutil
@@ -81,11 +148,17 @@ PQH_STATUS pqh_test_kem_decaps(const PQH_TEST_KEM_PARAMS *p, uint8_t *ss, const 
 #define PQH_TEST_KEM_SS_LEN(PQ, CL) 32
 """
 
+# Fixture inputs a Tree can contain; tests pass a subset to omit some of them.
 ALL_STAGES = ("components", "kem", "concat", "sig", "backend")
 
 
 class Tree:
-    """A minimal repository layout in a temporary directory."""
+    """A fixture repository in a temporary directory.
+
+    `algorithms` is the content of its algorithms.yml. `stages` selects which fixture inputs are
+    written (see ALL_STAGES); `components` and `backend` replace the default catalogue and
+    backend declaration, for tests of malformed declarations.
+    """
 
     def __init__(self, algorithms, stages=ALL_STAGES, components=COMPONENTS, backend=BACKEND):
         self.root = tempfile.mkdtemp(prefix="pqh-gen-")
@@ -115,6 +188,8 @@ class Tree:
         return os.path.exists(os.path.join(self.root, rel))
 
     def run(self, *args):
+        """Runs the generator's command-line entry point on this tree; returns its exit code
+        (0: success, 1: --check found differences, 2: invalid input)."""
         return generate.main(["--root", self.root, *args])
 
     def cleanup(self):
@@ -123,11 +198,14 @@ class Tree:
 
 class GeneratorTest(unittest.TestCase):
     def tree(self, algorithms, **kw):
+        """Creates a fixture tree, removed automatically at the end of the test."""
         t = Tree(algorithms, **kw)
         self.addCleanup(t.cleanup)
         return t
 
     def assertError(self, algorithms, fragment, **kw):
+        """Asserts that generating from this configuration fails with a message containing
+        `fragment`."""
         t = self.tree(algorithms, **kw)
         with self.assertRaises(generate.GenError) as cm:
             generate.outputs(t.root)
@@ -136,6 +214,7 @@ class GeneratorTest(unittest.TestCase):
     # --- valid inputs ---------------------------------------------------------------------
 
     def test_empty(self):
+        """An empty algorithms.yml yields valid, empty tables, and --check then passes."""
         t = self.tree("kem: {}\nsig: {}\n")
         self.assertEqual(t.run(), 0)
         self.assertEqual(t.run("--check"), 0)
@@ -143,6 +222,7 @@ class GeneratorTest(unittest.TestCase):
         self.assertIn("set(PQH_ALL_ALGORITHMS\n)", t.read("cmake/alg_support_generated.cmake"))
 
     def test_selection_and_definition(self):
+        """Spec selections and definitions produce the expected variant.c, tables and CMake data."""
         t = self.tree("""
             kem:
               test_kem:
@@ -184,6 +264,7 @@ class GeneratorTest(unittest.TestCase):
         self.assertEqual(t.run("--check"), 0)
 
     def test_check_detects_changes_and_stale_files(self):
+        """--check reports a changed configuration and a variant.c no longer listed; regenerating removes it."""
         t = self.tree("kem:\n  test_kem:\n    - TESTKEM-A-X\n    - TESTKEM-A-E\n")
         self.assertEqual(t.run(), 0)
         t.write("algorithms.yml", "kem:\n  test_kem:\n    - TESTKEM-A-X\n")
@@ -194,6 +275,7 @@ class GeneratorTest(unittest.TestCase):
         self.assertEqual(t.run("--check"), 0)
 
     def test_backends_md_keeps_notes(self):
+        """docs/BACKENDS.md tables come from the backend declaration; hand-written notes survive regeneration."""
         t = self.tree("kem: {}\n")
         self.assertEqual(t.run(), 0)
         md = t.read("docs/BACKENDS.md")
@@ -206,6 +288,7 @@ class GeneratorTest(unittest.TestCase):
 
     @unittest.skipIf(shutil.which("cc") is None, "no C compiler")
     def test_generated_code_compiles(self):
+        """Generated variant.c and comp_ids.c compile cleanly against a construction header."""
         t = self.tree("""
             kem:
               test_kem:
@@ -230,16 +313,20 @@ class GeneratorTest(unittest.TestCase):
     # --- rejected inputs ------------------------------------------------------------------
 
     def test_unknown_construction(self):
+        """A construction with no construction.def is rejected."""
         self.assertError("kem:\n  nope:\n    - X\n", "unknown KEM construction 'nope'")
 
     def test_wildcard(self):
+        """'all' is rejected, both as the list and as an entry."""
         self.assertError("kem:\n  test_kem: all\n", "explicit list")
         self.assertError("kem:\n  test_kem:\n    - all\n", "wildcards are not allowed")
 
     def test_unknown_spec_algorithm(self):
+        """Selecting a name absent from the spec table is rejected."""
         self.assertError("kem:\n  test_kem:\n    - NOPE\n", "not in the spec table")
 
     def test_definitions_not_allowed(self):
+        """Definitions are rejected for constructions without DEFINITIONS_ALLOWED."""
         self.assertError("""
             kem:
               test_concat:
@@ -248,6 +335,7 @@ class GeneratorTest(unittest.TestCase):
         """, "does not allow defining new algorithms")
 
     def test_definition_fields(self):
+        """A definition must give exactly the construction's parameters."""
         self.assertError("""
             kem:
               test_kem:
@@ -264,6 +352,7 @@ class GeneratorTest(unittest.TestCase):
         """, "unexpected ['prehash']")
 
     def test_unknown_component(self):
+        """A definition naming an undeclared component is rejected."""
         self.assertError("""
             kem:
               test_kem:
@@ -273,6 +362,7 @@ class GeneratorTest(unittest.TestCase):
         """, "unknown component 'NOPE'")
 
     def test_slot_assignment(self):
+        """Components that cannot fill the slots (two PQ KEMs for pq + classical) are rejected."""
         self.assertError("""
             kem:
               test_kem:
@@ -282,6 +372,7 @@ class GeneratorTest(unittest.TestCase):
         """, "cannot be assigned")
 
     def test_required_flag(self):
+        """A component lacking a flag its slot requires (SEED_KEYGEN) is rejected."""
         self.assertError("""
             kem:
               test_kem:
@@ -291,6 +382,7 @@ class GeneratorTest(unittest.TestCase):
         """, "requires ['SEED_KEYGEN']")
 
     def test_unique_parameter(self):
+        """A UNIQUE parameter (label) may not repeat a spec algorithm's or another definition's."""
         self.assertError("""
             kem:
               test_kem:
@@ -310,6 +402,7 @@ class GeneratorTest(unittest.TestCase):
         """, "reuses the label of 'X'")
 
     def test_duplicate_name(self):
+        """The same algorithm listed twice is rejected."""
         self.assertError("""
             kem:
               test_kem:
@@ -318,6 +411,7 @@ class GeneratorTest(unittest.TestCase):
         """, "duplicate algorithm name")
 
     def test_one_varlen_component(self):
+        """Two variable-length signature components cannot form one algorithm."""
         self.assertError("""
             sig:
               test_sig:
@@ -328,11 +422,13 @@ class GeneratorTest(unittest.TestCase):
         """, "cannot be assigned")
 
     def test_backend_flag_beyond_standard(self):
+        """A backend may not claim a flag the component's standard does not define."""
         self.assertError("kem: {}\n", "its standard does not define it",
                          backend=BACKEND.replace("PQH_BACKEND_KEM_IMPL(classical, CL_X, 0)",
                                                  "PQH_BACKEND_KEM_IMPL(pq, PQ_B, SEED_KEYGEN)"))
 
     def test_component_consistency(self):
+        """SEED_KEYGEN and the seed length must agree in components.def."""
         self.assertError("kem: {}\n", "SEED_KEYGEN must be set exactly when seed length > 0",
                          components='PQH_KEM_COMPONENT(Z, "Z", PQ, F, 1, 1, 1, 1, 0, SEED_KEYGEN)\n',
                          stages=("components",))
