@@ -548,6 +548,22 @@ class GeneratorTest(unittest.TestCase):
         self.assertError("kem: {}\n", "'CL_X' declared twice",
                          backend=BACKEND + "PQH_BACKEND_KEM_IMPL(classical, CL_X, 0)\n")
 
+    def test_backend_conditional_flags(self):
+        """A flag marked as depending on the installation is listed for CMake and marked in
+        docs/BACKENDS.md; a conditional flag must be among the flags supported."""
+        t = self.tree("kem: {}\n", backend=BACKEND.replace(
+            "PQH_BACKEND_SIG_IMPL(pq, PQ_S, CTX_STR)",
+            "PQH_BACKEND_SIG_IMPL(pq, PQ_S, CTX_STR, CTX_STR)"))
+        self.assertEqual(t.run(), 0)
+        self.assertIn("set(PQH_BACKEND_CONDITIONAL_FLAGS_testbe_PQ_S CTX_STR)\n",
+                      t.read("cmake/alg_support_generated.cmake"))
+        md = t.read("docs/BACKENDS.md")
+        self.assertIn("yes (CTX_STR†)", md)
+        self.assertIn("† Only if the installed library provides it", md)
+        self.assertError("kem: {}\n", "are not among the flags supported",
+                         backend=BACKEND.replace("PQH_BACKEND_SIG_IMPL(pq, PQ_S, CTX_STR)",
+                                                 "PQH_BACKEND_SIG_IMPL(pq, PQ_S, 0, CTX_STR)"))
+
     def test_backend_flag_beyond_standard(self):
         """A backend may not claim a flag the component's standard does not define."""
         self.assertError("kem: {}\n", "its standard does not define it",

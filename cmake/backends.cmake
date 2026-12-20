@@ -23,6 +23,7 @@
 # PQH_<NAME>_OPTIONAL set, and set PQH_<NAME>_FOUND.
 
 include(alg_support_generated)
+include(backend_flags)
 
 set(PQH_BACKEND_CLASSICAL "")
 if(NOT PQH_CLASSICAL_BACKEND STREQUAL "none")
@@ -80,6 +81,7 @@ foreach(_be IN LISTS _pqh_used_backends)
         set(PQH_INTEROP_PQ_BACKEND "")
         continue()
     endif()
+    pqh_refine_backend_flags(${_be})
     list(APPEND PQH_BACKEND_SOURCES ${PQH_${_BE}_SOURCES})
     list(APPEND PQH_BACKEND_COMPILE_DEFINITIONS ${PQH_${_BE}_COMPILE_DEFINITIONS})
     list(APPEND PQH_BACKEND_LIBRARIES ${PQH_${_BE}_LIBRARIES})
