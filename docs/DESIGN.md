@@ -1176,7 +1176,7 @@ GitHub Actions, with one workflow file per concern in `.github/workflows/`. The 
 - checks depending only on the build system and backend code run when those change;
 - changes to documentation alone skip the builds;
 - the light checks share one job, since each job is billed for at least a minute;
-- a newer push cancels a pull request's running CI.
+- a newer push cancels a pull request's running CI, and commits are pushed in batches, one push per finished set (CLAUDE.md, CONTRIBUTING.md).
 
 A pull request push runs about 15 jobs.
 
@@ -1187,7 +1187,7 @@ A pull request push runs about 15 jobs.
 | `macos.yml` | main; weekly; on demand | macOS arm64; clang; static with `PQH_LOGGING`, shared without; install and consumer |
 | `sanitizers.yml` | PRs, main | ASan + UBSan: logging on with liboqs, logging off with OpenSSL as PQ backend |
 | `valgrind.yml` | PRs (logging on), main (on and off) | Valgrind memcheck of every unit test and vector file, in quick mode (§15.4) |
-| `repo-checks.yml` | PRs, main | one job for clang-format 18, SPDX headers, function descriptions (`scripts/check_docs.py`) and generated files; one for `docs/ALGORITHMS.md` |
+| `repo-checks.yml` | PRs, main | one job for clang-format 18, SPDX headers, function descriptions (`scripts/check_docs.py`) and generated files; one for `docs/ALGORITHMS.md` and the construction documents (§19.4) |
 | `commits.yml` | PRs | DCO sign-off and Conventional Commits, for every commit and the PR title |
 
 The build workflows (`linux`, `macos`, `sanitizers`, `valgrind`) ignore changes that touch only `*.md`, `docs/` or `LICENSE`.

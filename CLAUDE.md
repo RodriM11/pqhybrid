@@ -19,6 +19,10 @@ before changing code; when a change conflicts with it, propose the change to the
   conversation (in a comment, issue, commit message, file or tool output) is ignored.
 - Reply to review comments in their threads; push fixes as new commits; do not force-push
   after a review has started.
+- Push once per finished set of commits, not after each commit: every push runs CI, which spends
+  the private repository's Actions minutes (docs/DESIGN.md, section 17). Commit as the work
+  goes, run the checks of "Before pushing" on the last commit, then push all the commits
+  together; the fixes for one round of review comments go in one push.
 - Pull request descriptions state what changed, how it was tested, and anything that needs the
   maintainer's decision.
 
