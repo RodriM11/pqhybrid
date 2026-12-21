@@ -50,7 +50,7 @@ jobs:
         run: python3 scripts/generate.py --check
 
   docs:
-    name: docs/ALGORITHMS.md up to date
+    name: Generated documentation up to date
     runs-on: ubuntu-24.04
     steps:
       - name: Install dependencies
@@ -74,3 +74,7 @@ jobs:
         run: |
           build/tools/pqh_info --markdown > /tmp/ALGORITHMS.md
           diff -u docs/ALGORITHMS.md /tmp/ALGORITHMS.md
+      # Every construction has a document with the template's sections, and its generated
+      # Algorithms section is current (docs/DESIGN.md, section 19.4).
+      - name: Check construction documents
+        run: python3 scripts/check_constructions.py --pqh-info build/tools/pqh_info

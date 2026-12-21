@@ -7,7 +7,25 @@ Hybrid algorithms shipped by pqhybrid 0.1.0. Sizes are in bytes.
 
 ## KEMs
 
-No KEM algorithms yet.
+| Algorithm | Construction | Specification | Standard | Public key | Secret key | Ciphertext | Shared secret | Raw secret |
+|---|---|---|---|---|---|---|---|---|
+| MLKEM768-ECDH-P256-SHA3-256 | [lamps_composite_kem](constructions/lamps_composite_kem.md) | draft-ietf-lamps-pq-composite-kem (24) | yes | 1249 | 115 | 1153 | 32 | no |
+| MLKEM1024-ECDH-P384-SHA3-256 | [lamps_composite_kem](constructions/lamps_composite_kem.md) | draft-ietf-lamps-pq-composite-kem (24) | yes | 1665 | 128 | 1665 | 32 | no |
+| MLKEM768-X25519-SHA3-256 | [lamps_composite_kem](constructions/lamps_composite_kem.md) | draft-ietf-lamps-pq-composite-kem (24) | yes | 1216 | 96 | 1120 | 32 | no |
+| MLKEM768-ECDH-P384-SHA3-256 | [lamps_composite_kem](constructions/lamps_composite_kem.md) | draft-ietf-lamps-pq-composite-kem (24) | yes | 1281 | 128 | 1185 | 32 | no |
+| MLKEM1024-X448-SHA3-256 | [lamps_composite_kem](constructions/lamps_composite_kem.md) | draft-ietf-lamps-pq-composite-kem (24) | yes | 1624 | 120 | 1624 | 32 | no |
+| X-Wing | [xwing](constructions/xwing.md) | draft-connolly-cfrg-xwing-kem (11) | yes | 1216 | 32 | 1120 | 32 | no |
+| X25519MLKEM768 | [rfc10024](constructions/rfc10024.md) | RFC 10024 (RFC) | yes | 1216 | 2432 | 1120 | 64 | yes |
+| SecP256r1MLKEM768 | [rfc10024](constructions/rfc10024.md) | RFC 10024 (RFC) | yes | 1249 | 2432 | 1153 | 64 | yes |
+| SecP384r1MLKEM1024 | [rfc10024](constructions/rfc10024.md) | RFC 10024 (RFC) | yes | 1665 | 3216 | 1665 | 80 | yes |
+| MLKEM1024X448 | [tls_mlkem_x448_04](constructions/tls_mlkem_x448_04.md) | draft-preussmattsson-tls-mlkem1024-x448 (04) | yes | 1624 | 3224 | 1624 | 88 | yes |
+| MLKEM768X448 | [tls_mlkem_x448_04](constructions/tls_mlkem_x448_04.md) | draft-preussmattsson-tls-mlkem1024-x448 (04) | yes | 1240 | 2456 | 1144 | 88 | yes |
+| HQCKEM192X25519 | [tls_hqckem_03](constructions/tls_hqckem_03.md) | draft-preussmattsson-tls-hqckem (03) | yes | 4546 | 64 | 9010 | 64 | yes |
+| HQCKEM256X448 | [tls_hqckem_03](constructions/tls_hqckem_03.md) | draft-preussmattsson-tls-hqckem (03) | yes | 7293 | 88 | 14477 | 88 | yes |
+| HQCKEM192MLKEM768 | [tls_hqckem_03](constructions/tls_hqckem_03.md) | draft-preussmattsson-tls-hqckem (03) | yes | 5698 | 2432 | 10066 | 64 | yes |
+| HQCKEM256MLKEM1024 | [tls_hqckem_03](constructions/tls_hqckem_03.md) | draft-preussmattsson-tls-hqckem (03) | yes | 8805 | 3200 | 15989 | 64 | yes |
+| HQCKEM192MLKEM768X25519 | [tls_hqckem_03](constructions/tls_hqckem_03.md) | draft-preussmattsson-tls-hqckem (03) | yes | 5730 | 2464 | 10098 | 96 | yes |
+| HQCKEM256MLKEM1024X448 | [tls_hqckem_03](constructions/tls_hqckem_03.md) | draft-preussmattsson-tls-hqckem (03) | yes | 8861 | 3256 | 16045 | 120 | yes |
 
 ## Signatures
 

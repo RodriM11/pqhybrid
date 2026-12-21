@@ -28,10 +28,12 @@ static void print_markdown(void) {
             if (kem == NULL) {
                 continue;
             }
-            printf("| %s | %s | %s (%s) | %s | %zu | %zu | %zu | %zu | %s |\n", kem->method_name,
-                   kem->construction, kem->spec, kem->spec_version, kem->standard ? "yes" : "no",
-                   kem->length_public_key, kem->length_secret_key, kem->length_ciphertext,
-                   kem->length_shared_secret, kem->raw_shared_secret ? "yes" : "no");
+            printf(
+                "| %s | [%s](constructions/%s.md) | %s (%s) | %s | %zu | %zu | %zu | %zu | %s |\n",
+                kem->method_name, kem->construction, kem->construction, kem->spec,
+                kem->spec_version, kem->standard ? "yes" : "no", kem->length_public_key,
+                kem->length_secret_key, kem->length_ciphertext, kem->length_shared_secret,
+                kem->raw_shared_secret ? "yes" : "no");
             PQH_KEM_free(kem);
         }
         printf("\n");
@@ -49,13 +51,63 @@ static void print_markdown(void) {
             if (sig == NULL) {
                 continue;
             }
-            printf("| %s | %s | %s (%s) | %s | %zu | %zu | %zu | %zu |\n", sig->method_name,
-                   sig->construction, sig->spec, sig->spec_version, sig->standard ? "yes" : "no",
-                   sig->length_public_key, sig->length_secret_key, sig->length_signature,
-                   sig->length_ctx_str_max);
+            printf("| %s | [%s](constructions/%s.md) | %s (%s) | %s | %zu | %zu | %zu | %zu |\n",
+                   sig->method_name, sig->construction, sig->construction, sig->spec,
+                   sig->spec_version, sig->standard ? "yes" : "no", sig->length_public_key,
+                   sig->length_secret_key, sig->length_signature, sig->length_ctx_str_max);
             PQH_SIG_free(sig);
         }
     }
+}
+
+/**
+ * Prints the Algorithms section of a construction document (docs/DESIGN.md, section 19.1): the
+ * enabled algorithms of one construction, as a Markdown table.
+ *
+ * @param construction construction name, e.g. "xwing"
+ * @return 0, or 1 if no enabled algorithm uses the construction.
+ */
+static int print_construction(const char *construction) {
+    int n = 0;
+
+    for (size_t i = 0; i < PQH_KEM_alg_count(); i++) {
+        PQH_KEM *kem = PQH_KEM_new(PQH_KEM_alg_identifier(i));
+        if (kem == NULL || strcmp(kem->construction, construction) != 0) {
+            PQH_KEM_free(kem);
+            continue;
+        }
+        if (n++ == 0) {
+            printf("Algorithms of this construction shipped by pqhybrid %s (sizes in bytes):\n\n",
+                   PQH_version());
+            printf("| Algorithm | Standard | Public key | Secret key | Ciphertext | Shared secret "
+                   "| Raw secret |\n");
+            printf("|---|---|---|---|---|---|---|\n");
+        }
+        printf("| %s | %s | %zu | %zu | %zu | %zu | %s |\n", kem->method_name,
+               kem->standard ? "yes" : "no", kem->length_public_key, kem->length_secret_key,
+               kem->length_ciphertext, kem->length_shared_secret,
+               kem->raw_shared_secret ? "yes" : "no");
+        PQH_KEM_free(kem);
+    }
+    for (size_t i = 0; i < PQH_SIG_alg_count(); i++) {
+        PQH_SIG *sig = PQH_SIG_new(PQH_SIG_alg_identifier(i));
+        if (sig == NULL || strcmp(sig->construction, construction) != 0) {
+            PQH_SIG_free(sig);
+            continue;
+        }
+        if (n++ == 0) {
+            printf("Algorithms of this construction shipped by pqhybrid %s (sizes in bytes):\n\n",
+                   PQH_version());
+            printf("| Algorithm | Standard | Public key | Secret key | Signature (max) "
+                   "| Context string (max) |\n");
+            printf("|---|---|---|---|---|---|\n");
+        }
+        printf("| %s | %s | %zu | %zu | %zu | %zu |\n", sig->method_name,
+               sig->standard ? "yes" : "no", sig->length_public_key, sig->length_secret_key,
+               sig->length_signature, sig->length_ctx_str_max);
+        PQH_SIG_free(sig);
+    }
+    return n > 0 ? 0 : 1;
 }
 
 /* Prints the version, configuration and enabled algorithms as plain text. */
@@ -73,9 +125,11 @@ static void print_text(void) {
 
 int main(int argc, char **argv) {
     int markdown = argc == 2 && strcmp(argv[1], "--markdown") == 0;
+    int construction = argc == 3 && strcmp(argv[1], "--construction") == 0;
+    int ret = 0;
 
-    if (argc > 2 || (argc == 2 && !markdown)) {
-        fprintf(stderr, "usage: %s [--markdown]\n", argv[0]);
+    if (!(argc == 1 || markdown || construction)) {
+        fprintf(stderr, "usage: %s [--markdown | --construction <name>]\n", argv[0]);
         return 2;
     }
     if (PQH_init() != PQH_SUCCESS) {
@@ -84,9 +138,14 @@ int main(int argc, char **argv) {
     }
     if (markdown) {
         print_markdown();
+    } else if (construction) {
+        ret = print_construction(argv[2]);
+        if (ret != 0) {
+            fprintf(stderr, "no enabled algorithm uses construction '%s'\n", argv[2]);
+        }
     } else {
         print_text();
     }
     PQH_destroy();
-    return 0;
+    return ret;
 }
