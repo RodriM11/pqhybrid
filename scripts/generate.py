@@ -395,7 +395,8 @@ def load_backends(root):
 
     Returns:
         {name: backend}, each with display name, minimum version, component implementations
-        (role, ID, flags), symmetric primitives and whether it is a random source.
+        (role, ID, flags, and the subset of flags that depends on the installed library),
+        symmetric primitives and whether it is a random source.
     """
     base = os.path.join(root, "src/common/backend")
     backends = {}
@@ -420,10 +421,17 @@ def load_backends(root):
                 b = {"name": args[0], "display": _cstring(args[1], where).decode(),
                      "min_version": _cstring(args[2], where).decode()}
             elif macro in ("PQH_BACKEND_KEM_IMPL", "PQH_BACKEND_SIG_IMPL"):
-                if len(args) != 3 or args[0] not in ("classical", "pq"):
-                    raise GenError(f"{where}: {macro}(role, component ID, flags)")
+                if len(args) not in (3, 4) or args[0] not in ("classical", "pq"):
+                    raise GenError(f"{where}: {macro}(role, component ID, flags"
+                                   f"[, flags depending on the installation])")
+                flags = _flags(args[2], where)
+                conditional = _flags(args[3], where) if len(args) == 4 else []
+                if set(conditional) - set(flags):
+                    raise GenError(f"{where}: conditional flags "
+                                   f"{sorted(set(conditional) - set(flags))} are not among the "
+                                   f"flags supported")
                 impls.append({"type": macro[12:15], "role": args[0].upper(), "id": args[1],
-                              "flags": _flags(args[2], where), "where": where})
+                              "flags": flags, "conditional": conditional, "where": where})
             elif macro == "PQH_BACKEND_SYMMETRIC":
                 for a in args:
                     if a.strip() not in SYMMETRIC_PRIMITIVES:
@@ -975,6 +983,7 @@ def gen_cmake(algs, comps, backends):
     for cid, c in comps.items():
         out.append(f"set(PQH_COMP_TYPE_{cid} {c['type']})")
         out.append(f"set(PQH_COMP_ROLE_{cid} {c['role']})")
+        out.append(f"set(PQH_COMP_NAME_{cid} \"{c['name']}\")")
     out.append("")
     out.append("# Backends: minimum version, components per role with the flags supported, "
                "symmetric primitives, random source")
@@ -987,6 +996,9 @@ def gen_cmake(algs, comps, backends):
         for i in b["impls"]:
             if i["flags"]:
                 out.append(f"set(PQH_BACKEND_FLAGS_{n}_{i['id']} {' '.join(i['flags'])})")
+            if i["conditional"]:
+                out.append(f"set(PQH_BACKEND_CONDITIONAL_FLAGS_{n}_{i['id']} "
+                           f"{' '.join(i['conditional'])})")
         out.append(f"set(PQH_BACKEND_SYMMETRIC_{n} {' '.join(b['symmetric'])})".replace(" )", ")"))
         out.append(f"set(PQH_BACKEND_RAND_{n} {'ON' if b['rand'] else 'OFF'})")
     out.append("")
@@ -1066,11 +1078,16 @@ def gen_backends_md(backends, comps, existing):
             for n in names:
                 impl = next((i for i in backends[n]["impls"]
                              if i["id"] == cid and i["role"] == role), None)
+                flags = [f + ("†" if f in impl["conditional"] else "")
+                         for f in impl["flags"]] if impl else []
                 cells.append("—" if impl is None else ("yes" + (
-                    " (" + ", ".join(impl["flags"]) + ")" if impl["flags"] else "")))
+                    " (" + ", ".join(flags) + ")" if flags else "")))
             label = comps[cid]["name"] if cid in comps else cid
             out.append(f"| {label} | " + " | ".join(cells) + " |")
         out.append("")
+        if any(i["conditional"] for b in backends.values() for i in b["impls"]
+               if i["role"] == role):
+            out += ["† Only if the installed library provides it; see the backend's notes.", ""]
     out += ["## Symmetric role", ""]
     prims = [p for p in SYMMETRIC_PRIMITIVES if any(p in b["symmetric"] for b in backends.values())]
     if not prims:

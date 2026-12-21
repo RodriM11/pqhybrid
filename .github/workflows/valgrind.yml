@@ -40,19 +40,26 @@ jobs:
           bash /tmp/checkout.sh
       - name: OpenSSL
         uses: ./.github/actions/openssl
+      - name: liboqs
+        uses: ./.github/actions/liboqs
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPQH_WERROR=ON -DPQH_LOGGING=${{ matrix.logging }}
       - name: Build
         run: cmake --build build
       - name: Run unit tests under Valgrind
+        # Quick mode (tests/common/test.h): leaves out the SLH-DSA "s" parameter sets and samples
+        # fewer signature bytes; the same code paths run with the "f" sets.
+        env:
+          PQH_TEST_QUICK: "1"
         run: |
           vg="valgrind --quiet --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite"
+          run() { rc=0; $vg "$@" || rc=$?; [ "$rc" -eq 0 ] || [ "$rc" -eq 77 ]; }
           for t in build/tests/test_*; do
-            if [ "$(basename "$t")" = test_wycheproof ]; then
-              for f in tests/vectors/components/wycheproof/*.rsp; do
-                $vg "$t" "$f"
+            if [ "$(basename "$t")" = test_component_vectors ]; then
+              for f in tests/vectors/components/*/*.rsp; do
+                run "$t" "$f"
               done
             else
-              $vg "$t"
+              run "$t"
             fi
           done

@@ -22,6 +22,27 @@ static OSSL_PROVIDER *default_provider = NULL;
 static EVP_MD *mds[PQH_OSSL_MD__COUNT];
 static EVP_MAC *macs[PQH_OSSL_MAC__COUNT];
 static EVP_KDF *hkdf = NULL;
+#if defined(PQH_BUILD_PQ_OPENSSL)
+static EVP_SIGNATURE *sigs[PQH_OSSL_SIG__COUNT];
+
+static const char *const sig_names[PQH_OSSL_SIG__COUNT] = {
+    [PQH_OSSL_SIG_ML_DSA_44] = "ML-DSA-44",
+    [PQH_OSSL_SIG_ML_DSA_65] = "ML-DSA-65",
+    [PQH_OSSL_SIG_ML_DSA_87] = "ML-DSA-87",
+    [PQH_OSSL_SIG_SLH_DSA_SHA2_128S] = "SLH-DSA-SHA2-128s",
+    [PQH_OSSL_SIG_SLH_DSA_SHA2_128F] = "SLH-DSA-SHA2-128f",
+    [PQH_OSSL_SIG_SLH_DSA_SHA2_192S] = "SLH-DSA-SHA2-192s",
+    [PQH_OSSL_SIG_SLH_DSA_SHA2_192F] = "SLH-DSA-SHA2-192f",
+    [PQH_OSSL_SIG_SLH_DSA_SHA2_256S] = "SLH-DSA-SHA2-256s",
+    [PQH_OSSL_SIG_SLH_DSA_SHA2_256F] = "SLH-DSA-SHA2-256f",
+    [PQH_OSSL_SIG_SLH_DSA_SHAKE_128S] = "SLH-DSA-SHAKE-128s",
+    [PQH_OSSL_SIG_SLH_DSA_SHAKE_128F] = "SLH-DSA-SHAKE-128f",
+    [PQH_OSSL_SIG_SLH_DSA_SHAKE_192S] = "SLH-DSA-SHAKE-192s",
+    [PQH_OSSL_SIG_SLH_DSA_SHAKE_192F] = "SLH-DSA-SHAKE-192f",
+    [PQH_OSSL_SIG_SLH_DSA_SHAKE_256S] = "SLH-DSA-SHAKE-256s",
+    [PQH_OSSL_SIG_SLH_DSA_SHAKE_256F] = "SLH-DSA-SHAKE-256f",
+};
+#endif
 
 static const char *const md_names[PQH_OSSL_MD__COUNT] = {
     [PQH_OSSL_MD_SHA256] = "SHA2-256",    [PQH_OSSL_MD_SHA384] = "SHA2-384",
@@ -78,6 +99,15 @@ PQH_STATUS pqh_openssl_init(void) {
         pqh_openssl_cleanup();
         return PQH_OPENSSL_FAIL("fetching HKDF");
     }
+#if defined(PQH_BUILD_PQ_OPENSSL)
+    for (int i = 0; i < PQH_OSSL_SIG__COUNT; i++) {
+        sigs[i] = EVP_SIGNATURE_fetch(libctx, sig_names[i], NULL);
+        if (sigs[i] == NULL) {
+            pqh_openssl_cleanup();
+            return PQH_OPENSSL_FAIL("fetching a signature algorithm");
+        }
+    }
+#endif
     pqh_openssl_err_pop();
     pqh_log_info("backend/openssl", "OpenSSL %s, own library context",
                  OpenSSL_version(OPENSSL_VERSION_STRING));
@@ -87,6 +117,12 @@ PQH_STATUS pqh_openssl_init(void) {
 /* Frees the fetched objects, unloads the provider and frees the context, in reverse order of
  * creation; each pointer is reset, so a second call does nothing. */
 void pqh_openssl_cleanup(void) {
+#if defined(PQH_BUILD_PQ_OPENSSL)
+    for (int i = 0; i < PQH_OSSL_SIG__COUNT; i++) {
+        EVP_SIGNATURE_free(sigs[i]);
+        sigs[i] = NULL;
+    }
+#endif
     EVP_KDF_free(hkdf);
     hkdf = NULL;
     for (int i = 0; i < PQH_OSSL_MAC__COUNT; i++) {
@@ -119,6 +155,13 @@ const EVP_MD *pqh_openssl_md(PQH_OSSL_MD md) {
 EVP_MAC *pqh_openssl_mac(PQH_OSSL_MAC mac) {
     return macs[mac];
 }
+
+#if defined(PQH_BUILD_PQ_OPENSSL)
+/* Prefetched signature algorithm sig, or NULL when not initialised. */
+EVP_SIGNATURE *pqh_openssl_signature(PQH_OSSL_SIG sig) {
+    return sigs[sig];
+}
+#endif
 
 /* Prefetched HKDF, or NULL when not initialised. */
 EVP_KDF *pqh_openssl_hkdf(void) {
@@ -381,6 +424,60 @@ EVP_PKEY *pqh_openssl_raw_private(const char *type, size_t len, const uint8_t *s
 /* Raw-key public key from its bytes (header). */
 EVP_PKEY *pqh_openssl_raw_public(const char *type, size_t len, const uint8_t *pk) {
     return EVP_PKEY_new_raw_public_key_ex(libctx, type, NULL, pk, len);
+}
+
+/* Generates and exports a PQ key pair (header). */
+PQH_STATUS pqh_openssl_pq_keygen(const char *type, const uint8_t *seed, size_t seed_len,
+                                 uint8_t *pk, size_t pk_len, uint8_t *sk, size_t sk_len) {
+    EVP_PKEY_CTX *ctx;
+    EVP_PKEY *pkey = NULL;
+    OSSL_PARAM params[2];
+    size_t out_len = 0;
+    PQH_STATUS ret = PQH_ERROR;
+
+    /* OSSL_PKEY_PARAM_ML_KEM_SEED and OSSL_PKEY_PARAM_ML_DSA_SEED are both "seed". */
+    params[0] = OSSL_PARAM_construct_octet_string(OSSL_PKEY_PARAM_ML_KEM_SEED,
+                                                  (void *)(uintptr_t)seed, seed_len);
+    params[1] = OSSL_PARAM_construct_end();
+    ctx = EVP_PKEY_CTX_new_from_name(libctx, type, NULL);
+    if (ctx == NULL || EVP_PKEY_keygen_init(ctx) <= 0 ||
+        (seed != NULL && EVP_PKEY_CTX_set_params(ctx, params) <= 0) ||
+        EVP_PKEY_generate(ctx, &pkey) <= 0) {
+        goto end;
+    }
+    if (EVP_PKEY_get_octet_string_param(pkey, OSSL_PKEY_PARAM_PUB_KEY, pk, pk_len, &out_len) <= 0 ||
+        out_len != pk_len ||
+        EVP_PKEY_get_octet_string_param(pkey, OSSL_PKEY_PARAM_PRIV_KEY, sk, sk_len, &out_len) <=
+            0 ||
+        out_len != sk_len) {
+        goto end;
+    }
+    ret = PQH_SUCCESS;
+end:
+    EVP_PKEY_free(pkey);
+    EVP_PKEY_CTX_free(ctx);
+    return ret;
+}
+
+/* Imports a PQ key from its encoding (header). */
+EVP_PKEY *pqh_openssl_pq_import(const char *type, const uint8_t *key, size_t len, int is_private) {
+    EVP_PKEY_CTX *ctx;
+    EVP_PKEY *pkey = NULL;
+    OSSL_PARAM params[2];
+
+    params[0] = OSSL_PARAM_construct_octet_string(is_private ? OSSL_PKEY_PARAM_PRIV_KEY
+                                                             : OSSL_PKEY_PARAM_PUB_KEY,
+                                                  (void *)(uintptr_t)key, len);
+    params[1] = OSSL_PARAM_construct_end();
+    ctx = EVP_PKEY_CTX_new_from_name(libctx, type, NULL);
+    if (ctx == NULL || EVP_PKEY_fromdata_init(ctx) <= 0 ||
+        EVP_PKEY_fromdata(ctx, &pkey, is_private ? EVP_PKEY_KEYPAIR : EVP_PKEY_PUBLIC_KEY,
+                          params) <= 0) {
+        EVP_PKEY_free(pkey);
+        pkey = NULL;
+    }
+    EVP_PKEY_CTX_free(ctx);
+    return pkey;
 }
 
 /* ECDH/XDH key agreement with peer validation; the output must be exactly len bytes

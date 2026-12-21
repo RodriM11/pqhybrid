@@ -3,7 +3,11 @@
 /* Conformance of every signature component in the build, whatever its backend
  * (docs/DESIGN.md, sections 7.3 and 15.2): sizes against the metadata, round trips over several
  * message lengths, rejection of tampered messages, signatures and keys, the context-string
- * rules, seed key generation, argument checks and the behaviour before PQH_init(). */
+ * rules, seed key generation, argument checks and the behaviour before PQH_init().
+ *
+ * Usage: test_comp_sig [component name]. With a name, only that component is tested (CTest runs
+ * one test per component, see tests/CMakeLists.txt); a component not in the build is skipped
+ * (exit 77). With PQH_TEST_QUICK set, slow components are left out (pqh_test_skip_slow()). */
 
 #include <string.h>
 
@@ -12,7 +16,7 @@
 #include "../common/test.h"
 #include "common/component_sig/component_sig.h"
 
-#define MAX 16384
+#define MAX 65536
 
 static uint8_t pk[MAX], sk[MAX], pk2[MAX], sk2[MAX], sig[MAX], sig2[MAX], msg[2000], seed[MAX];
 
@@ -56,9 +60,13 @@ static void test_component(PQH_SIG_COMP_ID id) {
         }
     }
 
-    /* every byte of the signature matters; truncated or extended signatures fail */
+    /* every byte of the signature matters (for signatures over 1024 bytes, such as SLH-DSA's: the
+     * first and last `edge` bytes and `spread` bytes spread over the rest, fewer in quick mode);
+     * truncated or extended signatures fail */
     CHECK_EQ_INT(pqh_comp_sig_sign(id, sig, &sig_len, msg, 64, NULL, 0, sk), PQH_SUCCESS);
-    for (size_t i = 0; i < sig_len; i++) {
+    size_t edge = pqh_test_quick() ? 32 : 256, spread = pqh_test_quick() ? 64 : 512;
+    for (size_t i = 0, step = sig_len > 1024 ? (sig_len - 2 * edge) / spread : 1; i < sig_len;
+         i += (i < edge || i + edge >= sig_len) ? 1 : step) {
         memcpy(sig2, sig, sig_len);
         sig2[i] ^= 0x01;
         CHECK_EQ_INT(pqh_comp_sig_verify(id, msg, 64, sig2, sig_len, NULL, 0, pk), PQH_ERR_VERIFY);
@@ -115,9 +123,37 @@ static void test_component(PQH_SIG_COMP_ID id) {
     CHECK_EQ_INT(pqh_comp_sig_verify(id, msg, 1, sig, 8, NULL, 0, NULL), PQH_ERR_INVALID_ARG);
 }
 
-int main(void) {
+/**
+ * Finds a signature component by name.
+ *
+ * @param name component name, as in components.def
+ * @param[out] id its identifier, set when found
+ * @return 1 if found, 0 otherwise.
+ */
+static int find_component(const char *name, PQH_SIG_COMP_ID *id) {
+    for (int i = 0; i < (int)PQH_SIG_COMP__COUNT; i++) {
+        if (strcmp(pqh_sig_comp_meta((PQH_SIG_COMP_ID)i)->name, name) == 0) {
+            *id = (PQH_SIG_COMP_ID)i;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int main(int argc, char **argv) {
     size_t sig_len = 1;
     int tested = 0;
+    PQH_SIG_COMP_ID only = PQH_SIG_COMP__COUNT;
+
+    if (argc > 2 || (argc == 2 && !find_component(argv[1], &only))) {
+        fprintf(stderr, "usage: test_comp_sig [component name]\n");
+        return 2;
+    }
+    if (only != PQH_SIG_COMP__COUNT &&
+        (!pqh_comp_sig_available(only) || pqh_test_skip_slow(argv[1]))) {
+        printf("%s not in this build, or left out (PQH_TEST_QUICK): skipped\n", argv[1]);
+        return 77;
+    }
 
     for (int i = 0; i < (int)PQH_SIG_COMP__COUNT; i++) {
         if (pqh_comp_sig_available((PQH_SIG_COMP_ID)i)) {
@@ -130,7 +166,9 @@ int main(void) {
 
     CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
     for (int i = 0; i < (int)PQH_SIG_COMP__COUNT; i++) {
-        if (pqh_comp_sig_available((PQH_SIG_COMP_ID)i)) {
+        if (pqh_comp_sig_available((PQH_SIG_COMP_ID)i) &&
+            (only == PQH_SIG_COMP__COUNT || only == (PQH_SIG_COMP_ID)i) &&
+            !pqh_test_skip_slow(pqh_sig_comp_meta((PQH_SIG_COMP_ID)i)->name)) {
             test_component((PQH_SIG_COMP_ID)i);
             tested++;
         }

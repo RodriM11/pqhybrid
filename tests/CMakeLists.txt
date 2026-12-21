@@ -30,26 +30,44 @@ set(PQH_INTERNAL_TESTS
     conformance/test_comp_kem
     conformance/test_comp_sig
     conformance/test_classical_kat
-    conformance/test_wycheproof
-    conformance/test_openssl_backend)
+    conformance/test_component_vectors
+    conformance/test_openssl_backend
+    conformance/test_liboqs_backend
+    interop/test_interop_pq)
 foreach(_src IN LISTS PQH_INTERNAL_TESTS)
     get_filename_component(_t ${_src} NAME)
     add_executable(${_t} ${_src}.c)
     target_link_libraries(${_t} PRIVATE pqhybrid_obj pqh_compile_options)
     target_include_directories(${_t} PRIVATE ${PROJECT_SOURCE_DIR}/src)
-    if(NOT _t STREQUAL "test_wycheproof")
+    if(NOT _t STREQUAL "test_component_vectors" AND NOT _t STREQUAL "test_comp_sig")
         add_test(NAME ${_t} COMMAND ${_t})
         set_tests_properties(${_t} PROPERTIES SKIP_RETURN_CODE 77)
     endif()
 endforeach()
 
-# One test per imported Wycheproof file; a component not in the build is skipped.
-file(GLOB _pqh_wycheproof_files "${CMAKE_CURRENT_SOURCE_DIR}/vectors/components/wycheproof/*.rsp")
-foreach(_file IN LISTS _pqh_wycheproof_files)
-    get_filename_component(_name ${_file} NAME_WE)
-    add_test(NAME wycheproof_${_name} COMMAND test_wycheproof ${_file})
-    set_tests_properties(wycheproof_${_name} PROPERTIES SKIP_RETURN_CODE 77)
+# Signature conformance: one test per component in the build, since some (SLH-DSA) are slow.
+foreach(_comp IN LISTS PQH_ENABLED_COMPONENTS)
+    if(PQH_COMP_TYPE_${_comp} STREQUAL "SIG")
+        add_test(NAME comp_sig_${_comp} COMMAND test_comp_sig "${PQH_COMP_NAME_${_comp}}")
+        set_tests_properties(comp_sig_${_comp} PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
 endforeach()
+
+# One test per imported vector file (Wycheproof, NIST ACVP); a component not in the build, or an
+# operation its backend lacks, is skipped.
+foreach(_source IN ITEMS wycheproof acvp)
+    file(GLOB _pqh_vector_files "${CMAKE_CURRENT_SOURCE_DIR}/vectors/components/${_source}/*.rsp")
+    foreach(_file IN LISTS _pqh_vector_files)
+        get_filename_component(_name ${_file} NAME_WE)
+        add_test(NAME ${_source}_${_name} COMMAND test_component_vectors ${_file})
+        set_tests_properties(${_source}_${_name} PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
+endforeach()
+
+# Configure-time logic run in CMake script mode.
+add_test(NAME cmake_backend_flags
+         COMMAND ${CMAKE_COMMAND} -DPQH_SOURCE_DIR=${PROJECT_SOURCE_DIR}
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_backend_flags.cmake)
 
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)

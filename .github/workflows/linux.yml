@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# Build and test on Linux (x86-64 and arm64): GCC and Clang, static and shared, both PQH_THREADS implementations.
+# Build and test on Linux (x86-64 and arm64): GCC and Clang, static and shared, both PQH_THREADS
+# implementations, both PQ backends (liboqs, the default, and OpenSSL), with the PQ interop tests.
 
 name: Linux
 
@@ -22,7 +23,7 @@ env:
 
 jobs:
   build-test:
-    name: ${{ matrix.os }} / ${{ matrix.cc }} / shared=${{ matrix.shared }} / threads=${{ matrix.threads }} / logging=${{ matrix.logging }} / error-marks=${{ matrix.err_marks || 'ON' }}
+    name: ${{ matrix.os }} / ${{ matrix.cc }} / shared=${{ matrix.shared }} / threads=${{ matrix.threads }} / logging=${{ matrix.logging }} / error-marks=${{ matrix.err_marks || 'ON' }} / pq=${{ matrix.pq || 'liboqs' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -59,6 +60,18 @@ jobs:
             threads: auto
             logging: "ON"
             err_marks: "OFF"
+          - os: ubuntu-24.04
+            cc: gcc
+            shared: "ON"
+            threads: auto
+            logging: "ON"
+            pq: openssl
+          - os: ubuntu-24.04
+            cc: clang
+            shared: "OFF"
+            threads: auto
+            logging: "OFF"
+            pq: openssl
     steps:
       - name: Install dependencies
         run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml
@@ -71,8 +84,10 @@ jobs:
           bash /tmp/checkout.sh
       - name: OpenSSL
         uses: ./.github/actions/openssl
+      - name: liboqs
+        uses: ./.github/actions/liboqs
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DPQH_THREADS=${{ matrix.threads }} -DPQH_LOGGING=${{ matrix.logging }} -DPQH_OPENSSL_ERROR_MARKS=${{ matrix.err_marks || 'ON' }} -DPQH_WERROR=ON
+        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DPQH_THREADS=${{ matrix.threads }} -DPQH_LOGGING=${{ matrix.logging }} -DPQH_OPENSSL_ERROR_MARKS=${{ matrix.err_marks || 'ON' }} -DPQH_PQ_BACKEND=${{ matrix.pq || 'liboqs' }} -DPQH_WERROR=ON
       - name: Build
         run: cmake --build build
       - name: Test
@@ -82,10 +97,79 @@ jobs:
           cmake --install build --prefix "$RUNNER_TEMP/prefix"
           cmake -S tests/install -B build-consumer -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/prefix"
           cmake --build build-consumer
-          LD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" DYLD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib" build-consumer/consumer
+          LD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" DYLD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}" build-consumer/consumer
+
+  # liboqs main (its development version): new liboqs functionality can be used and tested
+  # before a release. Informational: a break in liboqs main does not fail the workflow.
+  liboqs-main:
+    name: liboqs main (development version)
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - name: Install dependencies
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml
+      # The repository uses SHA-256 object IDs: .github/scripts/checkout.sh clones it with that
+      # object format explicitly (actions/checkout is not used).
+      - name: Check out (SHA-256 repository)
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
+            -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
+          bash /tmp/checkout.sh
+      - name: OpenSSL
+        uses: ./.github/actions/openssl
+      - name: liboqs main
+        uses: ./.github/actions/liboqs
+        with:
+          ref: main
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DBUILD_SHARED_LIBS=ON -DPQH_LOGGING=ON -DPQH_WERROR=ON
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -j2
+
+  # liboqs 0.17.0 is the minimum: configuring against liboqs 0.16.0 must fail, and its headers
+  # must be refused by the compiler.
+  liboqs-minimum:
+    name: rejects liboqs 0.16.0
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install dependencies
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml
+      # The repository uses SHA-256 object IDs: .github/scripts/checkout.sh clones it with that
+      # object format explicitly (actions/checkout is not used).
+      - name: Check out (SHA-256 repository)
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github.raw" \
+            -o /tmp/checkout.sh "${GITHUB_API_URL}/repos/${REPO}/contents/.github/scripts/checkout.sh?ref=${REF}"
+          bash /tmp/checkout.sh
+      - name: OpenSSL
+        uses: ./.github/actions/openssl
+      - name: liboqs 0.16.0
+        uses: ./.github/actions/liboqs
+        with:
+          ref: "0.16.0"
+          algorithms: "KEM_ml_kem_768;SIG_ml_dsa_65"
+      - name: Configure against liboqs 0.16.0
+        run: |
+          if cmake -S . -B build -G Ninja > configure.log 2>&1; then
+            cat configure.log
+            echo "configure succeeded with liboqs 0.16.0"
+            exit 1
+          fi
+          grep -q "liboqs 0.17.0 or later is required" configure.log
+      - name: Compile against liboqs 0.16.0 headers
+        run: |
+          echo '#include "common/backend/liboqs_helpers.h"' > check.c
+          if cc -fsyntax-only -Iinclude -Isrc -I"$liboqs_ROOT/include" -DPQH_LIBOQS_MIN_VERSION_NUMBER=1700 -DPQH_LIBOQS_MIN_VERSION_TEXT='"0.17.0"' check.c 2> compile.log; then
+            echo "compiled against liboqs 0.16.0 headers"
+            exit 1
+          fi
+          grep -q "requires liboqs 0.17.0 or later" compile.log
 
   # OpenSSL 3.5 is the minimum: configuring against the runner's OpenSSL 3.0 must fail, and the
-  # headers of OpenSSL 3.0 must be refused by the compiler.
+  # headers of OpenSSL 3.0 must be refused by the compiler. liboqs is not installed here, so the
+  # configuration uses the OpenSSL PQ backend (interop is then skipped) to reach the check.
   openssl-minimum:
     name: rejects OpenSSL 3.0
     runs-on: ubuntu-24.04
@@ -101,7 +185,7 @@ jobs:
           bash /tmp/checkout.sh
       - name: Configure against OpenSSL 3.0
         run: |
-          if cmake -S . -B build -G Ninja > configure.log 2>&1; then
+          if cmake -S . -B build -G Ninja -DPQH_PQ_BACKEND=openssl > configure.log 2>&1; then
             cat configure.log
             echo "configure succeeded with OpenSSL $(openssl version)"
             exit 1

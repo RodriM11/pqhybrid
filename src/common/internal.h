@@ -14,6 +14,13 @@
 #define PQH_INTERNAL
 #endif
 
+/* Marks a static function that some build configurations do not use. */
+#if defined(__GNUC__) || defined(__clang__)
+#define PQH_MAYBE_UNUSED __attribute__((unused))
+#else
+#define PQH_MAYBE_UNUSED
+#endif
+
 /**
  * Whether the library is initialised.
  *

@@ -1,0 +1,40 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * What the liboqs backend provides (docs/DESIGN.md, section 9.2); format as in openssl.def.
+ * A component is available only if the liboqs installation also enables it (oqsconfig.h,
+ * checked by cmake/backends/liboqs.cmake).
+ *
+ * liboqs 0.17.0 has no seed key generation for ML-DSA (FIPS 204 ML-DSA.KeyGen_internal), SLH-DSA
+ * (FIPS 205 slh_keygen_internal) or HQC, so those components do not carry SEED_KEYGEN here.
+ * SLH-DSA is liboqs's pure SLH-DSA (OQS_SIG_slh_dsa_pure_*), with context strings.
+ *
+ * Implementations: src/common/component_kem/pq/liboqs/kem_liboqs.c and
+ * src/common/component_sig/pq/liboqs/sig_mldsa_liboqs.c and sig_slhdsa_liboqs.c.
+ */
+
+PQH_BACKEND(liboqs, "liboqs", "0.17.0")
+
+/*                   role ID           flags supported (section 7.3.2) */
+PQH_BACKEND_KEM_IMPL(pq,  ML_KEM_512,  SEED_KEYGEN)
+PQH_BACKEND_KEM_IMPL(pq,  ML_KEM_768,  SEED_KEYGEN)
+PQH_BACKEND_KEM_IMPL(pq,  ML_KEM_1024, SEED_KEYGEN)
+PQH_BACKEND_KEM_IMPL(pq,  HQC_1,       0)
+PQH_BACKEND_KEM_IMPL(pq,  HQC_3,       0)
+PQH_BACKEND_KEM_IMPL(pq,  HQC_5,       0)
+
+PQH_BACKEND_SIG_IMPL(pq,  ML_DSA_44,   CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,  ML_DSA_65,   CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,  ML_DSA_87,   CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,  SLH_DSA_SHA2_128S,   CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,  SLH_DSA_SHA2_128F,   CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,  SLH_DSA_SHA2_192S,   CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,  SLH_DSA_SHA2_192F,   CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,  SLH_DSA_SHA2_256S,   CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,  SLH_DSA_SHA2_256F,   CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,  SLH_DSA_SHAKE_128S,  CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,  SLH_DSA_SHAKE_128F,  CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,  SLH_DSA_SHAKE_192S,  CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,  SLH_DSA_SHAKE_192F,  CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,  SLH_DSA_SHAKE_256S,  CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,  SLH_DSA_SHAKE_256F,  CTX_STR)

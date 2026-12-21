@@ -15,6 +15,18 @@
  * Components are added with the backends implementing them.
  */
 
+/* PQ KEMs. ML-KEM (FIPS 203): encapsulation key, expanded decapsulation key, ciphertext and
+ * shared secret as in FIPS 203; the seed of keypair_from_seed is d || z (64 bytes). HQC (current
+ * specification, pending FIPS 207): public key, the 32-byte seed as secret key, ciphertext and
+ * shared secret as in liboqs 0.17.0; no seed key generation. */
+/*                ID           name           role  family pk    sk    ct     ss  seed flags */
+PQH_KEM_COMPONENT(ML_KEM_512,  "ML-KEM-512",  PQ,   MLKEM, 800,  1632, 768,   32, 64,  SEED_KEYGEN)
+PQH_KEM_COMPONENT(ML_KEM_768,  "ML-KEM-768",  PQ,   MLKEM, 1184, 2400, 1088,  32, 64,  SEED_KEYGEN)
+PQH_KEM_COMPONENT(ML_KEM_1024, "ML-KEM-1024", PQ,   MLKEM, 1568, 3168, 1568,  32, 64,  SEED_KEYGEN)
+PQH_KEM_COMPONENT(HQC_1,       "HQC-1",       PQ,   HQC,   2241, 32,   4433,  32, 0,   0)
+PQH_KEM_COMPONENT(HQC_3,       "HQC-3",       PQ,   HQC,   4514, 32,   8978,  32, 0,   0)
+PQH_KEM_COMPONENT(HQC_5,       "HQC-5",       PQ,   HQC,   7237, 32,   14421, 32, 0,   0)
+
 /* Classical KEMs. Key agreement as a KEM: the ciphertext is an ephemeral public key and the
  * shared secret the DH output (section 7.2). XDH keys are RFC 7748 byte strings and the seed is
  * the private key itself; ECDH public keys are SEC1 uncompressed points, private keys
@@ -24,6 +36,33 @@ PQH_KEM_COMPONENT(X25519,    "X25519",    CLASSICAL, XDH,   32, 32, 32, 32, 32, 
 PQH_KEM_COMPONENT(X448,      "X448",      CLASSICAL, XDH,   56, 56, 56, 56, 56,  SEED_KEYGEN)
 PQH_KEM_COMPONENT(ECDH_P256, "ECDH-P256", CLASSICAL, ECDH,  65, 32, 65, 32, 0,   0)
 PQH_KEM_COMPONENT(ECDH_P384, "ECDH-P384", CLASSICAL, ECDH,  97, 48, 97, 48, 0,   0)
+
+/* PQ signatures. ML-DSA (FIPS 204, pure ML-DSA): public key, expanded private key and signature
+ * as in FIPS 204; the seed of keypair_from_seed is xi (32 bytes); context strings of up to 255
+ * bytes. Signing is hedged (randomised). */
+/*                ID         name         role  family pk    sk    sig_min sig_max seed flags */
+PQH_SIG_COMPONENT(ML_DSA_44, "ML-DSA-44", PQ,   MLDSA, 1312, 2560, 2420,   2420,   32,  SEED_KEYGEN | CTX_STR)
+PQH_SIG_COMPONENT(ML_DSA_65, "ML-DSA-65", PQ,   MLDSA, 1952, 4032, 3309,   3309,   32,  SEED_KEYGEN | CTX_STR)
+PQH_SIG_COMPONENT(ML_DSA_87, "ML-DSA-87", PQ,   MLDSA, 2592, 4896, 4627,   4627,   32,  SEED_KEYGEN | CTX_STR)
+
+/* SLH-DSA (FIPS 205, pure SLH-DSA): public key PK.seed || PK.root (2n bytes), private key
+ * SK.seed || SK.prf || PK.seed || PK.root (4n bytes) and signature as in FIPS 205; the seed of
+ * keypair_from_seed is SK.seed || SK.prf || PK.seed (3n bytes, the inputs of
+ * slh_keygen_internal); context strings of up to 255 bytes. Signing is hedged (opt_rand is
+ * random). */
+/*                ID                   name                   role  family  pk  sk   sig_min sig_max seed flags */
+PQH_SIG_COMPONENT(SLH_DSA_SHA2_128S,   "SLH-DSA-SHA2-128s",   PQ,   SLHDSA, 32, 64,  7856,   7856,   48, SEED_KEYGEN | CTX_STR)
+PQH_SIG_COMPONENT(SLH_DSA_SHA2_128F,   "SLH-DSA-SHA2-128f",   PQ,   SLHDSA, 32, 64,  17088,  17088,  48, SEED_KEYGEN | CTX_STR)
+PQH_SIG_COMPONENT(SLH_DSA_SHA2_192S,   "SLH-DSA-SHA2-192s",   PQ,   SLHDSA, 48, 96,  16224,  16224,  72, SEED_KEYGEN | CTX_STR)
+PQH_SIG_COMPONENT(SLH_DSA_SHA2_192F,   "SLH-DSA-SHA2-192f",   PQ,   SLHDSA, 48, 96,  35664,  35664,  72, SEED_KEYGEN | CTX_STR)
+PQH_SIG_COMPONENT(SLH_DSA_SHA2_256S,   "SLH-DSA-SHA2-256s",   PQ,   SLHDSA, 64, 128, 29792,  29792,  96, SEED_KEYGEN | CTX_STR)
+PQH_SIG_COMPONENT(SLH_DSA_SHA2_256F,   "SLH-DSA-SHA2-256f",   PQ,   SLHDSA, 64, 128, 49856,  49856,  96, SEED_KEYGEN | CTX_STR)
+PQH_SIG_COMPONENT(SLH_DSA_SHAKE_128S,  "SLH-DSA-SHAKE-128s",  PQ,   SLHDSA, 32, 64,  7856,   7856,   48, SEED_KEYGEN | CTX_STR)
+PQH_SIG_COMPONENT(SLH_DSA_SHAKE_128F,  "SLH-DSA-SHAKE-128f",  PQ,   SLHDSA, 32, 64,  17088,  17088,  48, SEED_KEYGEN | CTX_STR)
+PQH_SIG_COMPONENT(SLH_DSA_SHAKE_192S,  "SLH-DSA-SHAKE-192s",  PQ,   SLHDSA, 48, 96,  16224,  16224,  72, SEED_KEYGEN | CTX_STR)
+PQH_SIG_COMPONENT(SLH_DSA_SHAKE_192F,  "SLH-DSA-SHAKE-192f",  PQ,   SLHDSA, 48, 96,  35664,  35664,  72, SEED_KEYGEN | CTX_STR)
+PQH_SIG_COMPONENT(SLH_DSA_SHAKE_256S,  "SLH-DSA-SHAKE-256s",  PQ,   SLHDSA, 64, 128, 29792,  29792,  96, SEED_KEYGEN | CTX_STR)
+PQH_SIG_COMPONENT(SLH_DSA_SHAKE_256F,  "SLH-DSA-SHAKE-256f",  PQ,   SLHDSA, 64, 128, 49856,  49856,  96, SEED_KEYGEN | CTX_STR)
 
 /* Classical signatures. Ed25519 (RFC 8032, pure): raw public key, the 32-byte private key as
  * seed, raw signature. ECDSA: SEC1 uncompressed public key, fixed-length big-endian private

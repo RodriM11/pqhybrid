@@ -14,36 +14,58 @@ Each role is served by exactly one backend, selected at configure time; the back
 
 ## Classical role
 
-| Component | OpenSSL |
-|---|---|
-| X25519 | yes (SEED_KEYGEN) |
-| X448 | yes (SEED_KEYGEN) |
-| ECDH-P256 | yes |
-| ECDH-P384 | yes |
-| Ed25519 | yes (SEED_KEYGEN) |
-| ECDSA-P256-SHA256 | yes |
-| ECDSA-P384-SHA384 | yes |
+| Component | liboqs | OpenSSL |
+|---|---|---|
+| X25519 | — | yes (SEED_KEYGEN) |
+| X448 | — | yes (SEED_KEYGEN) |
+| ECDH-P256 | — | yes |
+| ECDH-P384 | — | yes |
+| Ed25519 | — | yes (SEED_KEYGEN) |
+| ECDSA-P256-SHA256 | — | yes |
+| ECDSA-P384-SHA384 | — | yes |
 
 ## PQ role
 
-No backend implements this role yet.
+| Component | liboqs | OpenSSL |
+|---|---|---|
+| ML-KEM-512 | yes (SEED_KEYGEN) | yes (SEED_KEYGEN) |
+| ML-KEM-768 | yes (SEED_KEYGEN) | yes (SEED_KEYGEN) |
+| ML-KEM-1024 | yes (SEED_KEYGEN) | yes (SEED_KEYGEN) |
+| HQC-1 | yes | — |
+| HQC-3 | yes | — |
+| HQC-5 | yes | — |
+| ML-DSA-44 | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| ML-DSA-65 | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| ML-DSA-87 | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHA2-128s | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHA2-128f | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHA2-192s | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHA2-192f | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHA2-256s | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHA2-256f | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHAKE-128s | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHAKE-128f | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHAKE-192s | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHAKE-192f | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHAKE-256s | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| SLH-DSA-SHAKE-256f | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
 
 ## Symmetric role
 
-| Primitive | OpenSSL |
-|---|---|
-| SHA256 | yes |
-| SHA384 | yes |
-| SHA512 | yes |
-| SHA3_256 | yes |
-| SHA3_384 | yes |
-| SHA3_512 | yes |
-| SHAKE128 | yes |
-| SHAKE256 | yes |
-| HMAC | yes |
-| HKDF | yes |
-| KMAC128 | yes |
-| KMAC256 | yes |
+| Primitive | liboqs | OpenSSL |
+|---|---|---|
+| SHA256 | — | yes |
+| SHA384 | — | yes |
+| SHA512 | — | yes |
+| SHA3_256 | — | yes |
+| SHA3_384 | — | yes |
+| SHA3_512 | — | yes |
+| SHAKE128 | — | yes |
+| SHAKE256 | — | yes |
+| HMAC | — | yes |
+| HKDF | — | yes |
+| KMAC128 | — | yes |
+| KMAC256 | — | yes |
 
 ## Random sources
 
@@ -53,6 +75,45 @@ No backend implements this role yet.
 | `openssl` | the OpenSSL backend |
 
 ## Backend notes
+
+### liboqs
+
+Minimum version: 0.17.0.
+
+<!-- BEGIN NOTES liboqs -->
+- **Role.** PQ, and the default PQ backend: ML-KEM, ML-DSA, SLH-DSA (liboqs's pure SLH-DSA,
+  `OQS_SIG_slh_dsa_pure_*`, all twelve parameter sets) and HQC.
+- **Version.** 0.17.0 or later, checked at configure time (`OQS_VERSION_TEXT` in the installed
+  `oqsconfig.h`), at compile time (an `#error` against the headers' `OQS_VERSION_*`) and in
+  `PQH_init()` (`OQS_version()` of the library loaded). CI checks that 0.16.0 is rejected, and
+  also builds and tests against liboqs main. A development version (`0.18.0-dev`) counts as its
+  release number.
+- **Discovery.** `find_package(liboqs CONFIG)`; set `liboqs_ROOT` or `CMAKE_PREFIX_PATH` to choose
+  an installation. A component disabled in that installation (`OQS_ENABLE_KEM_*` or
+  `OQS_ENABLE_SIG_*` off in `oqsconfig.h`) is not provided, and algorithms using it are
+  unavailable. With `PQH_PQ_BACKEND=openssl`, liboqs is only looked for, optionally, for the
+  interop tests.
+- **Lifecycle.** `PQH_init()` calls `OQS_init()`, which is idempotent. `PQH_destroy()` does not
+  call `OQS_destroy()`: liboqs's state is process-wide, and freeing it would affect other liboqs
+  users in the process.
+- **Randomness.** Key generation, encapsulation and hedged ML-DSA signing use liboqs's
+  `OQS_randombytes` as liboqs is configured; pqhybrid never replaces it.
+- **Seed key generation.** ML-KEM, through `OQS_KEM_ml_kem_*_keypair_derand` (64-byte `d ‖ z`).
+  Not ML-DSA or SLH-DSA: liboqs 0.17.0 has no seeded key generation for them in its API, so they
+  lack `SEED_KEYGEN` with this backend, and algorithms whose slot requires it (LAMPS composite
+  signatures) need `PQH_PQ_BACKEND=openssl` (docs/TODO.md, item 19). Not HQC either
+  (docs/TODO.md, item 17).
+- **Performance.** liboqs's SLH-DSA is portable C: signing with the small ("s") parameter sets
+  takes about 0.7 s (SHA2-128s) to 1.5 s (SHAKE-256s) on x86-64, the fast ("f") sets 0.03 to
+  0.12 s.
+- **Errors.** liboqs returns an `OQS_STATUS` without detail. With `PQH_LOGGING`, an ML-KEM
+  encapsulation key rejected by the FIPS 203 modulus check is logged at DEBUG, and any other
+  failure (e.g. a decapsulation key failing the FIPS 203 hash check) at ERROR. A failed
+  verification is `PQH_ERR_VERIFY` and is not logged. HQC decapsulation never fails (implicit
+  rejection).
+- **Allocation.** None: pqhybrid calls the per-algorithm functions directly, without `OQS_KEM` or
+  `OQS_SIG` objects.
+<!-- END NOTES liboqs -->
 
 ### OpenSSL
 
@@ -76,9 +137,16 @@ Minimum version: 3.5.0.
 - **Errors.** Each backend function records the position of the thread's OpenSSL error queue
   on entry and removes everything recorded after it before returning, so the application's
   own errors are kept. `-DPQH_OPENSSL_ERROR_MARKS=OFF` compiles this out: OpenSSL's errors then
-  stay in the queue, as after a direct OpenSSL call, for the application to handle. With `PQH_LOGGING`, the last OpenSSL error of a failed operation is
+  stay in the queue, as after a direct OpenSSL call, for the application to handle. With
+  `PQH_LOGGING`, the last OpenSSL error of a failed operation is
   logged at ERROR, and the rejection of an invalid peer input (point, ciphertext, signature) at
   DEBUG.
+- **PQ role.** ML-KEM, ML-DSA and SLH-DSA (all twelve parameter sets), with seed key generation
+  for all three (the `seed` key-generation parameter; for SLH-DSA `SK.seed ‖ SK.prf ‖ PK.seed`)
+  and ML-DSA and SLH-DSA context strings (`context-string`); not HQC. Keys are imported for each
+  operation with `EVP_PKEY_fromdata()`, which applies OpenSSL's FIPS 203 / 204 key checks:
+  a rejected peer key is logged at DEBUG, an unusable own key at ERROR. ML-DSA signing is
+  hedged.
 - **Validation.** EC public keys and ciphertexts must be uncompressed SEC1 points on the curve;
   EC private keys must be in [1, n−1]. OpenSSL rejects an all-zero X25519/X448 output, so a
   small-order peer point makes encapsulation or decapsulation fail. ECDSA verification accepts

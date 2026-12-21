@@ -22,12 +22,13 @@ env:
 
 jobs:
   asan-ubsan:
-    name: ASan + UBSan / logging=${{ matrix.logging }}
+    name: ASan + UBSan / logging=${{ matrix.logging }} / pq=${{ matrix.pq }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         logging: ["OFF", "ON"]
+        pq: [liboqs, openssl]
     steps:
       - name: Install dependencies
         run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml libclang-rt-18-dev
@@ -40,8 +41,10 @@ jobs:
           bash /tmp/checkout.sh
       - name: OpenSSL
         uses: ./.github/actions/openssl
+      - name: liboqs
+        uses: ./.github/actions/liboqs
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Debug -DPQH_WERROR=ON -DPQH_LOGGING=${{ matrix.logging }} "-DPQH_USE_SANITIZER=Address;Undefined"
+        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Debug -DPQH_WERROR=ON -DPQH_LOGGING=${{ matrix.logging }} -DPQH_PQ_BACKEND=${{ matrix.pq }} "-DPQH_USE_SANITIZER=Address;Undefined"
       - name: Build
         run: cmake --build build
       - name: Test

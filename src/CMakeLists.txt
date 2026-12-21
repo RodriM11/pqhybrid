@@ -38,7 +38,7 @@ target_include_directories(pqhybrid_obj
 
 # Internal definitions of the backends; PUBLIC so that tests built on pqhybrid_obj see them.
 target_compile_definitions(pqhybrid_obj PUBLIC ${PQH_BACKEND_COMPILE_DEFINITIONS})
-target_link_libraries(pqhybrid_obj PUBLIC OpenSSL::Crypto
+target_link_libraries(pqhybrid_obj PUBLIC ${PQH_BACKEND_LIBRARIES}
                                           $<$<STREQUAL:${PQH_THREADS_IMPL},pthread>:Threads::Threads>
                                    PRIVATE pqh_compile_options)
 
@@ -48,7 +48,7 @@ target_include_directories(pqhybrid PUBLIC
     $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_link_libraries(pqhybrid PUBLIC $<$<STREQUAL:${PQH_THREADS_IMPL},pthread>:Threads::Threads>
-                              PRIVATE OpenSSL::Crypto $<BUILD_INTERFACE:pqh_compile_options>)
+                              PRIVATE ${PQH_BACKEND_LIBRARIES} $<BUILD_INTERFACE:pqh_compile_options>)
 set_target_properties(pqhybrid PROPERTIES
     VERSION ${PROJECT_VERSION}
     SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}

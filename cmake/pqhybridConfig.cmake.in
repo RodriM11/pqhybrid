@@ -3,7 +3,11 @@
 @PACKAGE_INIT@
 
 include(CMakeFindDependencyMacro)
+set(PQH_USED_BACKENDS_INSTALLED "@PQH_USED_BACKENDS@")
 find_dependency(OpenSSL @PQH_BACKEND_MIN_VERSION_openssl@ COMPONENTS Crypto)
+if("liboqs" IN_LIST PQH_USED_BACKENDS_INSTALLED)
+    find_dependency(liboqs)
+endif()
 if("@PQH_THREADS_IMPL@" STREQUAL "pthread")
     find_dependency(Threads)
 endif()

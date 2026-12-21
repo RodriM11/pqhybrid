@@ -16,7 +16,9 @@ The design of the library, and the requirements every change must follow, are in
 ## Building and testing
 
 OpenSSL 3.5 or later is required; point CMake at it with `OPENSSL_ROOT_DIR` when the system
-OpenSSL is older (Ubuntu 24.04 ships 3.0).
+OpenSSL is older (Ubuntu 24.04 ships 3.0). liboqs 0.17.0 or later is required for the default PQ
+backend (`liboqs_ROOT`); with both installed, the tests also check the two PQ backends against
+each other (`PQH_TEST_INTEROP`, ON by default).
 
 ```sh
 cmake -S . -B build -DPQH_WERROR=ON
