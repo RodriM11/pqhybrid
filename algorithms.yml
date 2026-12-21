@@ -12,6 +12,22 @@
 #         <parameter>: <value>                (the construction's per-algorithm parameters)
 # There are no wildcards.
 
-kem: {}
+kem:
+  rfc10024:
+    - X25519MLKEM768
+    - SecP256r1MLKEM768
+    - SecP384r1MLKEM1024
+
+  tls_mlkem_x448_04:
+    - MLKEM1024X448
+    - MLKEM768X448
+
+  tls_hqckem_03:
+    - HQCKEM192X25519
+    - HQCKEM256X448
+    - HQCKEM192MLKEM768
+    - HQCKEM256MLKEM1024
+    - HQCKEM192MLKEM768X25519
+    - HQCKEM256MLKEM1024X448
 
 sig: {}

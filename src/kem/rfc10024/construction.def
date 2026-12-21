@@ -1,0 +1,17 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* RFC 10024, Post-Quantum Traditional (PQ/T) Hybrid Key Agreement Mechanisms for TLS 1.3
+ * (docs/constructions/rfc10024.md). The shared secret is the raw concatenation of the component
+ * secrets, for the TLS 1.3 key schedule (RFC 9954): no combiner. */
+
+/*               name      type spec          version  flags */
+PQH_CONSTRUCTION(rfc10024, KEM, "RFC 10024", "RFC",   RAW_SHARED_SECRET)
+
+/*       name       type role       family required flags  presence */
+PQH_SLOT(pq,        KEM, PQ,        MLKEM, 0,              REQUIRED)
+PQH_SLOT(classical, KEM, CLASSICAL, ANY,   0,              REQUIRED)
+
+/* Spec algorithm table (sections 7.1-7.3): name, pq, classical */
+PQH_SPEC_ALG("X25519MLKEM768",     ML_KEM_768,  X25519)
+PQH_SPEC_ALG("SecP256r1MLKEM768",  ML_KEM_768,  ECDH_P256)
+PQH_SPEC_ALG("SecP384r1MLKEM1024", ML_KEM_1024, ECDH_P384)

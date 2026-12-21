@@ -33,7 +33,8 @@ set(PQH_INTERNAL_TESTS
     conformance/test_component_vectors
     conformance/test_openssl_backend
     conformance/test_liboqs_backend
-    interop/test_interop_pq)
+    interop/test_interop_pq
+    hybrid/test_kem_algs)
 foreach(_src IN LISTS PQH_INTERNAL_TESTS)
     get_filename_component(_t ${_src} NAME)
     add_executable(${_t} ${_src}.c)

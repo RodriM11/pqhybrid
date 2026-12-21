@@ -1014,6 +1014,12 @@ def gen_cmake(algs, comps, backends):
         out.append(f"set(PQH_ALG_SOURCE_{n} "
                    f"{c['type'].lower()}/{c['name']}/{dir_name(a['name'])}/variant.c)")
         out.append(f"set(PQH_ALG_COMPONENTS_{n} {' '.join(a['slots'].values())})")
+        cu = c["name"].upper()
+        slot_args = ", ".join(a["slots"].get(s["name"], "NONE") for s in c["slots"])
+        kinds = ("PK", "SK", "CT", "SS") if c["type"] == "KEM" else ("PK", "SK", "SIG")
+        out.append(f"set(PQH_ALG_HEADER_{n} {c['type'].lower()}/{c['name']}/{c['name']}.h)")
+        for k in kinds:
+            out.append(f"set(PQH_ALG_{k}_LEN_{n} \"PQH_{cu}_{k}_LEN({slot_args})\")")
         for s in c["slots"]:
             cid = a["slots"].get(s["name"])
             if cid and s["flags"]:

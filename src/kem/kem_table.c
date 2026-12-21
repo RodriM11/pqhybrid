@@ -3,7 +3,74 @@
 
 #include "kem_internal.h"
 
+#if defined(PQH_ENABLE_KEM_RFC10024_X25519MLKEM768)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc10024_x25519mlkem768;
+#endif
+#if defined(PQH_ENABLE_KEM_RFC10024_SECP256R1MLKEM768)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc10024_secp256r1mlkem768;
+#endif
+#if defined(PQH_ENABLE_KEM_RFC10024_SECP384R1MLKEM1024)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc10024_secp384r1mlkem1024;
+#endif
+#if defined(PQH_ENABLE_KEM_TLS_MLKEM_X448_04_MLKEM1024X448)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_tls_mlkem_x448_04_mlkem1024x448;
+#endif
+#if defined(PQH_ENABLE_KEM_TLS_MLKEM_X448_04_MLKEM768X448)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_tls_mlkem_x448_04_mlkem768x448;
+#endif
+#if defined(PQH_ENABLE_KEM_TLS_HQCKEM_03_HQCKEM192X25519)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_tls_hqckem_03_hqckem192x25519;
+#endif
+#if defined(PQH_ENABLE_KEM_TLS_HQCKEM_03_HQCKEM256X448)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_tls_hqckem_03_hqckem256x448;
+#endif
+#if defined(PQH_ENABLE_KEM_TLS_HQCKEM_03_HQCKEM192MLKEM768)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_tls_hqckem_03_hqckem192mlkem768;
+#endif
+#if defined(PQH_ENABLE_KEM_TLS_HQCKEM_03_HQCKEM256MLKEM1024)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_tls_hqckem_03_hqckem256mlkem1024;
+#endif
+#if defined(PQH_ENABLE_KEM_TLS_HQCKEM_03_HQCKEM192MLKEM768X25519)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_tls_hqckem_03_hqckem192mlkem768x25519;
+#endif
+#if defined(PQH_ENABLE_KEM_TLS_HQCKEM_03_HQCKEM256MLKEM1024X448)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_tls_hqckem_03_hqckem256mlkem1024x448;
+#endif
+
 const PQH_KEM *const pqh_kem_templates[] = {
+#if defined(PQH_ENABLE_KEM_RFC10024_X25519MLKEM768)
+    &pqh_kem_template_rfc10024_x25519mlkem768,
+#endif
+#if defined(PQH_ENABLE_KEM_RFC10024_SECP256R1MLKEM768)
+    &pqh_kem_template_rfc10024_secp256r1mlkem768,
+#endif
+#if defined(PQH_ENABLE_KEM_RFC10024_SECP384R1MLKEM1024)
+    &pqh_kem_template_rfc10024_secp384r1mlkem1024,
+#endif
+#if defined(PQH_ENABLE_KEM_TLS_MLKEM_X448_04_MLKEM1024X448)
+    &pqh_kem_template_tls_mlkem_x448_04_mlkem1024x448,
+#endif
+#if defined(PQH_ENABLE_KEM_TLS_MLKEM_X448_04_MLKEM768X448)
+    &pqh_kem_template_tls_mlkem_x448_04_mlkem768x448,
+#endif
+#if defined(PQH_ENABLE_KEM_TLS_HQCKEM_03_HQCKEM192X25519)
+    &pqh_kem_template_tls_hqckem_03_hqckem192x25519,
+#endif
+#if defined(PQH_ENABLE_KEM_TLS_HQCKEM_03_HQCKEM256X448)
+    &pqh_kem_template_tls_hqckem_03_hqckem256x448,
+#endif
+#if defined(PQH_ENABLE_KEM_TLS_HQCKEM_03_HQCKEM192MLKEM768)
+    &pqh_kem_template_tls_hqckem_03_hqckem192mlkem768,
+#endif
+#if defined(PQH_ENABLE_KEM_TLS_HQCKEM_03_HQCKEM256MLKEM1024)
+    &pqh_kem_template_tls_hqckem_03_hqckem256mlkem1024,
+#endif
+#if defined(PQH_ENABLE_KEM_TLS_HQCKEM_03_HQCKEM192MLKEM768X25519)
+    &pqh_kem_template_tls_hqckem_03_hqckem192mlkem768x25519,
+#endif
+#if defined(PQH_ENABLE_KEM_TLS_HQCKEM_03_HQCKEM256MLKEM1024X448)
+    &pqh_kem_template_tls_hqckem_03_hqckem256mlkem1024x448,
+#endif
     NULL,
 };
 

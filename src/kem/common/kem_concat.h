@@ -1,0 +1,59 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* Concatenation KEM (docs/DESIGN.md, section 6.3), shared by the TLS constructions that follow
+ * RFC 9954 (rfc10024, tls_mlkem_x448_04, tls_hqckem_03): public keys, secret keys, ciphertexts and
+ * shared secrets are the components' values concatenated in the wire order the calling
+ * construction gives. Internal. */
+
+#ifndef PQH_KEM_CONCAT_H
+#define PQH_KEM_CONCAT_H
+
+#include "../../common/component_kem/component_kem.h"
+
+/* Largest number of components of a concatenation KEM (tls_hqckem_03 has three). */
+#define PQH_KEM_CONCAT_MAX 3
+
+/**
+ * Generates a key pair: one key pair per component, written at the component's offset.
+ *
+ * @param comp the components, in wire order
+ * @param n number of components, 1 to PQH_KEM_CONCAT_MAX
+ * @param[out] pk public key: the components' public keys concatenated
+ * @param[out] sk secret key: the components' secret keys concatenated; cleansed on failure
+ * @return PQH_SUCCESS, or the first component failure (PQH_ERROR, PQH_ERR_UNSUPPORTED,
+ *         PQH_ERR_NOT_INIT).
+ */
+PQH_INTERNAL PQH_STATUS pqh_kem_concat_keypair(const PQH_KEM_COMP_ID *comp, size_t n, uint8_t *pk,
+                                               uint8_t *sk);
+
+/**
+ * Encapsulates to each component's public key.
+ *
+ * @param comp the components, in wire order
+ * @param n number of components, 1 to PQH_KEM_CONCAT_MAX
+ * @param[out] ct ciphertext: the components' ciphertexts concatenated
+ * @param[out] ss shared secret: the components' shared secrets concatenated; cleansed on failure
+ * @param pk public key, as produced by pqh_kem_concat_keypair()
+ * @return PQH_SUCCESS, or the first component failure (PQH_ERROR for a public key the component
+ *         rejects, e.g. an ML-KEM key failing the FIPS 203 modulus check or an X25519/X448 key
+ *         giving an all-zero secret).
+ */
+PQH_INTERNAL PQH_STATUS pqh_kem_concat_encaps(const PQH_KEM_COMP_ID *comp, size_t n, uint8_t *ct,
+                                              uint8_t *ss, const uint8_t *pk);
+
+/**
+ * Decapsulates each component's ciphertext with its secret key.
+ *
+ * @param comp the components, in wire order
+ * @param n number of components, 1 to PQH_KEM_CONCAT_MAX
+ * @param[out] ss shared secret: the components' shared secrets concatenated; cleansed on failure
+ * @param ct ciphertext, as produced by pqh_kem_concat_encaps()
+ * @param sk secret key, as produced by pqh_kem_concat_keypair()
+ * @return PQH_SUCCESS, or the first component failure (PQH_ERROR for a ciphertext a component
+ *         rejects, e.g. an invalid EC point or an all-zero X25519/X448 secret; ML-KEM and HQC
+ *         reject implicitly and do not fail).
+ */
+PQH_INTERNAL PQH_STATUS pqh_kem_concat_decaps(const PQH_KEM_COMP_ID *comp, size_t n, uint8_t *ss,
+                                              const uint8_t *ct, const uint8_t *sk);
+
+#endif /* PQH_KEM_CONCAT_H */
