@@ -5,8 +5,11 @@ name: Sanitizers
 
 on:
   pull_request:
+    # changes to documentation alone do not need builds (repo-checks still runs)
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
 
 permissions:
   contents: read
@@ -27,8 +30,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        logging: ["OFF", "ON"]
-        pq: [liboqs, openssl]
+        include:
+          - {logging: "ON", pq: liboqs}
+          - {logging: "OFF", pq: openssl}
     steps:
       - name: Install dependencies
         run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml libclang-rt-18-dev

@@ -1167,17 +1167,27 @@ speed_kem [--alg NAME | --all] [--duration SEC] [--warmup SEC] [--components]
 
 ## 17. Continuous integration
 
-GitHub Actions, on every PR, with one workflow file per concern in `.github/workflows/`:
+GitHub Actions, with one workflow file per concern in `.github/workflows/`. The repository is private, so CI runs within the plan's Actions minutes (2,000 a month on GitHub Free, with macOS minutes counting ten times). The workflows are sized for that:
+- every matrix combination covers something the others do not;
+- macOS does not run on pull requests;
+- checks depending only on the build system and backend code run when those change;
+- changes to documentation alone skip the builds;
+- the light checks share one job, since each job is billed for at least a minute;
+- a newer push cancels a pull request's running CI.
 
-| Workflow | Content |
-|---|---|
-| `linux.yml` | Ubuntu 24.04 x86-64 and arm64; gcc and clang; static and shared; `PQH_THREADS=c11`; `PQH_LOGGING=ON`; `PQH_PQ_BACKEND=openssl`; PQ interop; install and `find_package()` consumer; rejection of OpenSSL 3.0 and liboqs 0.16.0; liboqs main (informational: `continue-on-error`) |
-| `macos.yml` | macOS arm64; clang; static and shared; with and without `PQH_LOGGING`; install and consumer |
-| `sanitizers.yml` | ASan + UBSan, with and without `PQH_LOGGING`, each PQ backend |
-| `valgrind.yml` | Valgrind memcheck of every unit test and vector file, with and without `PQH_LOGGING`, in quick mode (§15.4) |
-| `clang-format.yml` | clang-format 18 |
-| `repo-checks.yml` | SPDX headers; function descriptions (`scripts/check_docs.py`); generated files up to date; `docs/ALGORITHMS.md` up to date |
-| `commits.yml` | DCO sign-off and Conventional Commits, for every commit and the PR title |
+A pull request push runs about 15 jobs.
+
+| Workflow | When | Content |
+|---|---|---|
+| `linux.yml` | PRs, main | 9 combinations on Ubuntu 24.04 x86-64 and arm64: gcc and clang; static and shared; `PQH_THREADS=c11`; `PQH_LOGGING` on and off; error marks off; `PQH_PQ_BACKEND=openssl` with each compiler; PQ interop; install and `find_package()` consumer |
+| `versions.yml` | PRs changing `CMakeLists.txt`, `cmake/`, `src/common/backend/` or the actions; main; weekly; on demand | rejection of OpenSSL 3.0 and liboqs 0.16.0 (configure and compile time); liboqs main (informational: `continue-on-error`) |
+| `macos.yml` | main; weekly; on demand | macOS arm64; clang; static with `PQH_LOGGING`, shared without; install and consumer |
+| `sanitizers.yml` | PRs, main | ASan + UBSan: logging on with liboqs, logging off with OpenSSL as PQ backend |
+| `valgrind.yml` | PRs (logging on), main (on and off) | Valgrind memcheck of every unit test and vector file, in quick mode (§15.4) |
+| `repo-checks.yml` | PRs, main | one job for clang-format 18, SPDX headers, function descriptions (`scripts/check_docs.py`) and generated files; one for `docs/ALGORITHMS.md` |
+| `commits.yml` | PRs | DCO sign-off and Conventional Commits, for every commit and the PR title |
+
+The build workflows (`linux`, `macos`, `sanitizers`, `valgrind`) ignore changes that touch only `*.md`, `docs/` or `LICENSE`.
 
 Workflows added by later PRs:
 

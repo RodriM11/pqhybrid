@@ -5,8 +5,11 @@ name: Valgrind
 
 on:
   pull_request:
+    # changes to documentation alone do not need builds (repo-checks still runs)
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
 
 permissions:
   contents: read
@@ -27,7 +30,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        logging: ["OFF", "ON"]
+        # pull requests: logging on (its code paths include those without); main: both
+        logging: ${{ fromJSON(github.event_name == 'pull_request' && '["ON"]' || '["OFF", "ON"]') }}
     steps:
       - name: Install dependencies
         run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build python3-yaml valgrind
