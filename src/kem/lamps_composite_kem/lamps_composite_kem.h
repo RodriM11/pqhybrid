@@ -57,7 +57,7 @@ typedef struct {
                    "key (seed key generation with the private key as seed)")
 
 /**
- * Generates a key pair (section 4.1): a random ML-KEM seed, and a fresh traditional key pair.
+ * Generates a key pair (section 3.1): a random ML-KEM seed, and a fresh traditional key pair.
  *
  * @param p the algorithm's parameters
  * @param[out] pk public key, PQH_LAMPS_COMPOSITE_KEM_PK_LEN bytes
@@ -68,7 +68,7 @@ PQH_INTERNAL PQH_STATUS pqh_lamps_composite_kem_keypair(const PQH_LAMPS_COMPOSIT
                                                         uint8_t *pk, uint8_t *sk);
 
 /**
- * Encapsulates (section 4.2).
+ * Encapsulates (section 3.2).
  *
  * @param p the algorithm's parameters
  * @param[out] ct ciphertext, PQH_LAMPS_COMPOSITE_KEM_CT_LEN bytes
@@ -81,7 +81,7 @@ PQH_INTERNAL PQH_STATUS pqh_lamps_composite_kem_encaps(const PQH_LAMPS_COMPOSITE
                                                        uint8_t *ct, uint8_t *ss, const uint8_t *pk);
 
 /**
- * Decapsulates (section 4.3).
+ * Decapsulates (section 3.3).
  *
  * @param p the algorithm's parameters
  * @param[out] ss shared secret, 32 bytes; cleansed on failure

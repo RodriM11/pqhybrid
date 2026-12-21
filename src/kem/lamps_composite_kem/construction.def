@@ -15,7 +15,7 @@ PQH_SLOT(classical, KEM, CLASSICAL, ANY,   SEED_KEYGEN,    REQUIRED)
 /*        name   type   */
 PQH_PARAM(label, BYTES, UNIQUE)
 
-/* Spec algorithm table (section 7): name, pq, classical, label. The RSA-OAEP, brainpool and P-521
+/* Spec algorithm table (section 6): name, pq, classical, label. The RSA-OAEP, brainpool and P-521
  * algorithms use components pqhybrid does not have yet: they are listed, and selecting them
  * fails until those components exist. */
 PQH_SPEC_ALG("MLKEM768-RSA2048-SHA3-256",           ML_KEM_768,  RSA_OAEP_2048,        "MLKEM768-RSAOAEP2048")

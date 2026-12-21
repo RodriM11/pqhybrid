@@ -115,7 +115,7 @@ static PQH_STATUS trad_sk_decode(PQH_KEM_COMP_ID id, uint8_t *raw, const uint8_t
 }
 
 /**
- * The KEM combiner (section 4.4): SHA3-256(mlkemSS || tradSS || tradCT || tradPK || Label).
+ * The KEM combiner (section 3.4): SHA3-256(mlkemSS || tradSS || tradCT || tradPK || Label).
  *
  * @param p the algorithm's parameters
  * @param[out] ss shared secret, 32 bytes
