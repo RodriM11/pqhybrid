@@ -6,6 +6,8 @@
 
 #include <openssl/core_names.h>
 #include <openssl/crypto.h>
+#include <openssl/bn.h>
+#include <openssl/ec.h>
 #include <openssl/err.h>
 #include <openssl/kdf.h>
 #include <openssl/params.h>
@@ -246,8 +248,8 @@ static const uint8_t order_p384[48] = {
     0x58, 0x1a, 0x0d, 0xb2, 0x48, 0xb0, 0xa7, 0x7a, 0xec, 0xec, 0x19, 0x6a, 0xcc, 0xc5, 0x29, 0x73,
 };
 
-const PQH_OSSL_CURVE pqh_openssl_curve_p256 = {"P-256", 32, order_p256};
-const PQH_OSSL_CURVE pqh_openssl_curve_p384 = {"P-384", 48, order_p384};
+const PQH_OSSL_CURVE pqh_openssl_curve_p256 = {"P-256", NID_X9_62_prime256v1, 32, order_p256};
+const PQH_OSSL_CURVE pqh_openssl_curve_p384 = {"P-384", NID_secp384r1, 48, order_p384};
 
 /**
  * Whether 0 < d < n, in constant time in d: one pass computes the borrow of d - n and the OR of
@@ -345,6 +347,40 @@ EVP_PKEY *pqh_openssl_ec_private(const PQH_OSSL_CURVE *curve, const uint8_t *sk)
     pkey = ec_fromdata(curve, &p, EVP_PKEY_KEYPAIR);
     PQH_MEM_cleanse(native, sizeof(native));
     return pkey;
+}
+
+/* Computes Q = d * G (header). */
+PQH_STATUS pqh_openssl_ec_public_from_private(const PQH_OSSL_CURVE *curve, const uint8_t *sk,
+                                              uint8_t *pk) {
+    EC_GROUP *group = NULL;
+    EC_POINT *q = NULL;
+    BIGNUM *d = NULL;
+    BN_CTX *bn = NULL;
+    size_t pk_len = 1 + 2 * curve->len;
+    PQH_STATUS ret = PQH_ERROR;
+
+    if (!scalar_in_range(sk, curve->order, curve->len)) {
+        return PQH_ERROR;
+    }
+    group = EC_GROUP_new_by_curve_name_ex(libctx, NULL, curve->nid);
+    bn = BN_CTX_secure_new_ex(libctx);
+    d = BN_secure_new();
+    if (group == NULL || bn == NULL || d == NULL || BN_bin2bn(sk, (int)curve->len, d) == NULL) {
+        goto end;
+    }
+    BN_set_flags(d, BN_FLG_CONSTTIME);
+    q = EC_POINT_new(group);
+    if (q == NULL || !EC_POINT_mul(group, q, d, NULL, NULL, bn) ||
+        EC_POINT_point2oct(group, q, POINT_CONVERSION_UNCOMPRESSED, pk, pk_len, bn) != pk_len) {
+        goto end;
+    }
+    ret = PQH_SUCCESS;
+end:
+    BN_clear_free(d);
+    EC_POINT_free(q);
+    BN_CTX_free(bn);
+    EC_GROUP_free(group);
+    return ret;
 }
 
 /* Generates an EC key pair and exports it in pqhybrid's encodings (header). */

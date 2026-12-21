@@ -189,10 +189,11 @@ PQH_INTERNAL void pqh_openssl_reject(const char *function, const char *what);
 
 /* --- keys ---------------------------------------------------------------------------------- */
 
-/* A prime-order curve: OpenSSL group name, coordinate (and scalar) length, group order n
+/* A prime-order curve: OpenSSL group name and NID, coordinate (and scalar) length, group order n
  * big-endian. */
 typedef struct {
     const char *group;
+    int nid;
     size_t len;
     const uint8_t *order;
 } PQH_OSSL_CURVE;
@@ -232,6 +233,18 @@ PQH_INTERNAL EVP_PKEY *pqh_openssl_ec_public(const PQH_OSSL_CURVE *curve, const 
  *         failure.
  */
 PQH_INTERNAL EVP_PKEY *pqh_openssl_ec_private(const PQH_OSSL_CURVE *curve, const uint8_t *sk);
+
+/**
+ * Computes the public key Q = d * G of a private scalar (SEC 1, section 3.2.1), in constant
+ * time in d.
+ *
+ * @param curve the curve
+ * @param sk private scalar d, curve->len bytes, big-endian; must be in [1, n-1]
+ * @param[out] pk SEC1 uncompressed public point, 1 + 2 * curve->len bytes
+ * @return PQH_SUCCESS, or PQH_ERROR for a scalar out of range or an OpenSSL failure.
+ */
+PQH_INTERNAL PQH_STATUS pqh_openssl_ec_public_from_private(const PQH_OSSL_CURVE *curve,
+                                                           const uint8_t *sk, uint8_t *pk);
 
 /**
  * Generates a key pair of a raw-key type and exports both keys raw.

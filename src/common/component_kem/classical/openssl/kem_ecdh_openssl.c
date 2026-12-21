@@ -4,7 +4,11 @@
  * Public keys and ciphertexts are SEC1 uncompressed points, checked to be on the curve;
  * private keys fixed-length big-endian scalars in [1, n-1]; the shared secret is the
  * fixed-length x-coordinate of the product. Encapsulation generates an ephemeral key pair whose
- * public key is the ciphertext. */
+ * public key is the ciphertext. Seed key generation takes the private scalar as the seed, as
+ * X25519/X448 do, and computes the public key Q = d * G (SEC 1, section 3.2.1): constructions
+ * that store only the private key (LAMPS composite KEM) recover the public key with it. */
+
+#include <string.h>
 
 #include "../../../backend/openssl_helpers.h"
 #include "../../component_kem.h"
@@ -25,6 +29,28 @@ static PQH_STATUS ecdh_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
     if (pqh_openssl_ec_keygen(h, pk, sk, NULL) != PQH_SUCCESS) {
         return PQH_OPENSSL_FAIL("key generation");
     }
+    pqh_openssl_err_pop();
+    return PQH_SUCCESS;
+}
+
+/**
+ * Derives the key pair of a private scalar: sk is the seed, pk = d * G.
+ *
+ * @param h the curve (PQH_OSSL_CURVE)
+ * @param[out] pk SEC1 uncompressed public point, 1 + 2 * len bytes
+ * @param[out] sk private scalar, len bytes, a copy of the seed
+ * @param seed private scalar d, len bytes, big-endian; must be in [1, n-1]
+ * @return PQH_SUCCESS, or PQH_ERROR for a scalar out of range or an OpenSSL failure.
+ */
+static PQH_STATUS ecdh_keypair_from_seed(const void *h, uint8_t *pk, uint8_t *sk,
+                                         const uint8_t *seed) {
+    const PQH_OSSL_CURVE *curve = h;
+
+    pqh_openssl_err_mark();
+    if (pqh_openssl_ec_public_from_private(curve, seed, pk) != PQH_SUCCESS) {
+        return PQH_OPENSSL_FAIL("public key computation");
+    }
+    memcpy(sk, seed, curve->len);
     pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
@@ -107,14 +133,14 @@ static PQH_STATUS ecdh_decaps(const void *h, uint8_t *ss, const uint8_t *ct, con
 #if defined(PQH_COMP_ENABLED_ECDH_P256)
 PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_classical_openssl_ecdh_p256;
 const PQH_COMP_KEM_IMPL pqh_classical_openssl_ecdh_p256 = {
-    ecdh_keypair, NULL, ecdh_encaps, ecdh_decaps, &pqh_openssl_curve_p256,
+    ecdh_keypair, ecdh_keypair_from_seed, ecdh_encaps, ecdh_decaps, &pqh_openssl_curve_p256,
 };
 #endif
 
 #if defined(PQH_COMP_ENABLED_ECDH_P384)
 PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_classical_openssl_ecdh_p384;
 const PQH_COMP_KEM_IMPL pqh_classical_openssl_ecdh_p384 = {
-    ecdh_keypair, NULL, ecdh_encaps, ecdh_decaps, &pqh_openssl_curve_p384,
+    ecdh_keypair, ecdh_keypair_from_seed, ecdh_encaps, ecdh_decaps, &pqh_openssl_curve_p384,
 };
 #endif
 

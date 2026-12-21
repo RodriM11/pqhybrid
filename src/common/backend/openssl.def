@@ -18,8 +18,8 @@ PQH_BACKEND(openssl, "OpenSSL", "3.5.0")
 /*                   role       ID         flags supported (section 7.3.2) */
 PQH_BACKEND_KEM_IMPL(classical, X25519,    SEED_KEYGEN)
 PQH_BACKEND_KEM_IMPL(classical, X448,      SEED_KEYGEN)
-PQH_BACKEND_KEM_IMPL(classical, ECDH_P256, 0)
-PQH_BACKEND_KEM_IMPL(classical, ECDH_P384, 0)
+PQH_BACKEND_KEM_IMPL(classical, ECDH_P256, SEED_KEYGEN)
+PQH_BACKEND_KEM_IMPL(classical, ECDH_P384, SEED_KEYGEN)
 
 PQH_BACKEND_KEM_IMPL(pq,        ML_KEM_512,  SEED_KEYGEN)
 PQH_BACKEND_KEM_IMPL(pq,        ML_KEM_768,  SEED_KEYGEN)

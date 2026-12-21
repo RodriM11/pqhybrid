@@ -30,12 +30,13 @@ PQH_KEM_COMPONENT(HQC_5,       "HQC-5",       PQ,   HQC,   7237, 32,   14421, 32
 /* Classical KEMs. Key agreement as a KEM: the ciphertext is an ephemeral public key and the
  * shared secret the DH output (section 7.2). XDH keys are RFC 7748 byte strings and the seed is
  * the private key itself; ECDH public keys are SEC1 uncompressed points, private keys
- * fixed-length big-endian scalars, shared secrets the fixed-length x-coordinate. */
+ * fixed-length big-endian scalars in [1, n-1], shared secrets the fixed-length x-coordinate; the
+ * ECDH seed is also the private key itself (Q = d * G, SEC 1, section 3.2.1). */
 /*                ID         name         role       family pk  sk  ct  ss  seed flags */
 PQH_KEM_COMPONENT(X25519,    "X25519",    CLASSICAL, XDH,   32, 32, 32, 32, 32,  SEED_KEYGEN)
 PQH_KEM_COMPONENT(X448,      "X448",      CLASSICAL, XDH,   56, 56, 56, 56, 56,  SEED_KEYGEN)
-PQH_KEM_COMPONENT(ECDH_P256, "ECDH-P256", CLASSICAL, ECDH,  65, 32, 65, 32, 0,   0)
-PQH_KEM_COMPONENT(ECDH_P384, "ECDH-P384", CLASSICAL, ECDH,  97, 48, 97, 48, 0,   0)
+PQH_KEM_COMPONENT(ECDH_P256, "ECDH-P256", CLASSICAL, ECDH,  65, 32, 65, 32, 32,  SEED_KEYGEN)
+PQH_KEM_COMPONENT(ECDH_P384, "ECDH-P384", CLASSICAL, ECDH,  97, 48, 97, 48, 48,  SEED_KEYGEN)
 
 /* PQ signatures. ML-DSA (FIPS 204, pure ML-DSA): public key, expanded private key and signature
  * as in FIPS 204; the seed of keypair_from_seed is xi (32 bytes); context strings of up to 255

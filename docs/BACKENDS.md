@@ -18,8 +18,8 @@ Each role is served by exactly one backend, selected at configure time; the back
 |---|---|---|
 | X25519 | — | yes (SEED_KEYGEN) |
 | X448 | — | yes (SEED_KEYGEN) |
-| ECDH-P256 | — | yes |
-| ECDH-P384 | — | yes |
+| ECDH-P256 | — | yes (SEED_KEYGEN) |
+| ECDH-P384 | — | yes (SEED_KEYGEN) |
 | Ed25519 | — | yes (SEED_KEYGEN) |
 | ECDSA-P256-SHA256 | — | yes |
 | ECDSA-P384-SHA384 | — | yes |

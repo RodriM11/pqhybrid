@@ -148,9 +148,10 @@ static const char *const order_p384 =
 
 /**
  * Checks the EC encodings and validation rules of one curve, shared by its ECDH and ECDSA
- * components: uncompressed points, rejection of compressed, infinity and off-curve points, and
- * private scalars 0 and n rejected, 1 and n - 1 accepted. Skipped if either component is not in
- * the build.
+ * components: uncompressed points, rejection of compressed, infinity and off-curve points,
+ * private scalars 0 and n rejected, 1 and n - 1 accepted, and ECDH seed key generation (the seed is
+ * the private scalar) giving the public key of OpenSSL's key generation. Skipped if either
+ * component is not in the build.
  *
  * @param kem the curve's ECDH component
  * @param sig the curve's ECDSA component
@@ -197,6 +198,20 @@ static void ec_rules(PQH_KEM_COMP_ID kem, PQH_SIG_COMP_ID sig, const char *order
     CHECK(memcmp(out, c + 1, n_len) == 0); /* 1 * P = P: the shared secret is P's x-coordinate */
     CHECK_EQ_INT(pqh_comp_sig_sign(sig, out, &sig_len, msg, 1, NULL, 0, d), PQH_SUCCESS);
     CHECK_EQ_INT(out[0], 0x30); /* DER SEQUENCE */
+
+    /* seed key generation: the public key of a generated key pair is recovered from its private
+     * scalar; 1 gives the generator, whose x-coordinate is the shared secret with scalar 1; 0 and n
+     * are rejected */
+    CHECK_EQ_INT(pqh_comp_kem_keypair_from_seed(kem, d, out2, b), PQH_SUCCESS);
+    CHECK(memcmp(d, a, m->pk_len) == 0 && memcmp(out2, b, n_len) == 0);
+    memset(c, 0, n_len);
+    c[n_len - 1] = 1;
+    CHECK_EQ_INT(pqh_comp_kem_keypair_from_seed(kem, d, out2, c), PQH_SUCCESS);
+    CHECK_EQ_INT(pqh_comp_kem_decaps(kem, out, d, c), PQH_SUCCESS);
+    CHECK(memcmp(out, d + 1, n_len) == 0);
+    memset(c, 0, n_len);
+    CHECK_EQ_INT(pqh_comp_kem_keypair_from_seed(kem, d, out2, c), PQH_ERROR);
+    CHECK_EQ_INT(pqh_comp_kem_keypair_from_seed(kem, d, out2, n), PQH_ERROR);
 }
 
 int main(void) {
