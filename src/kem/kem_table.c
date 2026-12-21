@@ -3,6 +3,24 @@
 
 #include "kem_internal.h"
 
+#if defined(PQH_ENABLE_KEM_LAMPS_COMPOSITE_KEM_MLKEM768_ECDH_P256_SHA3_256)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_lamps_composite_kem_mlkem768_ecdh_p256_sha3_256;
+#endif
+#if defined(PQH_ENABLE_KEM_LAMPS_COMPOSITE_KEM_MLKEM1024_ECDH_P384_SHA3_256)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_lamps_composite_kem_mlkem1024_ecdh_p384_sha3_256;
+#endif
+#if defined(PQH_ENABLE_KEM_LAMPS_COMPOSITE_KEM_MLKEM768_X25519_SHA3_256)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_lamps_composite_kem_mlkem768_x25519_sha3_256;
+#endif
+#if defined(PQH_ENABLE_KEM_LAMPS_COMPOSITE_KEM_MLKEM768_ECDH_P384_SHA3_256)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_lamps_composite_kem_mlkem768_ecdh_p384_sha3_256;
+#endif
+#if defined(PQH_ENABLE_KEM_LAMPS_COMPOSITE_KEM_MLKEM1024_X448_SHA3_256)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_lamps_composite_kem_mlkem1024_x448_sha3_256;
+#endif
+#if defined(PQH_ENABLE_KEM_XWING_X_WING)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_xwing_x_wing;
+#endif
 #if defined(PQH_ENABLE_KEM_RFC10024_X25519MLKEM768)
 PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc10024_x25519mlkem768;
 #endif
@@ -38,6 +56,24 @@ PQH_INTERNAL extern const PQH_KEM pqh_kem_template_tls_hqckem_03_hqckem256mlkem1
 #endif
 
 const PQH_KEM *const pqh_kem_templates[] = {
+#if defined(PQH_ENABLE_KEM_LAMPS_COMPOSITE_KEM_MLKEM768_ECDH_P256_SHA3_256)
+    &pqh_kem_template_lamps_composite_kem_mlkem768_ecdh_p256_sha3_256,
+#endif
+#if defined(PQH_ENABLE_KEM_LAMPS_COMPOSITE_KEM_MLKEM1024_ECDH_P384_SHA3_256)
+    &pqh_kem_template_lamps_composite_kem_mlkem1024_ecdh_p384_sha3_256,
+#endif
+#if defined(PQH_ENABLE_KEM_LAMPS_COMPOSITE_KEM_MLKEM768_X25519_SHA3_256)
+    &pqh_kem_template_lamps_composite_kem_mlkem768_x25519_sha3_256,
+#endif
+#if defined(PQH_ENABLE_KEM_LAMPS_COMPOSITE_KEM_MLKEM768_ECDH_P384_SHA3_256)
+    &pqh_kem_template_lamps_composite_kem_mlkem768_ecdh_p384_sha3_256,
+#endif
+#if defined(PQH_ENABLE_KEM_LAMPS_COMPOSITE_KEM_MLKEM1024_X448_SHA3_256)
+    &pqh_kem_template_lamps_composite_kem_mlkem1024_x448_sha3_256,
+#endif
+#if defined(PQH_ENABLE_KEM_XWING_X_WING)
+    &pqh_kem_template_xwing_x_wing,
+#endif
 #if defined(PQH_ENABLE_KEM_RFC10024_X25519MLKEM768)
     &pqh_kem_template_rfc10024_x25519mlkem768,
 #endif

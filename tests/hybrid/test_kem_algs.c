@@ -12,7 +12,9 @@
  *     component on the slices;
  *   - tampering with each component's part of the ciphertext changes only that component's part
  *     of a concatenated secret (or the whole combined secret), or fails;
- *   - an ML-KEM encapsulation key failing the FIPS 203 modulus check is rejected.
+ *   - an ML-KEM encapsulation key failing the FIPS 203 modulus check is rejected;
+ *   - LAMPS composite KEM with ECDH: a private key whose ECPrivateKey framing differs is
+ *     rejected.
  *
  * An enabled algorithm missing from the table fails the test, so that the table follows
  * algorithms.yml. */
@@ -35,6 +37,39 @@ typedef struct {
     size_t n;                /* number of components */
     PQH_KEM_COMP_ID comp[3]; /* components in wire order */
 } EXPECTED;
+
+/* Sizes from draft-ietf-lamps-pq-composite-kem-24 (section 7 and appendix A: secret key = 64-byte
+ * ML-KEM seed || traditional key, an ECPrivateKey of 51 / 64 bytes for P-256 / P-384) and
+ * draft-connolly-cfrg-xwing-kem-11 (section 5). */
+static const EXPECTED expected_combined[] = {
+    {"MLKEM768-ECDH-P256-SHA3-256",
+     1249,
+     115,
+     1153,
+     32,
+     0,
+     2,
+     {PQH_COMP_ML_KEM_768, PQH_COMP_ECDH_P256}},
+    {"MLKEM1024-ECDH-P384-SHA3-256",
+     1665,
+     128,
+     1665,
+     32,
+     0,
+     2,
+     {PQH_COMP_ML_KEM_1024, PQH_COMP_ECDH_P384}},
+    {"MLKEM768-X25519-SHA3-256", 1216, 96, 1120, 32, 0, 2, {PQH_COMP_ML_KEM_768, PQH_COMP_X25519}},
+    {"MLKEM768-ECDH-P384-SHA3-256",
+     1281,
+     128,
+     1185,
+     32,
+     0,
+     2,
+     {PQH_COMP_ML_KEM_768, PQH_COMP_ECDH_P384}},
+    {"MLKEM1024-X448-SHA3-256", 1624, 120, 1624, 32, 0, 2, {PQH_COMP_ML_KEM_1024, PQH_COMP_X448}},
+    {"X-Wing", 1216, 32, 1120, 32, 0, 2, {PQH_COMP_ML_KEM_768, PQH_COMP_X25519}},
+};
 
 /* Sizes from RFC 10024 (section 4), draft-preussmattsson-tls-mlkem1024-x448-04 (section 3) and
  * draft-preussmattsson-tls-hqckem-03 (section 3). Secret keys are pqhybrid-defined: the
@@ -79,6 +114,11 @@ static const EXPECTED *find(const char *name) {
     for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); i++) {
         if (strcmp(expected[i].name, name) == 0) {
             return &expected[i];
+        }
+    }
+    for (size_t i = 0; i < sizeof(expected_combined) / sizeof(expected_combined[0]); i++) {
+        if (strcmp(expected_combined[i].name, name) == 0) {
+            return &expected_combined[i];
         }
     }
     return NULL;
@@ -202,6 +242,15 @@ static void test_alg(const char *name) {
     }
     check_tamper(kem, e);
     check_mlkem_ek(kem, e);
+    if (strcmp(kem->construction, "lamps_composite_kem") == 0 &&
+        pqh_kem_comp_meta(e->comp[1])->family == PQH_FAMILY_ECDH) {
+        for (size_t at = 64; at < e->sk_len; at += e->sk_len - 65) { /* first and last byte */
+            sk[at] ^= 0x01;
+            CHECK_EQ_INT(PQH_KEM_decaps(kem, ss2, ct, sk), PQH_ERROR);
+            CHECK(pqh_all_zero(ss2, e->ss_len));
+            sk[at] ^= 0x01;
+        }
+    }
 
     /* fresh keys and secrets */
     CHECK_EQ_INT(PQH_KEM_keypair(kem, pk2, sk2), PQH_SUCCESS);

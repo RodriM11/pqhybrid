@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* X-Wing, draft-connolly-cfrg-xwing-kem-11 (docs/constructions/xwing.md): ML-KEM-768 and X25519
+ * with a SHA3-256 combiner; the secret key is a 32-byte seed. */
+
+/*               name   type spec                             version flags */
+PQH_CONSTRUCTION(xwing, KEM, "draft-connolly-cfrg-xwing-kem", "11",   0)
+
+/*       name       type role       family required flags  presence */
+PQH_SLOT(pq,        KEM, PQ,        MLKEM, SEED_KEYGEN,    REQUIRED)
+PQH_SLOT(classical, KEM, CLASSICAL, XDH,   SEED_KEYGEN,    REQUIRED)
+
+/* Spec algorithm table: name, pq, classical */
+PQH_SPEC_ALG("X-Wing", ML_KEM_768, X25519)
