@@ -34,13 +34,16 @@ set(PQH_INTERNAL_TESTS
     conformance/test_openssl_backend
     conformance/test_liboqs_backend
     interop/test_interop_pq
-    hybrid/test_kem_algs)
+    hybrid/test_kem_algs
+    hybrid/test_kem_vectors
+    hybrid/test_key_combiners)
 foreach(_src IN LISTS PQH_INTERNAL_TESTS)
     get_filename_component(_t ${_src} NAME)
     add_executable(${_t} ${_src}.c)
     target_link_libraries(${_t} PRIVATE pqhybrid_obj pqh_compile_options)
     target_include_directories(${_t} PRIVATE ${PROJECT_SOURCE_DIR}/src)
-    if(NOT _t STREQUAL "test_component_vectors" AND NOT _t STREQUAL "test_comp_sig")
+    if(NOT _t STREQUAL "test_component_vectors" AND NOT _t STREQUAL "test_comp_sig" AND
+       NOT _t STREQUAL "test_kem_vectors")
         add_test(NAME ${_t} COMMAND ${_t})
         set_tests_properties(${_t} PROPERTIES SKIP_RETURN_CODE 77)
     endif()
@@ -63,6 +66,14 @@ foreach(_source IN ITEMS wycheproof acvp)
         add_test(NAME ${_source}_${_name} COMMAND test_component_vectors ${_file})
         set_tests_properties(${_source}_${_name} PROPERTIES SKIP_RETURN_CODE 77)
     endforeach()
+endforeach()
+
+# One test per imported hybrid KEM vector file; an algorithm not in the build is skipped.
+file(GLOB _pqh_kem_vector_files "${CMAKE_CURRENT_SOURCE_DIR}/vectors/kem/*/*.rsp")
+foreach(_file IN LISTS _pqh_kem_vector_files)
+    get_filename_component(_name ${_file} NAME_WE)
+    add_test(NAME kem_vectors_${_name} COMMAND test_kem_vectors ${_file})
+    set_tests_properties(kem_vectors_${_name} PROPERTIES SKIP_RETURN_CODE 77)
 endforeach()
 
 # Configure-time logic run in CMake script mode.
