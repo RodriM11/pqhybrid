@@ -382,7 +382,7 @@ For the TLS constructions, the expanded ML-KEM form is chosen for secret keys be
 
 A construction implements a spec once, generically over the algorithms it defines. Everything that is a cryptographic decision of the construction is fixed in its code, never in configuration:
 
-- **Slots**: the components the construction combines (e.g. `pq` and `classical`), each with its type, role and the component flags it requires (§7.3.1; e.g. `SEED_KEYGEN` for both X-Wing slots).
+- **Slots**: the components the construction combines (e.g. `pq` and `classical`), each with its type, role and the component flags it requires (§7.3.1; e.g. `SEED_KEYGEN` for X-Wing's `pq` slot and `PK_FROM_SK` for its `classical` slot).
 - **Wire order**: how slots are laid out in keys, ciphertexts, signatures and combiner inputs. Usually a fixed slot order (LAMPS: `pq ‖ classical`); where the spec defines a rule instead, the construction implements the rule (RFC 10024: classical part first for NIST curves, PQ part first for X25519).
 - **Combiner**: KDFs, prehashing, domain separation, encodings.
 - **Per-algorithm parameters**: values the spec assigns to each algorithm individually (LAMPS: label; LAMPS signatures: label and prehash).
@@ -552,12 +552,12 @@ Components are declared once, by hand, in `src/common/components/components.def`
 /*                ID          name          role       family pk    sk    ct    ss  seed flags */
 PQH_KEM_COMPONENT(ML_KEM_768, "ML-KEM-768", PQ,        MLKEM, 1184, 2400, 1088, 32, 64,  SEED_KEYGEN)
 PQH_KEM_COMPONENT(HQC_3,      "HQC-3",      PQ,        HQC,   4514, 32,   8978, 32, 0,   0)
-PQH_KEM_COMPONENT(X25519,     "X25519",     CLASSICAL, XDH,   32,   32,   32,   32, 32,  SEED_KEYGEN)
+PQH_KEM_COMPONENT(X25519,     "X25519",     CLASSICAL, XDH,   32,   32,   32,   32, 0,   PK_FROM_SK)
 
 /*                ID                 name                 role       family pk    sk    sig_min sig_max seed flags */
 PQH_SIG_COMPONENT(ML_DSA_65,         "ML-DSA-65",         PQ,        MLDSA, 1952, 4032, 3309,   3309,   32,  SEED_KEYGEN | CTX_STR)
 PQH_SIG_COMPONENT(ECDSA_P256_SHA256, "ECDSA-P256-SHA256", CLASSICAL, ECDSA, 65,   32,   8,      72,     0,   VARLEN_SIG)
-PQH_SIG_COMPONENT(ED25519,           "Ed25519",           CLASSICAL, EDDSA, 32,   32,   64,     64,     32,  SEED_KEYGEN)
+PQH_SIG_COMPONENT(ED25519,           "Ed25519",           CLASSICAL, EDDSA, 32,   32,   64,     64,     0,   PK_FROM_SK)
 ```
 
 Backend-specific names and availability are not in this file; they live in each backend's code and CMake module (§9.2). From `components.def`, the generator produces `comp_ids.{h,c}`. KEM and signature components have separate ID types, counts and metadata types, so each carries only the fields that apply to it, and a KEM ID cannot index the signature table or the reverse:
@@ -574,7 +574,7 @@ typedef struct {
     PQH_FAMILY family;            /* MLKEM, HQC, ECDH, XDH, RSA, … */
     size_t pk_len, sk_len, ct_len, ss_len;
     size_t seed_len;              /* SEED_KEYGEN only, else 0 */
-    uint32_t flags;               /* PQH_COMP_F_SEED_KEYGEN (§7.3.1) */
+    uint32_t flags;               /* PQH_COMP_F_SEED_KEYGEN, PQH_COMP_F_PK_FROM_SK (§7.3.1) */
 } PQH_KEM_COMP_META;
 
 typedef struct {
@@ -585,7 +585,7 @@ typedef struct {
     size_t sig_min_len;           /* equal to sig_max_len unless VARLEN_SIG */
     size_t sig_max_len;
     size_t seed_len;              /* SEED_KEYGEN only, else 0 */
-    uint32_t flags;               /* PQH_COMP_F_SEED_KEYGEN, PQH_COMP_F_CTX_STR, PQH_COMP_F_VARLEN_SIG */
+    uint32_t flags;               /* SEED_KEYGEN, PK_FROM_SK, CTX_STR, VARLEN_SIG (PQH_COMP_F_*) */
 } PQH_SIG_COMP_META;
 
 const PQH_KEM_COMP_META *pqh_kem_comp_meta(PQH_KEM_COMP_ID id);
@@ -603,9 +603,9 @@ Where a pinned spec requires a particular encoding, the component's format is th
 | Component | Public key | Secret key | Ciphertext / signature | Shared secret |
 |---|---|---|---|---|
 | X25519 / X448 | raw, RFC 7748 (32 / 56) | raw scalar (32 / 56), unclamped | ephemeral public key | raw DH output; an all-zero output (small-order peer point) is rejected |
-| ECDH P-256/384/521 | SEC1 uncompressed point, checked on the curve | fixed-length big-endian scalar in [1, n−1]¹; it is also the seed of seed key generation (Q = d·G, SEC 1 §3.2.1) | ephemeral public key | x-coordinate, fixed length |
+| ECDH P-256/384/521 | SEC1 uncompressed point, checked on the curve | fixed-length big-endian scalar in [1, n−1]¹ | ephemeral public key | x-coordinate, fixed length |
 | ECDSA P-256/384 | SEC1 uncompressed point, checked on the curve | fixed-length big-endian scalar in [1, n−1]¹ | DER, variable length; only the canonical encoding verifies | — |
-| Ed25519 | raw (32) | raw seed (32) | raw (64) | — |
+| Ed25519 | raw (32) | raw (32), RFC 8032 | raw (64) | — |
 | ML-KEM / ML-DSA | FIPS 203 / 204 | per pinned spec (seed or expanded)¹ | FIPS 203 / 204 | FIPS 203 |
 | SLH-DSA (SHA2 / SHAKE, 128/192/256, s/f) | FIPS 205: `PK.seed ‖ PK.root` (2n) | FIPS 205: `SK.seed ‖ SK.prf ‖ PK.seed ‖ PK.root` (4n) | FIPS 205, pure SLH-DSA | — |
 | HQC-1 / HQC-3 / HQC-5 | ek: 2241 / 4514 / 7237 | 32-byte seed, as in liboqs 0.17.0 (FIPS 207 pending) | 4433 / 8978 / 14421 | 32 |
@@ -622,10 +622,14 @@ Classical key agreement is exposed as a KEM: encapsulation generates an ephemera
 PQH_STATUS pqh_comp_kem_keypair(PQH_KEM_COMP_ID id, uint8_t *pk, uint8_t *sk);
 PQH_STATUS pqh_comp_kem_keypair_from_seed(PQH_KEM_COMP_ID id, uint8_t *pk, uint8_t *sk,
                                           const uint8_t *seed);
+PQH_STATUS pqh_comp_kem_pk_from_sk(PQH_KEM_COMP_ID id, uint8_t *pk, const uint8_t *sk);
 PQH_STATUS pqh_comp_kem_encaps(PQH_KEM_COMP_ID id, uint8_t *ct, uint8_t *ss, const uint8_t *pk);
 PQH_STATUS pqh_comp_kem_decaps(PQH_KEM_COMP_ID id, uint8_t *ss, const uint8_t *ct, const uint8_t *sk);
 
 PQH_STATUS pqh_comp_sig_keypair(PQH_SIG_COMP_ID id, uint8_t *pk, uint8_t *sk);
+PQH_STATUS pqh_comp_sig_keypair_from_seed(PQH_SIG_COMP_ID id, uint8_t *pk, uint8_t *sk,
+                                          const uint8_t *seed);
+PQH_STATUS pqh_comp_sig_pk_from_sk(PQH_SIG_COMP_ID id, uint8_t *pk, const uint8_t *sk);
 PQH_STATUS pqh_comp_sig_sign(PQH_SIG_COMP_ID id, uint8_t *sig, size_t *sig_len,
                              const uint8_t *m, size_t mlen,
                              const uint8_t *ctx, size_t ctxlen, const uint8_t *sk);
@@ -639,6 +643,7 @@ Semantics, enforced by the conformance tests:
 - Components without native context support return `PQH_ERR_UNSUPPORTED` for a non-empty `ctx`; they never ignore it.
 - `sig_len` is set by the component; callers size buffers with `sig_max_len`.
 - `keypair_from_seed` exists for components with `SEED_KEYGEN` (§7.3.1). It is a functional capability required by some constructions (X-Wing, seed-form LAMPS keys), not a test feature.
+- `pk_from_sk` exists for components with `PK_FROM_SK` (§7.3.1): it computes the public key of a given private key, for constructions whose secret key does not carry the component's public key (X-Wing, LAMPS composite KEM). It generates nothing, so it is distinct from `keypair_from_seed`: the private key is an input, not an output.
 - Components cleanse their internal copies of secrets; output buffers are cleansed on failure.
 
 The uniform API dispatches every component, classical or PQ, the same way: through a table indexed by component ID (§7.4).
@@ -651,15 +656,16 @@ Constructions use the family to assign a definition's components to slots: `tls_
 
 | Flag | Meaning | Components in v1 | Required by |
 |---|---|---|---|
-| `SEED_KEYGEN` | The component's standard defines deterministic key generation from a fixed-length seed, and pqhybrid exposes it internally as `keypair_from_seed(seed, pk, sk)` with `seed_len` bytes of seed | ML-KEM (64-byte `d ‖ z`, FIPS 203), ML-DSA (32-byte ξ, FIPS 204), SLH-DSA (`SK.seed ‖ SK.prf ‖ PK.seed`, 3n bytes, the inputs of `slh_keygen_internal`, FIPS 205), X25519 / X448 (the private key itself), Ed25519 (the 32-byte private key of RFC 8032) | X-Wing (both slots: the secret key is a seed expanded into both component keys); LAMPS composite KEM and signatures (PQ slot), where the pinned spec stores the PQ private key in seed form† |
+| `SEED_KEYGEN` | The component's standard defines deterministic key generation from a fixed-length seed, and pqhybrid exposes it internally as `keypair_from_seed(seed, pk, sk)` with `seed_len` bytes of seed | ML-KEM (64-byte `d ‖ z`, FIPS 203), ML-DSA (32-byte ξ, FIPS 204), SLH-DSA (`SK.seed ‖ SK.prf ‖ PK.seed`, 3n bytes, the inputs of `slh_keygen_internal`, FIPS 205) | X-Wing (PQ slot: the secret key is a seed expanded into the ML-KEM seed); LAMPS composite KEM and signatures (PQ slot), where the pinned spec stores the PQ private key in seed form† |
+| `PK_FROM_SK` | The public key is a function of the private key, and pqhybrid exposes that function internally as `pk_from_sk(sk, pk)`. Key generation is not involved: the private key is given | X25519 / X448 (`X25519(k, 9)`, `X448(k, 5)`, RFC 7748 §6), ECDH P-256 / P-384 (Q = d·G, SEC 1 §3.2.1), Ed25519 (RFC 8032 §5.1.5) | X-Wing (classical slot: the X25519 private key is taken from the expanded seed); LAMPS composite KEM (classical slot: tradPK is recomputed from tradSK for the combiner) |
 | `CTX_STR` | The signature component accepts a context string natively, and binds it into the signature (FIPS 204 / 205: up to 255 bytes) | ML-DSA, SLH-DSA | LAMPS composite signatures (PQ slot): the construction passes its label to ML-DSA as context |
 | `VARLEN_SIG` | The component's signature length varies from one signature to another, between `sig_min_len` and `sig_max_len` | ECDSA (DER encoding, §7.2) | Any signature construction concatenating components without length prefixes: the generator allows at most one `VARLEN_SIG` component per algorithm, and only in the last position of the wire order, so that its length is the remainder of the composite signature. `verify` accepts composite lengths in the resulting range |
 
-Components without `CTX_STR` return `PQH_ERR_UNSUPPORTED` when given a non-empty context, rather than ignoring it. NIST-curve ECDH and ECDSA keys have no standard seed form, so they do not carry `SEED_KEYGEN`. Nor does HQC: its secret key is a 32-byte seed from which decapsulation expands the key pair, but the current HQC specification defines no key generation taking a caller-supplied seed, and liboqs 0.17.0 does not provide one (`OQS_KEM_hqc_*_keypair_derand` returns an error and the keypair seed length is 0). No v1 construction needs it (§21.3).
+Components without `CTX_STR` return `PQH_ERR_UNSUPPORTED` when given a non-empty context, rather than ignoring it. `SEED_KEYGEN` and `PK_FROM_SK` are distinct: the first derives a key pair from a seed, as the standard's key generation does with its random input; the second computes only the public key of a private key the caller already has. Classical keys have no standard seed form (RFC 7748, RFC 8032 and SEC 1 define the private key itself as the random input), so XDH, ECDH, Ed25519 and ECDSA do not carry `SEED_KEYGEN`; constructions that derive a classical private key from their own seed (X-Wing) take the derived bytes as the private key and call `pk_from_sk`. ECDSA does not carry `PK_FROM_SK` because no construction needs it yet. Nor does HQC: its secret key is a 32-byte seed from which decapsulation expands the key pair, but the current HQC specification defines no key generation taking a caller-supplied seed, and liboqs 0.17.0 does not provide one (`OQS_KEM_hqc_*_keypair_derand` returns an error and the keypair seed length is 0). No v1 construction needs it (§21.3).
 
 #### 7.3.2 Algorithm and backend levels
 
-`SEED_KEYGEN` and `CTX_STR` describe what a component's *standard* defines; whether a *backend* implements it for that component is a separate fact. They are therefore checked twice:
+`SEED_KEYGEN`, `PK_FROM_SK` and `CTX_STR` describe what a component's *standard* defines; whether a *backend* implements it for that component is a separate fact. They are therefore checked twice:
 
 | Level | Declared in | Checked by | Effect |
 |---|---|---|---|
@@ -670,7 +676,7 @@ A consequence in v1: with the default `PQH_PQ_BACKEND=liboqs`, the constructions
 
 **Flags depending on the installation.** A backend's `.def` file can mark some of the flags it supports for a component as depending on the installed library, with a fourth argument: `PQH_BACKEND_SIG_IMPL(pq, ML_DSA_65, SEED_KEYGEN | CTX_STR, SEED_KEYGEN)` declares that pqhybrid's implementation provides seed key generation when the installed library does. The backend's CMake module detects each such flag, by checking for the function in the installed headers rather than by version, and sets `PQH_<BE>_HAS_<FLAG>_<ID>`; `pqh_refine_backend_flags()` (`cmake/backend_flags.cmake`) then keeps a detected flag and passes the macro to the implementation files, which set the corresponding function pointer only under it, and removes an undetected one, so that the availability check disables the algorithms that need it. A flag is absent unless detected. `docs/BACKENDS.md` marks such flags with †. No backend declares one yet: liboqs's seeded ML-DSA key generation will be the first (§21.3, item 19).
 
-At run time, an operation a backend does not implement for a component (such as `keypair_from_seed`) has a NULL function pointer in that backend's tables, and the dispatch returns `PQH_ERR_UNSUPPORTED`. The configure-time check prevents any enabled algorithm from needing such an operation, so this path is a safeguard, not a behaviour users see.
+At run time, an operation a backend does not implement for a component (such as `keypair_from_seed` or `pk_from_sk`) has a NULL function pointer in that backend's tables, and the dispatch returns `PQH_ERR_UNSUPPORTED`. The configure-time check prevents any enabled algorithm from needing such an operation, so this path is a safeguard, not a behaviour users see.
 
 `VARLEN_SIG` has only the algorithm level. It describes pqhybrid's canonical encoding of the component (§7.2), which every backend must produce whatever its native format (e.g. a backend producing raw `r ‖ s` ECDSA signatures converts them to DER), so it cannot vary between backends.
 
@@ -686,6 +692,7 @@ typedef struct {
     PQH_STATUS (*keypair)(const void *h, uint8_t *pk, uint8_t *sk);
     PQH_STATUS (*keypair_from_seed)(const void *h, uint8_t *pk, uint8_t *sk,
                                     const uint8_t *seed);              /* NULL if not implemented */
+    PQH_STATUS (*pk_from_sk)(const void *h, uint8_t *pk, const uint8_t *sk); /* NULL if not implemented */
     PQH_STATUS (*encaps)(const void *h, uint8_t *ct, uint8_t *ss, const uint8_t *pk);
     PQH_STATUS (*decaps)(const void *h, uint8_t *ss, const uint8_t *ct, const uint8_t *sk);
     const void *h;                                                      /* backend-specific data */
@@ -696,6 +703,7 @@ typedef struct {
     PQH_STATUS (*keypair)(const void *h, uint8_t *pk, uint8_t *sk);
     PQH_STATUS (*keypair_from_seed)(const void *h, uint8_t *pk, uint8_t *sk,
                                     const uint8_t *seed);              /* NULL if not implemented */
+    PQH_STATUS (*pk_from_sk)(const void *h, uint8_t *pk, const uint8_t *sk); /* NULL if not implemented */
     PQH_STATUS (*sign)(const void *h, uint8_t *sig, size_t *sig_len,
                        const uint8_t *m, size_t mlen,
                        const uint8_t *ctx, size_t ctxlen, const uint8_t *sk);
@@ -771,7 +779,7 @@ PQH_STATUS pqh_comp_sig_sign(PQH_SIG_COMP_ID id, uint8_t *sig, size_t *sig_len,
 }
 ```
 
-`keypair_from_seed` checks for a NULL pointer and returns `PQH_ERR_UNSUPPORTED` (§7.3.2). Component-level rules, such as rejecting a non-empty context for components without `CTX_STR`, are applied by each backend's entry functions and checked by the conformance tests.
+`keypair_from_seed` and `pk_from_sk` check for a NULL pointer and returns `PQH_ERR_UNSUPPORTED` (§7.3.2). Component-level rules, such as rejecting a non-empty context for components without `CTX_STR`, are applied by each backend's entry functions and checked by the conformance tests.
 
 **Interop tests.** With `PQH_TEST_INTEROP`, entries of a non-selected backend that is linked anyway (e.g. OpenSSL's ML-KEM and ML-DSA when liboqs is the PQ backend) are compiled too; tests call them directly. They are never reachable through the tables.
 
@@ -1030,7 +1038,7 @@ PQH_SPEC_ALG("MLDSA87-ECDSA-P384-SHA512", ML_DSA_87, ECDSA_P384_SHA384,
 - `PQH_PARAM(name, type[, UNIQUE])`: `BYTES` or `HASH`; `UNIQUE` values must differ across all algorithms of the construction (domain separators).
 - `PQH_SPEC_ALG(name, slots…, params…)`: one per algorithm of the spec; `NONE` for an empty optional slot; byte strings as string literals or `HEX("…")`.
 
-Flags are written by their short names (`CTX_STR`, `SEED_KEYGEN`, `VARLEN_SIG`) in both `components.def` and `construction.def`; the X-macros expand them to the same `PQH_COMP_F_*` constants, so a slot requirement and a component property are the same value, compared directly.
+Flags are written by their short names (`CTX_STR`, `PK_FROM_SK`, `SEED_KEYGEN`, `VARLEN_SIG`) in both `components.def` and `construction.def`; the X-macros expand them to the same `PQH_COMP_F_*` constants, so a slot requirement and a component property are the same value, compared directly.
 
 The construction's header also provides the size rules and a check macro, invoked in every generated `variant.c` with the algorithm's component IDs, which turns slot constraints into C11 `_Static_assert`s over the constant macros generated from `components.def` (`PQH_COMP_ROLE_<ID>`, `PQH_COMP_FAMILY_<ID>`, `PQH_COMP_FLAGS_<ID>`). An algorithm that violates a constraint does not compile, and the error message names the constraint.
 

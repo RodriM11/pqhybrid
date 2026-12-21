@@ -109,7 +109,8 @@ PQH_MAYBE_UNUSED static PQH_STATUS oqs_kem_decaps(const void *h, uint8_t *ss, co
     };                                                                                             \
     PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_##oqs;                               \
     const PQH_COMP_KEM_IMPL pqh_pq_liboqs_##oqs = {                                                \
-        oqs_kem_keypair, oqs_kem_keypair_from_seed, oqs_kem_encaps, oqs_kem_decaps, &oqs_##oqs,    \
+        oqs_kem_keypair, oqs_kem_keypair_from_seed, NULL, oqs_kem_encaps, oqs_kem_decaps,          \
+        &oqs_##oqs,                                                                                \
     };
 #define PQH_LIBOQS_KEM_NO_SEED(id, oqs, text)                                                      \
     static const LIBOQS_KEM oqs_##oqs = {                                                          \
@@ -117,7 +118,7 @@ PQH_MAYBE_UNUSED static PQH_STATUS oqs_kem_decaps(const void *h, uint8_t *ss, co
     };                                                                                             \
     PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_##oqs;                               \
     const PQH_COMP_KEM_IMPL pqh_pq_liboqs_##oqs = {                                                \
-        oqs_kem_keypair, NULL, oqs_kem_encaps, oqs_kem_decaps, &oqs_##oqs,                         \
+        oqs_kem_keypair, NULL, NULL, oqs_kem_encaps, oqs_kem_decaps, &oqs_##oqs,                   \
     };
 
 #if (defined(PQH_INTEROP_PQ) || defined(PQH_COMP_ENABLED_ML_KEM_512)) &&                           \

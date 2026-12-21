@@ -16,11 +16,11 @@ Each role is served by exactly one backend, selected at configure time; the back
 
 | Component | liboqs | OpenSSL |
 |---|---|---|
-| X25519 | — | yes (SEED_KEYGEN) |
-| X448 | — | yes (SEED_KEYGEN) |
-| ECDH-P256 | — | yes (SEED_KEYGEN) |
-| ECDH-P384 | — | yes (SEED_KEYGEN) |
-| Ed25519 | — | yes (SEED_KEYGEN) |
+| X25519 | — | yes (PK_FROM_SK) |
+| X448 | — | yes (PK_FROM_SK) |
+| ECDH-P256 | — | yes (PK_FROM_SK) |
+| ECDH-P384 | — | yes (PK_FROM_SK) |
+| Ed25519 | — | yes (PK_FROM_SK) |
 | ECDSA-P256-SHA256 | — | yes |
 | ECDSA-P384-SHA384 | — | yes |
 
@@ -147,6 +147,10 @@ Minimum version: 3.5.0.
   operation with `EVP_PKEY_fromdata()`, which applies OpenSSL's FIPS 203 / 204 key checks:
   a rejected peer key is logged at DEBUG, an unusable own key at ERROR. ML-DSA signing is
   hedged.
+- **Public key of a private key** (`PK_FROM_SK`). X25519, X448 and Ed25519: the raw private key
+  is imported and OpenSSL returns its public key. ECDH: Q = d·G with `EC_POINT_mul()` and a
+  constant-time scalar, since importing an EC private key with `EVP_PKEY_fromdata()` does not
+  compute the public key.
 - **Validation.** EC public keys and ciphertexts must be uncompressed SEC1 points on the curve;
   EC private keys must be in [1, n−1]. OpenSSL rejects an all-zero X25519/X448 output, so a
   small-order peer point makes encapsulation or decapsulation fail. ECDSA verification accepts

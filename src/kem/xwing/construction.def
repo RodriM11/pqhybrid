@@ -8,7 +8,7 @@ PQH_CONSTRUCTION(xwing, KEM, "draft-connolly-cfrg-xwing-kem", "11",   0)
 
 /*       name       type role       family required flags  presence */
 PQH_SLOT(pq,        KEM, PQ,        MLKEM, SEED_KEYGEN,    REQUIRED)
-PQH_SLOT(classical, KEM, CLASSICAL, XDH,   SEED_KEYGEN,    REQUIRED)
+PQH_SLOT(classical, KEM, CLASSICAL, XDH,   PK_FROM_SK,     REQUIRED)
 
 /* Spec algorithm table: name, pq, classical */
 PQH_SPEC_ALG("X-Wing", ML_KEM_768, X25519)

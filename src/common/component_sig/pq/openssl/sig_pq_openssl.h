@@ -36,6 +36,7 @@ typedef struct {
     const PQH_COMP_SIG_IMPL pqh_pq_openssl_##lower = {                                             \
         pqh_openssl_pq_sig_keypair,                                                                \
         pqh_openssl_pq_sig_keypair_from_seed,                                                      \
+        NULL,                                                                                      \
         pqh_openssl_pq_sig_sign,                                                                   \
         pqh_openssl_pq_sig_verify,                                                                 \
         &params_##lower,                                                                           \

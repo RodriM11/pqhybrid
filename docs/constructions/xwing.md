@@ -18,12 +18,13 @@ A general-purpose PQ/T hybrid KEM of ML-KEM-768 and X25519, with a 32-byte secre
 | Slot | Type | Role | Family | Required flags | Presence |
 |---|---|---|---|---|---|
 | `pq` | KEM | PQ | MLKEM (ML-KEM-768) | `SEED_KEYGEN` | required |
-| `classical` | KEM | classical | XDH (X25519) | `SEED_KEYGEN` | required |
+| `classical` | KEM | classical | XDH (X25519) | `PK_FROM_SK` | required |
 
 ## Encodings
 
 All values are defined by the spec. The secret key is a 32-byte seed: SHAKE256(seed, 96) gives
-the ML-KEM-768 seed d ‖ z (bytes 0–63) and the X25519 private key sk_X (bytes 64–95).
+the ML-KEM-768 seed d ‖ z (bytes 0–63), from which ML-KEM.KeyGen_internal generates the ML-KEM
+key pair, and the X25519 private key sk_X (bytes 64–95), whose public key is X25519(sk_X, 9).
 
 | Value | Layout |
 |---|---|

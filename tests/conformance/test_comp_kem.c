@@ -2,8 +2,9 @@
 
 /* Conformance of every KEM component in the build, whatever its backend (docs/DESIGN.md,
  * sections 7.3 and 15.2): sizes against the metadata, round trips, fresh randomness, seed key
- * generation exactly when SEED_KEYGEN is set and implemented, tampered ciphertexts, argument
- * checks and the behaviour before PQH_init(). */
+ * generation exactly when SEED_KEYGEN is set and implemented, the public key of a private key
+ * exactly when PK_FROM_SK is set and implemented, tampered ciphertexts, argument checks and the
+ * behaviour before PQH_init(). */
 
 #include <string.h>
 
@@ -72,7 +73,7 @@ static void test_component(PQH_KEM_COMP_ID id) {
         CHECK_EQ_INT(ret, PQH_SUCCESS);
         CHECK_EQ_INT(pqh_comp_kem_keypair_from_seed(id, pk2, sk2, seed), PQH_SUCCESS);
         CHECK(memcmp(pk, pk2, m->pk_len) == 0 && memcmp(sk, sk2, m->sk_len) == 0);
-        seed[1] ^= 1; /* not seed[0]: XDH clamping clears its low bits (RFC 7748) */
+        seed[0] ^= 1;
         CHECK_EQ_INT(pqh_comp_kem_keypair_from_seed(id, pk2, sk2, seed), PQH_SUCCESS);
         CHECK(memcmp(pk, pk2, m->pk_len) != 0);
         CHECK_EQ_INT(pqh_comp_kem_encaps(id, ct, ss, pk), PQH_SUCCESS);
@@ -82,6 +83,21 @@ static void test_component(PQH_KEM_COMP_ID id) {
     } else {
         CHECK_EQ_INT(ret, PQH_ERR_UNSUPPORTED);
         CHECK(impl->keypair_from_seed == NULL);
+    }
+
+    /* public key of a private key: that of the key pair, and offered exactly by the components
+     * whose standard defines it (when the backend implements it) */
+    CHECK_EQ_INT(pqh_comp_kem_keypair(id, pk, sk), PQH_SUCCESS);
+    memset(pk2, 0, m->pk_len);
+    ret = pqh_comp_kem_pk_from_sk(id, pk2, sk);
+    if ((m->flags & PQH_COMP_F_PK_FROM_SK) && impl->pk_from_sk != NULL) {
+        CHECK_EQ_INT(ret, PQH_SUCCESS);
+        CHECK(memcmp(pk, pk2, m->pk_len) == 0);
+        CHECK_EQ_INT(pqh_comp_kem_pk_from_sk(id, NULL, sk), PQH_ERR_INVALID_ARG);
+        CHECK_EQ_INT(pqh_comp_kem_pk_from_sk(id, pk2, NULL), PQH_ERR_INVALID_ARG);
+    } else {
+        CHECK_EQ_INT(ret, PQH_ERR_UNSUPPORTED);
+        CHECK(impl->pk_from_sk == NULL);
     }
 
     /* arguments */

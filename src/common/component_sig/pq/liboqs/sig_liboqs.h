@@ -43,8 +43,10 @@ typedef struct {
         OQS_SIG_##oqs##_verify_with_ctx_str,                                                       \
     };                                                                                             \
     PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_##lower;                             \
-    const PQH_COMP_SIG_IMPL pqh_pq_liboqs_##lower = {                                              \
-        pqh_liboqs_sig_keypair, NULL, pqh_liboqs_sig_sign, pqh_liboqs_sig_verify, &oqs_##oqs,      \
+    const PQH_COMP_SIG_IMPL pqh_pq_liboqs_##lower =                                                \
+        {                                                                                          \
+            pqh_liboqs_sig_keypair, NULL,       NULL, pqh_liboqs_sig_sign,                         \
+            pqh_liboqs_sig_verify,  &oqs_##oqs,                                                    \
     };
 
 /**

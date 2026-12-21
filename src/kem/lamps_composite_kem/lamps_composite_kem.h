@@ -9,8 +9,8 @@
  *        public key
  *   ss = SHA3-256(mlkemSS || tradSS || tradCT || tradPK || Label)
  *
- * Decapsulation needs tradPK, which sk does not carry: it is recomputed from tradSK with the
- * classical component's seed key generation (the seed being the private key). */
+ * Decapsulation needs tradPK, which sk does not carry: the classical component computes it from
+ * tradSK (pk_from_sk). */
 
 #ifndef PQH_LAMPS_COMPOSITE_KEM_H
 #define PQH_LAMPS_COMPOSITE_KEM_H
@@ -51,10 +51,9 @@ typedef struct {
                        PQH_COMP_SEED_LEN_##pq == PQH_LAMPS_COMPOSITE_KEM_SEED_LEN,                 \
                    "lamps_composite_kem: pq must be ML-KEM with seed key generation");             \
     _Static_assert(PQH_COMP_ROLE_##classical == PQH_ROLE_CLASSICAL &&                              \
-                       (PQH_COMP_FLAGS_##classical & PQH_COMP_F_SEED_KEYGEN) &&                    \
-                       PQH_COMP_SEED_LEN_##classical == PQH_COMP_SK_LEN_##classical,               \
-                   "lamps_composite_kem: classical must derive its public key from its private "   \
-                   "key (seed key generation with the private key as seed)")
+                       (PQH_COMP_FLAGS_##classical & PQH_COMP_F_PK_FROM_SK),                       \
+                   "lamps_composite_kem: classical must compute its public key from its private "  \
+                   "key")
 
 /**
  * Generates a key pair (section 3.1): a random ML-KEM seed, and a fresh traditional key pair.

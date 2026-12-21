@@ -14,6 +14,7 @@ typedef enum { PQH_ROLE_CLASSICAL, PQH_ROLE_PQ } PQH_ROLE;
 #define PQH_COMP_F_SEED_KEYGEN 0x1u /* standard defines key generation from a seed */
 #define PQH_COMP_F_CTX_STR     0x2u /* signature component accepts context strings natively */
 #define PQH_COMP_F_VARLEN_SIG  0x4u /* signature length varies between sig_min_len and max */
+#define PQH_COMP_F_PK_FROM_SK  0x8u /* the public key can be computed from the private key */
 
 #include "comp_ids.h"
 

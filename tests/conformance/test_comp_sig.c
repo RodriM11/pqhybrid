@@ -3,7 +3,8 @@
 /* Conformance of every signature component in the build, whatever its backend
  * (docs/DESIGN.md, sections 7.3 and 15.2): sizes against the metadata, round trips over several
  * message lengths, rejection of tampered messages, signatures and keys, the context-string
- * rules, seed key generation, argument checks and the behaviour before PQH_init().
+ * rules, seed key generation, the public key of a private key, argument checks and the behaviour
+ * before PQH_init().
  *
  * Usage: test_comp_sig [component name]. With a name, only that component is tested (CTest runs
  * one test per component, see tests/CMakeLists.txt); a component not in the build is skipped
@@ -110,6 +111,20 @@ static void test_component(PQH_SIG_COMP_ID id) {
     } else {
         CHECK_EQ_INT(ret, PQH_ERR_UNSUPPORTED);
         CHECK(impl->keypair_from_seed == NULL);
+    }
+
+    /* public key of a private key */
+    CHECK_EQ_INT(pqh_comp_sig_keypair(id, pk, sk), PQH_SUCCESS);
+    memset(pk2, 0, m->pk_len);
+    ret = pqh_comp_sig_pk_from_sk(id, pk2, sk);
+    if ((m->flags & PQH_COMP_F_PK_FROM_SK) && impl->pk_from_sk != NULL) {
+        CHECK_EQ_INT(ret, PQH_SUCCESS);
+        CHECK(memcmp(pk, pk2, m->pk_len) == 0);
+        CHECK_EQ_INT(pqh_comp_sig_pk_from_sk(id, NULL, sk), PQH_ERR_INVALID_ARG);
+        CHECK_EQ_INT(pqh_comp_sig_pk_from_sk(id, pk2, NULL), PQH_ERR_INVALID_ARG);
+    } else {
+        CHECK_EQ_INT(ret, PQH_ERR_UNSUPPORTED);
+        CHECK(impl->pk_from_sk == NULL);
     }
 
     /* arguments */

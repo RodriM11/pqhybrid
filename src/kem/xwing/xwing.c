@@ -20,8 +20,9 @@ static const uint8_t xwing_label[6] = {0x5c, 0x2e, 0x2f, 0x2f, 0x5e, 0x5c};
 #define X_LEN    32
 
 /**
- * Expands the seed (expandDecapsulationKey): SHAKE256(seed, 96) gives the ML-KEM-768 seed d || z
- * and the X25519 private key, from which both key pairs are derived.
+ * Expands the seed (expandDecapsulationKey): SHAKE256(seed, 96) gives the ML-KEM-768 seed d || z,
+ * from which the ML-KEM key pair is generated, and the X25519 private key sk_X, whose public key
+ * is X25519(sk_X, 9).
  *
  * @param p the algorithm's components
  * @param seed secret key, 32 bytes
@@ -40,7 +41,10 @@ static PQH_STATUS expand(const PQH_XWING_PARAMS *p, const uint8_t *seed, uint8_t
         ret = pqh_comp_kem_keypair_from_seed(p->pq, pk_m, sk_m, expanded);
     }
     if (ret == PQH_SUCCESS) {
-        ret = pqh_comp_kem_keypair_from_seed(p->classical, pk_x, sk_x, expanded + 64);
+        for (size_t i = 0; i < X_LEN; i++) {
+            sk_x[i] = expanded[64 + i];
+        }
+        ret = pqh_comp_kem_pk_from_sk(p->classical, pk_x, sk_x);
     }
     PQH_MEM_cleanse(expanded, sizeof(expanded));
     return ret;

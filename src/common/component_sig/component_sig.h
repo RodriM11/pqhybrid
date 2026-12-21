@@ -16,6 +16,7 @@
 typedef struct {
     PQH_STATUS (*keypair)(const void *h, uint8_t *pk, uint8_t *sk);
     PQH_STATUS (*keypair_from_seed)(const void *h, uint8_t *pk, uint8_t *sk, const uint8_t *seed);
+    PQH_STATUS (*pk_from_sk)(const void *h, uint8_t *pk, const uint8_t *sk);
     /* clang-format 18 mislays multi-line function-pointer members */
     /* clang-format off */
     PQH_STATUS (*sign)(const void *h, uint8_t *sig, size_t *sig_len, const uint8_t *m,
@@ -60,6 +61,20 @@ PQH_INTERNAL PQH_STATUS pqh_comp_sig_keypair(PQH_SIG_COMP_ID id, uint8_t *pk, ui
  */
 PQH_INTERNAL PQH_STATUS pqh_comp_sig_keypair_from_seed(PQH_SIG_COMP_ID id, uint8_t *pk, uint8_t *sk,
                                                        const uint8_t *seed);
+
+/**
+ * Computes the public key of a component's private key (PK_FROM_SK), e.g. Q = d * G for ECDH.
+ * This is not key generation: the private key is given, and only the public key is derived.
+ *
+ * @param id component identifier
+ * @param[out] pk public key, pk_len bytes of the component's metadata
+ * @param sk private key, sk_len bytes
+ * @return PQH_SUCCESS; PQH_ERR_UNSUPPORTED for a component not in this build or whose backend
+ * does not implement it; PQH_ERR_INVALID_ARG for a NULL buffer; PQH_ERR_NOT_INIT before
+ * PQH_init(); PQH_ERROR for an invalid private key (e.g. an ECDH scalar outside [1, n-1]) or if
+ * the backend fails.
+ */
+PQH_INTERNAL PQH_STATUS pqh_comp_sig_pk_from_sk(PQH_SIG_COMP_ID id, uint8_t *pk, const uint8_t *sk);
 
 /**
  * Signs a message with a component. On failure, sig is cleansed (sig_max_len bytes) and *sig_len

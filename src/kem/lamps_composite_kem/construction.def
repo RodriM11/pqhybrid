@@ -10,7 +10,7 @@ PQH_CONSTRUCTION(lamps_composite_kem, KEM, "draft-ietf-lamps-pq-composite-kem", 
 
 /*       name       type role       family required flags  presence */
 PQH_SLOT(pq,        KEM, PQ,        MLKEM, SEED_KEYGEN,    REQUIRED)
-PQH_SLOT(classical, KEM, CLASSICAL, ANY,   SEED_KEYGEN,    REQUIRED)
+PQH_SLOT(classical, KEM, CLASSICAL, ANY,   PK_FROM_SK,     REQUIRED)
 
 /*        name   type   */
 PQH_PARAM(label, BYTES, UNIQUE)

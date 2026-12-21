@@ -34,8 +34,8 @@ typedef struct {
                    "xwing: pq must be ML-KEM-768 with seed key generation");                       \
     _Static_assert(PQH_COMP_FAMILY_##classical == PQH_FAMILY_XDH &&                                \
                        PQH_COMP_PK_LEN_##classical == 32 &&                                        \
-                       (PQH_COMP_FLAGS_##classical & PQH_COMP_F_SEED_KEYGEN),                      \
-                   "xwing: classical must be X25519 with seed key generation")
+                       (PQH_COMP_FLAGS_##classical & PQH_COMP_F_PK_FROM_SK),                       \
+                   "xwing: classical must be X25519 with public key computation")
 
 /**
  * Generates a key pair (GenerateKeyPair): a random 32-byte seed and its public key.

@@ -139,7 +139,7 @@ static PQH_STATUS ecdsa_verify(const void *h, const uint8_t *m, size_t mlen, con
 static const ECDSA ecdsa_p256_sha256 = {&pqh_openssl_curve_p256, PQH_OSSL_MD_SHA256};
 PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_classical_openssl_ecdsa_p256_sha256;
 const PQH_COMP_SIG_IMPL pqh_classical_openssl_ecdsa_p256_sha256 = {
-    ecdsa_keypair, NULL, ecdsa_sign, ecdsa_verify, &ecdsa_p256_sha256,
+    ecdsa_keypair, NULL, NULL, ecdsa_sign, ecdsa_verify, &ecdsa_p256_sha256,
 };
 #endif
 
@@ -147,7 +147,7 @@ const PQH_COMP_SIG_IMPL pqh_classical_openssl_ecdsa_p256_sha256 = {
 static const ECDSA ecdsa_p384_sha384 = {&pqh_openssl_curve_p384, PQH_OSSL_MD_SHA384};
 PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_classical_openssl_ecdsa_p384_sha384;
 const PQH_COMP_SIG_IMPL pqh_classical_openssl_ecdsa_p384_sha384 = {
-    ecdsa_keypair, NULL, ecdsa_sign, ecdsa_verify, &ecdsa_p384_sha384,
+    ecdsa_keypair, NULL, NULL, ecdsa_sign, ecdsa_verify, &ecdsa_p384_sha384,
 };
 #endif
 

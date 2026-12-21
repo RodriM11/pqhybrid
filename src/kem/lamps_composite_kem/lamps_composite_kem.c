@@ -203,7 +203,7 @@ PQH_STATUS pqh_lamps_composite_kem_decaps(const PQH_LAMPS_COMPOSITE_KEM_PARAMS *
                                           const uint8_t *ct, const uint8_t *sk) {
     const PQH_KEM_COMP_META *m = pqh_kem_comp_meta(p->pq);
     uint8_t pk_m[MLKEM_PK_MAX], sk_m[MLKEM_SK_MAX];
-    uint8_t raw_t[TRAD_MAX], sk_t[TRAD_MAX], pk_t[TRAD_MAX], ss_m[32], ss_t[TRAD_MAX];
+    uint8_t raw_t[TRAD_MAX], pk_t[TRAD_MAX], ss_m[32], ss_t[TRAD_MAX];
     PQH_STATUS ret = trad_sk_decode(p->classical, raw_t, sk + PQH_LAMPS_COMPOSITE_KEM_SEED_LEN);
 
     if (ret != PQH_SUCCESS) {
@@ -214,20 +214,19 @@ PQH_STATUS pqh_lamps_composite_kem_decaps(const PQH_LAMPS_COMPOSITE_KEM_PARAMS *
         ret = pqh_comp_kem_keypair_from_seed(p->pq, pk_m, sk_m, sk);
     }
     if (ret == PQH_SUCCESS) {
-        ret = pqh_comp_kem_keypair_from_seed(p->classical, pk_t, sk_t, raw_t);
+        ret = pqh_comp_kem_pk_from_sk(p->classical, pk_t, raw_t);
     }
     if (ret == PQH_SUCCESS) {
         ret = pqh_comp_kem_decaps(p->pq, ss_m, ct, sk_m);
     }
     if (ret == PQH_SUCCESS) {
-        ret = pqh_comp_kem_decaps(p->classical, ss_t, ct + m->ct_len, sk_t);
+        ret = pqh_comp_kem_decaps(p->classical, ss_t, ct + m->ct_len, raw_t);
     }
     if (ret == PQH_SUCCESS) {
         ret = combine(p, ss, ss_m, ss_t, ct + m->ct_len, pk_t);
     }
     PQH_MEM_cleanse(sk_m, sizeof(sk_m));
     PQH_MEM_cleanse(raw_t, sizeof(raw_t));
-    PQH_MEM_cleanse(sk_t, sizeof(sk_t));
     PQH_MEM_cleanse(ss_m, sizeof(ss_m));
     PQH_MEM_cleanse(ss_t, sizeof(ss_t));
     if (ret != PQH_SUCCESS) {

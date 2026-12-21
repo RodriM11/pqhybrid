@@ -52,9 +52,8 @@ static void xdh_rfc7748(PQH_KEM_COMP_ID id, const char *alice_sk, const char *al
     unhex(a, alice_sk);
     unhex(b, alice_pk);
     unhex(c, shared);
-    CHECK_EQ_INT(pqh_comp_kem_keypair_from_seed(id, out, out2, a), PQH_SUCCESS);
-    CHECK(memcmp(out, b, m->pk_len) == 0);  /* public key derived from the private key */
-    CHECK(memcmp(out2, a, m->sk_len) == 0); /* the seed is the private key */
+    CHECK_EQ_INT(pqh_comp_kem_pk_from_sk(id, out, a), PQH_SUCCESS);
+    CHECK(memcmp(out, b, m->pk_len) == 0); /* public key computed from the private key */
     unhex(d, bob_pk);
     CHECK_EQ_INT(pqh_comp_kem_decaps(id, out, d, a), PQH_SUCCESS); /* Alice */
     CHECK(memcmp(out, c, m->ss_len) == 0);
@@ -128,7 +127,7 @@ static void test_ed25519(void) {
         unhex(b, v[i][1]);
         mlen = unhex(c, v[i][2]);
         unhex(d, v[i][3]);
-        CHECK_EQ_INT(pqh_comp_sig_keypair_from_seed(PQH_COMP_ED25519, out, out2, a), PQH_SUCCESS);
+        CHECK_EQ_INT(pqh_comp_sig_pk_from_sk(PQH_COMP_ED25519, out, a), PQH_SUCCESS);
         CHECK(memcmp(out, b, 32) == 0);
         CHECK_EQ_INT(pqh_comp_sig_sign(PQH_COMP_ED25519, out, &sig_len, c, mlen, NULL, 0, a),
                      PQH_SUCCESS);
@@ -149,9 +148,9 @@ static const char *const order_p384 =
 /**
  * Checks the EC encodings and validation rules of one curve, shared by its ECDH and ECDSA
  * components: uncompressed points, rejection of compressed, infinity and off-curve points,
- * private scalars 0 and n rejected, 1 and n - 1 accepted, and ECDH seed key generation (the seed is
- * the private scalar) giving the public key of OpenSSL's key generation. Skipped if either
- * component is not in the build.
+ * private scalars 0 and n rejected, 1 and n - 1 accepted, and the ECDH public key of a private
+ * scalar (Q = d * G) equal to that of OpenSSL's key generation. Skipped if either component is
+ * not in the build.
  *
  * @param kem the curve's ECDH component
  * @param sig the curve's ECDSA component
@@ -199,19 +198,18 @@ static void ec_rules(PQH_KEM_COMP_ID kem, PQH_SIG_COMP_ID sig, const char *order
     CHECK_EQ_INT(pqh_comp_sig_sign(sig, out, &sig_len, msg, 1, NULL, 0, d), PQH_SUCCESS);
     CHECK_EQ_INT(out[0], 0x30); /* DER SEQUENCE */
 
-    /* seed key generation: the public key of a generated key pair is recovered from its private
-     * scalar; 1 gives the generator, whose x-coordinate is the shared secret with scalar 1; 0 and n
-     * are rejected */
-    CHECK_EQ_INT(pqh_comp_kem_keypair_from_seed(kem, d, out2, b), PQH_SUCCESS);
-    CHECK(memcmp(d, a, m->pk_len) == 0 && memcmp(out2, b, n_len) == 0);
+    /* public key of a private scalar: that of a generated key pair; 1 gives the generator, whose
+     * x-coordinate is the shared secret with scalar 1; 0 and n are rejected */
+    CHECK_EQ_INT(pqh_comp_kem_pk_from_sk(kem, d, b), PQH_SUCCESS);
+    CHECK(memcmp(d, a, m->pk_len) == 0);
     memset(c, 0, n_len);
     c[n_len - 1] = 1;
-    CHECK_EQ_INT(pqh_comp_kem_keypair_from_seed(kem, d, out2, c), PQH_SUCCESS);
+    CHECK_EQ_INT(pqh_comp_kem_pk_from_sk(kem, d, c), PQH_SUCCESS);
     CHECK_EQ_INT(pqh_comp_kem_decaps(kem, out, d, c), PQH_SUCCESS);
     CHECK(memcmp(out, d + 1, n_len) == 0);
     memset(c, 0, n_len);
-    CHECK_EQ_INT(pqh_comp_kem_keypair_from_seed(kem, d, out2, c), PQH_ERROR);
-    CHECK_EQ_INT(pqh_comp_kem_keypair_from_seed(kem, d, out2, n), PQH_ERROR);
+    CHECK_EQ_INT(pqh_comp_kem_pk_from_sk(kem, d, c), PQH_ERROR);
+    CHECK_EQ_INT(pqh_comp_kem_pk_from_sk(kem, d, n), PQH_ERROR);
 }
 
 int main(void) {

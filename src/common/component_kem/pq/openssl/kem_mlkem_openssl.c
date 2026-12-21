@@ -140,7 +140,7 @@ static PQH_STATUS mlkem_decaps(const void *h, uint8_t *ss, const uint8_t *ct, co
 static const MLKEM ml_kem_512 = {"ML-KEM-512", 800, 1632, 768};
 PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_512;
 const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_512 = {
-    mlkem_keypair, mlkem_keypair_from_seed, mlkem_encaps, mlkem_decaps, &ml_kem_512,
+    mlkem_keypair, mlkem_keypair_from_seed, NULL, mlkem_encaps, mlkem_decaps, &ml_kem_512,
 };
 #endif
 
@@ -148,7 +148,7 @@ const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_512 = {
 static const MLKEM ml_kem_768 = {"ML-KEM-768", 1184, 2400, 1088};
 PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_768;
 const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_768 = {
-    mlkem_keypair, mlkem_keypair_from_seed, mlkem_encaps, mlkem_decaps, &ml_kem_768,
+    mlkem_keypair, mlkem_keypair_from_seed, NULL, mlkem_encaps, mlkem_decaps, &ml_kem_768,
 };
 #endif
 
@@ -156,7 +156,7 @@ const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_768 = {
 static const MLKEM ml_kem_1024 = {"ML-KEM-1024", 1568, 3168, 1568};
 PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_1024;
 const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_1024 = {
-    mlkem_keypair, mlkem_keypair_from_seed, mlkem_encaps, mlkem_decaps, &ml_kem_1024,
+    mlkem_keypair, mlkem_keypair_from_seed, NULL, mlkem_encaps, mlkem_decaps, &ml_kem_1024,
 };
 #endif
 

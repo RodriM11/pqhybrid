@@ -18,11 +18,10 @@ result is a single KEM with a 32-byte shared secret, a drop-in replacement for M
 | Slot | Type | Role | Family | Required flags | Presence |
 |---|---|---|---|---|---|
 | `pq` | KEM | PQ | MLKEM | `SEED_KEYGEN` | required |
-| `classical` | KEM | classical | any | `SEED_KEYGEN` | required |
+| `classical` | KEM | classical | any | `PK_FROM_SK` | required |
 
-The classical slot needs seed key generation in which the seed is the private key itself, so
-that decapsulation can recompute the traditional public key (see Combiner). X25519, X448 and
-ECDH P-256/P-384 provide it.
+The classical slot needs the public key of a private key, so that decapsulation can recompute
+the traditional public key (see Combiner). X25519, X448 and ECDH P-256/P-384 provide it.
 
 ## Encodings
 
@@ -49,8 +48,8 @@ The ECPrivateKey framing is fixed for a given curve, so every length is fixed.
 ## Combiner
 
 ss = SHA3-256(mlkemSS ‖ tradSS ‖ tradCT ‖ tradPK ‖ Label), with the algorithm's Label (section
-3.4). The private key does not carry tradPK. Decapsulation recomputes it from tradSK with the
-classical component's seed key generation (for ECDH, Q = d·G), and expands the ML-KEM seed with
+3.4). The private key does not carry tradPK. Decapsulation recomputes it from tradSK (for ECDH, Q = d·G;
+for XDH, the X25519 or X448 function of tradSK and the base point), and expands the ML-KEM seed with
 ML-KEM.KeyGen_internal.
 
 ## Per-algorithm parameters

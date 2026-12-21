@@ -25,7 +25,7 @@ A fixture tree contains invented inputs, defined as strings at the top of this f
 
   COMPONENTS            seven components covering every case the generator distinguishes:
                         KEM and signature components, PQ and classical roles, several families,
-                        components with and without SEED_KEYGEN, with CTX_STR, and two
+                        components with and without SEED_KEYGEN, with PK_FROM_SK and CTX_STR, and two
                         variable-length (VARLEN_SIG) signature components.
   KEM_CONSTRUCTION      "test_kem": two required slots (pq, which requires SEED_KEYGEN, and
                         classical), a UNIQUE byte-string parameter `label`, definitions allowed,
@@ -90,7 +90,7 @@ import generate  # noqa: E402
 COMPONENTS = """
 PQH_KEM_COMPONENT(PQ_A, "PQ-A", PQ, FAMA, 10, 20, 30, 32, 64, SEED_KEYGEN)
 PQH_KEM_COMPONENT(PQ_B, "PQ-B", PQ, FAMB, 11, 21, 31, 32, 0, 0)
-PQH_KEM_COMPONENT(CL_X, "CL-X", CLASSICAL, XDH, 32, 32, 32, 32, 32, SEED_KEYGEN)
+PQH_KEM_COMPONENT(CL_X, "CL-X", CLASSICAL, XDH, 32, 32, 32, 32, 0, PK_FROM_SK)
 PQH_KEM_COMPONENT(CL_E, "CL-E", CLASSICAL, ECDH, 65, 32, 65, 32, 0, 0)
 PQH_SIG_COMPONENT(PQ_S, "PQ-S", PQ, MLDSA, 100, 32, 200, 200, 32, SEED_KEYGEN | CTX_STR)
 PQH_SIG_COMPONENT(CL_S, "CL-S", CLASSICAL, ECDSA, 65, 32, 8, 72, 0, VARLEN_SIG)
