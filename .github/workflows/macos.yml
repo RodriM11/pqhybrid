@@ -3,10 +3,15 @@
 
 name: macOS
 
+# macOS minutes count ten times for private repositories: macOS runs after merges to main, weekly
+# and on demand (Actions > macOS > Run workflow), not on every pull request push.
 on:
-  pull_request:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,11 +32,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15]
-        cc: [clang]
-        shared: ["OFF", "ON"]
-        threads: [auto]
-        logging: ["OFF", "ON"]
+        include:
+          - {os: macos-15, cc: clang, shared: "OFF", threads: auto, logging: "ON"}
+          - {os: macos-15, cc: clang, shared: "ON", threads: auto, logging: "OFF"}
     steps:
       - name: Install dependencies
         run: brew install ninja && python3 -m pip install --break-system-packages pyyaml
