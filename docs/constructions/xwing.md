@@ -69,9 +69,19 @@ seed, which costs one ML-KEM key generation and one X25519 scalar multiplication
 
 ## Deviations and limitations
 
-- An all-zero X25519 output (a small-order point) is an error. The spec computes it without a
-  check, and would combine an all-zero ss_X. Honest key pairs never produce one. pqhybrid's
-  X25519 component rejects it everywhere (RFC 7748, section 6.1).
+- **All-zero X25519 output (deliberate).** The spec computes ss_X = X25519(sk_X, ct_X) (and,
+  at encapsulation, X25519(sk_E, pk_X)) without checking the result, and combines it even when
+  it is all zero. That happens only for a small-order `ct_X` or `pk_X`. pqhybrid returns
+  `PQH_ERROR` instead (DESIGN.md, section 7.2; RFC 7748, section 6.1).
+  - Interoperability: unaffected for honestly generated keys and ciphertexts, which never
+    produce an all-zero output. All the spec's test vectors pass.
+  - Difference: for a small-order `ct_X`, a spec-following implementation returns a shared
+    secret derived with ss_X = 0 and pqhybrid returns an error. For a small-order `pk_X`,
+    encapsulation fails instead of succeeding.
+  - Security: the check depends only on the public `ct_X` or `pk_X`, so the error reveals
+    nothing about sk_X or the ML-KEM key. ML-KEM's implicit rejection does not change. The spec
+    does not rely on the check, since the combiner also hashes ss_M; pqhybrid keeps it so that
+    its X25519 component behaves the same in every construction.
 - There is no derandomised encapsulation (eseed), so the vectors' ciphertexts cannot be
   reproduced, only decapsulated.
 

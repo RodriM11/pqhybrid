@@ -91,8 +91,18 @@ decapsulation expands the ML-KEM seed and recomputes the traditional public key.
 
 - Algorithms with RSA-OAEP, brainpool curves or P-521 are in the spec table but cannot be
   selected: pqhybrid has no such components yet.
-- An all-zero X25519/X448 output is an error, as everywhere in pqhybrid (RFC 7748, section 6.1).
-  The spec does not mention the check.
+- **All-zero X25519/X448 output (deliberate).** The spec does not check the result of
+  X25519/X448, and would combine an all-zero tradSS. That happens only for a small-order tradCT
+  (decapsulation) or tradPK (encapsulation). pqhybrid returns `PQH_ERROR` instead, as for all
+  XDH uses (DESIGN.md, section 7.2; RFC 7748, section 6.1).
+  - Interoperability: unaffected for honestly generated keys and ciphertexts, which never
+    produce an all-zero output. All the spec's test vectors pass.
+  - Difference: where a spec-following implementation returns a shared secret derived with
+    tradSS = 0, pqhybrid returns an error.
+  - Security: the check depends only on the public tradCT or tradPK, so the error reveals
+    nothing about tradSK or the ML-KEM key, and ML-KEM's implicit rejection does not change.
+  - ECDH components are not affected: an invalid point never reaches the computation, because
+    point validation rejects it (see Input validation).
 - There is no derandomised encapsulation, so the vectors' ciphertexts cannot be reproduced, only
   decapsulated.
 

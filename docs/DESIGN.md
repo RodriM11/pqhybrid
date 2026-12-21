@@ -616,6 +616,8 @@ HQC parameter sets are named HQC-1, HQC-3 and HQC-5 (security categories 1, 3 an
 
 Classical key agreement is exposed as a KEM: encapsulation generates an ephemeral key pair, the ciphertext is the ephemeral public key, and the shared secret is the DH output.
 
+**All-zero X25519/X448 outputs.** X25519(k, P) and X448(k, P) are all zero exactly when P is a small-order point (the clamped scalar is a multiple of the cofactor). RFC 7748 §6.1 allows implementations to check for this and abort. The XDH components always do: encapsulation to a small-order public key and decapsulation of a small-order ciphertext return `PQH_ERROR`. OpenSSL applies this check unconditionally, and the component does not undo it. Key pairs and ciphertexts produced honestly never give an all-zero output. Whether a point is small-order depends only on that public value, so the error reveals nothing about a private key. Every construction inherits the check. For the TLS hybrids it is what the protocol requires (RFC 8446 §7.4.2). X-Wing and the LAMPS composite KEM compute the DH output without the check, and would combine the all-zero value; their security does not need it, since the combiner also hashes the ML-KEM secret. pqhybrid deliberately keeps the error there too, so that the classical component rejects the same inputs in every construction. Each construction document records this under its deviations.
+
 ### 7.3 Uniform component API
 
 ```c
