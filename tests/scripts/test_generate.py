@@ -88,7 +88,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import generate  # noqa: E402
 
 COMPONENTS = """
-PQH_KEM_COMPONENT(PQ_A, "PQ-A", PQ, FAMA, 10, 20, 30, 32, 64, SEED_KEYGEN)
+PQH_KEM_COMPONENT(PQ_A, "PQ-A", PQ, FAMA, 10, 20, 30, 32, 64, SEED_KEYGEN | C2PRI)
 PQH_KEM_COMPONENT(PQ_B, "PQ-B", PQ, FAMB, 11, 21, 31, 32, 0, 0)
 PQH_KEM_COMPONENT(CL_X, "CL-X", CLASSICAL, XDH, 32, 32, 32, 32, 0, PK_FROM_SK)
 PQH_KEM_COMPONENT(CL_E, "CL-E", CLASSICAL, ECDH, 65, 32, 65, 32, 0, 0)
@@ -104,6 +104,20 @@ PQH_SLOT(classical, KEM, CLASSICAL, ANY, 0, REQUIRED)
 PQH_PARAM(label, BYTES, UNIQUE)
 PQH_SPEC_ALG("TESTKEM-A-X", PQ_A, CL_X, "LABEL-A-X")
 PQH_SPEC_ALG("TESTKEM-A-E", PQ_A, CL_E, HEX("00ff"))
+"""
+
+# A construction whose parameters choose its behaviour: a CHOICE `mode` whose SEED value requires
+# SEED_KEYGEN from the pq slot, a CHOICE `combiner` whose C2PRI value requires the C2PRI property,
+# and a SUFFIX_FREE label. No spec table: algorithms are defined.
+CHOICE_CONSTRUCTION = """
+PQH_CONSTRUCTION(test_choice, KEM, "choice-spec", "12", DEFINITIONS_ALLOWED)
+PQH_SLOT(pq, KEM, PQ, ANY, 0, REQUIRED)
+PQH_SLOT(classical, KEM, CLASSICAL, ANY, PK_FROM_SK, REQUIRED)
+PQH_PARAM(label, BYTES, SUFFIX_FREE)
+PQH_PARAM(combiner, CHOICE, UNIVERSAL|C2PRI)
+PQH_PARAM(mode, CHOICE, SEED|EXPANDED)
+PQH_PARAM_REQUIRES(mode, SEED, pq, SEED_KEYGEN)
+PQH_PARAM_REQUIRES(combiner, C2PRI, pq, C2PRI)
 """
 
 CONCAT_CONSTRUCTION = """
@@ -156,7 +170,7 @@ void pqh_test_kem_layout(const PQH_TEST_KEM_PARAMS *p, PQH_KEM_VALUE value, PQH_
 """
 
 # Fixture inputs a Tree can contain; tests pass a subset to omit some of them.
-ALL_STAGES = ("components", "kem", "concat", "sig", "backend")
+ALL_STAGES = ("components", "kem", "concat", "sig", "choice", "backend")
 
 
 class Tree:
@@ -185,6 +199,8 @@ class Tree:
             self.write("src/kem/test_concat/construction.def", CONCAT_CONSTRUCTION)
         if "sig" in stages:
             self.write("src/sig/test_sig/construction.def", SIG_CONSTRUCTION)
+        if "choice" in stages:
+            self.write("src/kem/test_choice/construction.def", CHOICE_CONSTRUCTION)
         if "backend" in stages:
             self.write("src/common/backend/testbe.def", backend)
         self.write("algorithms.yml", textwrap.dedent(algorithms))
@@ -577,6 +593,84 @@ class GeneratorTest(unittest.TestCase):
         self.assertError("kem: {}\n", "its standard does not define it",
                          backend=BACKEND.replace("PQH_BACKEND_KEM_IMPL(classical, CL_X, 0)",
                                                  "PQH_BACKEND_KEM_IMPL(pq, PQ_B, SEED_KEYGEN)"))
+
+    # --- CHOICE parameters, parameter-implied flags, suffix-free labels -----------------------
+
+    CHOICE_ALGS = """
+        kem:
+          test_choice:
+            - name: CHOICE-A-SEED-C2
+              components: [PQ_A, CL_X]
+              label: "lab:A-SEED"
+              combiner: C2PRI
+              mode: SEED
+            - name: CHOICE-B-EXP-UNI
+              components: [PQ_B, CL_X]
+              label: "lab:B-EXP"
+              combiner: UNIVERSAL
+              mode: EXPANDED
+    """
+
+    def test_choice_parameters(self):
+        """CHOICE values become the construction's enumerators and follow the slots in the size
+        and check macros; parameter-implied flags reach CMake, except properties such as C2PRI."""
+        t = self.tree(self.CHOICE_ALGS)
+        self.assertEqual(t.run(), 0)
+        v = t.read("src/kem/test_choice/choice_a_seed_c2/variant.c")
+        self.assertIn(".combiner = PQH_TEST_CHOICE_COMBINER_C2PRI,", v)
+        self.assertIn(".mode = PQH_TEST_CHOICE_MODE_SEED,", v)
+        self.assertIn("PQH_TEST_CHOICE_CHECK(PQ_A, CL_X, C2PRI, SEED);", v)
+        self.assertIn("PQH_TEST_CHOICE_SK_LEN(PQ_A, CL_X, C2PRI, SEED)", v)
+        cm = t.read("cmake/alg_support_generated.cmake")
+        self.assertIn('set(PQH_ALG_SK_LEN_KEM_test_choice_choice_a_seed_c2 '
+                      '"PQH_TEST_CHOICE_SK_LEN(PQ_A, CL_X, C2PRI, SEED)")', cm)
+        self.assertIn("set(PQH_ALG_REQUIRED_FLAGS_KEM_test_choice_choice_a_seed_c2_PQ_A "
+                      "SEED_KEYGEN)\n", cm)
+        self.assertNotIn("PQH_ALG_REQUIRED_FLAGS_KEM_test_choice_choice_b_exp_uni_PQ_B", cm)
+        self.assertIn("set(PQH_ALG_REQUIRED_FLAGS_KEM_test_choice_choice_b_exp_uni_CL_X "
+                      "PK_FROM_SK)", cm)
+
+    def test_choice_unknown_value(self):
+        """A CHOICE value must be one of those the construction lists."""
+        self.assertError(self.CHOICE_ALGS.replace("mode: EXPANDED", "mode: BOTH"),
+                         "'BOTH' is not one of ['SEED', 'EXPANDED']")
+
+    def test_param_implied_flags(self):
+        """A parameter value can require flags of a slot: SEED needs SEED_KEYGEN, C2PRI the C2PRI
+        property."""
+        self.assertError(self.CHOICE_ALGS.replace("mode: EXPANDED", "mode: SEED"),
+                         "slot 'pq' requires ['SEED_KEYGEN'], which 'PQ_B' does not have")
+        self.assertError(self.CHOICE_ALGS.replace("combiner: UNIVERSAL", "combiner: C2PRI"),
+                         "slot 'pq' requires ['C2PRI'], which 'PQ_B' does not have")
+
+    def test_suffix_free_labels(self):
+        """A SUFFIX_FREE label may not be a suffix of another (which also rules out duplicates)."""
+        self.assertError(self.CHOICE_ALGS.replace('"lab:B-EXP"', '"xlab:A-SEED"'),
+                         "the label of 'CHOICE-A-SEED-C2' is a suffix of that of "
+                         "'CHOICE-B-EXP-UNI'")
+
+    def test_property_flags(self):
+        """C2PRI is a property of PQ KEM algorithms: backends do not declare it, and classical
+        components cannot have it."""
+        self.assertError("kem: {}\n", "state a property of the algorithm",
+                         backend=BACKEND.replace("PQH_BACKEND_KEM_IMPL(pq, PQ_A, SEED_KEYGEN)",
+                                                 "PQH_BACKEND_KEM_IMPL(pq, PQ_A, C2PRI)"))
+        self.assertError("kem: {}\n", "C2PRI applies to PQ KEM components only",
+                         components='PQH_KEM_COMPONENT(Z, "Z", CLASSICAL, F, 1, 1, 1, 1, 0, C2PRI)\n',
+                         stages=("components",))
+
+    def test_param_requires_validation(self):
+        """PQH_PARAM_REQUIRES names a CHOICE parameter, one of its values and a slot."""
+        for bad, msg in (("PQH_PARAM_REQUIRES(label, SEED, pq, SEED_KEYGEN)", "not a CHOICE"),
+                         ("PQH_PARAM_REQUIRES(mode, FAST, pq, SEED_KEYGEN)", "not a value of"),
+                         ("PQH_PARAM_REQUIRES(mode, SEED, nope, SEED_KEYGEN)", "unknown slot")):
+            t = self.tree("kem: {}\n")
+            t.write("src/kem/test_choice/construction.def",
+                    CHOICE_CONSTRUCTION.replace("PQH_PARAM_REQUIRES(mode, SEED, pq, SEED_KEYGEN)",
+                                                bad))
+            with self.assertRaises(generate.GenError) as cm:
+                generate.outputs(t.root)
+            self.assertIn(msg, str(cm.exception))
 
     def test_component_consistency(self):
         """SEED_KEYGEN and the seed length must agree in components.def."""
