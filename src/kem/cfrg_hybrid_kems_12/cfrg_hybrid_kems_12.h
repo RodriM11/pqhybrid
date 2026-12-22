@@ -15,7 +15,7 @@
 #ifndef PQH_CFRG_HYBRID_KEMS_12_H
 #define PQH_CFRG_HYBRID_KEMS_12_H
 
-#include "../common/random_scalar.h"
+#include "random_scalar.h"
 #include "../kem_internal.h"
 
 typedef enum {

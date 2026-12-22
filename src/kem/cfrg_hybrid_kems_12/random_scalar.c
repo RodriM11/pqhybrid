@@ -6,7 +6,7 @@
 
 #include "random_scalar.h"
 
-#include "common/ec/ec_scalar.h"
+#include "common/components/ec_scalar.h"
 #include "common/symmetric/symmetric.h"
 
 /* Prefix of the SHAKE256 input; the component's name follows. */

@@ -28,10 +28,10 @@
 #include "../common/rsp.h"
 #include "../common/test.h"
 #include "common/component_kem/component_kem.h"
-#include "common/ec/ec_scalar.h"
+#include "common/components/ec_scalar.h"
 #include "common/symmetric/digest/sha3.h"
 #include "kem/cfrg_hybrid_kems_12/cfrg_hybrid_kems_12.h"
-#include "kem/common/random_scalar.h"
+#include "kem/cfrg_hybrid_kems_12/random_scalar.h"
 
 #define MAX 16384
 
