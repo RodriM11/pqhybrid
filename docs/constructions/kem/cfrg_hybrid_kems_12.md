@@ -21,7 +21,7 @@ names are pqhybrid's: `<PQ>-<group>-<framework>`.
 | Slot | Type | Role | Family | Required flags | Presence |
 |---|---|---|---|---|---|
 | `pq` | KEM | PQ | any | `SEED_KEYGEN` with the seed format; `C2PRI` with the C2PRI combiner | required |
-| `classical` | KEM | classical | XDH or ECDH (X25519, X448, P-256, P-384) | `PK_FROM_SK` | required |
+| `classical` | KEM | classical | XDH or ECDH (X25519, X448, P-256, P-384) | `PK_FROM_SK`, `ENCAPS_DERAND` | required |
 
 ## Encodings
 
@@ -195,6 +195,27 @@ The draft fixes neither (sections 4.3 and 4.4). pqhybrid uses SHA-3 for both, as
   the binding properties of every algorithm here at 128 bits. A higher bound would need a longer
   shared secret than the draft's Nss.
 
+### The two combiners
+
+The draft defines two combiners over the KDF (section 5.1.3). UG uses the first and CG the second:
+
+```text
+UniversalCombiner(ss_PQ, ss_T, ct_PQ, ct_T, ek_PQ, ek_T, label)
+    = KDF(ss_PQ ‖ ss_T ‖ ct_PQ ‖ ct_T ‖ ek_PQ ‖ ek_T ‖ label)
+
+C2PRICombiner(ss_PQ, ss_T, ct_T, ek_T, label)
+    = KDF(ss_PQ ‖ ss_T ‖ ct_T ‖ ek_T ‖ label)
+```
+
+- **UniversalCombiner** hashes both components' ciphertexts and encapsulation keys, and asks
+  nothing of the PQ KEM beyond IND-CCA. The hybrid is IND-CCA against a quantum attacker if
+  KEM_PQ is IND-CCA, and against a classical attacker if SDH holds in the group (sections 6.2.1
+  and 6.4.1), with the KDF modelled as a random oracle.
+- **C2PRICombiner** leaves out ct_PQ and ek_PQ. Against a classical attacker, the hybrid's
+  security then also needs KEM_PQ to be ciphertext second-preimage resistant (C2PRI, sections
+  6.1.2 and 6.2.1), which is why CG requires the `C2PRI` flag. In exchange, every encapsulation
+  and decapsulation hashes ct_PQ and ek_PQ less: 2272 bytes for ML-KEM-768, 21,658 for HQC-5.
+
 ### Key generation
 
 Seed format: the seed is expanded into both component keys (expandDecapsKeyG, section 5.1.1):
@@ -229,9 +250,10 @@ decapsulation:  ss_PQ = KEM_PQ.Decaps(dk_PQ, ct_PQ)
                 ss_T = dk_T·ct_T
 ```
 
-ss_T is computed by the classical component's decapsulation with sk_E as the private key and
-ek_T as the peer value, so ek_T is validated as a ciphertext would be (see Input validation).
-The shared secret is SHA3-256 over the combiner's inputs, in this order:
+ct_T and ss_T come from the classical component's derandomised encapsulation to ek_T, with
+sk_E as its randomness (`encaps_derand`, which for XDH and ECDH takes the ephemeral private key
+as its coins). RandomScalar draws only sk_E; the component computes ct_T.
+The shared secret is the algorithm's combiner, SHA3-256 over these inputs in this order:
 
 ```text
                                    UG (universal)   CG (C2PRI)
