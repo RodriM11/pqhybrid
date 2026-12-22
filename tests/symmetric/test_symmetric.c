@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /* Symmetric layer (docs/DESIGN.md, sections 8 and 15.2): known answers for every primitive,
- * incremental hashing and squeezing against the one-shot results, HKDF output limits, KMAC key
- * limits, and argument checks. */
+ * incremental hashing and squeezing against the one-shot results, incremental HMAC against the
+ * known answers, HKDF output limits, KMAC key limits, and argument checks. */
 
 #include <string.h>
 
@@ -140,8 +140,38 @@ static void test_xofs(void) {
     CHECK_EQ_INT(pqh_shake128(NULL, 0, NULL, 0), PQH_SUCCESS);
 }
 
-/* HMAC known answers (RFC 4231, HMAC-SHA3) and an empty key. */
+/**
+ * Computes an HMAC incrementally, with the data fed in pieces of a given size.
+ *
+ * @param h hash identifier
+ * @param key key
+ * @param key_len key length
+ * @param data data
+ * @param len data length
+ * @param step piece size, at least 1
+ * @param[out] mac the MAC
+ * @return The first status that is not PQH_SUCCESS, or PQH_SUCCESS.
+ */
+static PQH_STATUS hmac_incremental(PQH_HASH_ID h, const uint8_t *key, size_t key_len,
+                                   const uint8_t *data, size_t len, size_t step, uint8_t *mac) {
+    pqh_hmac_ctx ctx;
+    PQH_STATUS ret = pqh_hmac_init(&ctx, h, key, key_len);
+
+    for (size_t off = 0; ret == PQH_SUCCESS && off < len; off += step) {
+        ret = pqh_hmac_update(&ctx, data + off, len - off < step ? len - off : step);
+    }
+    if (ret == PQH_SUCCESS) {
+        return pqh_hmac_final(&ctx, mac);
+    }
+    pqh_hmac_release(&ctx);
+    return ret;
+}
+
+/* HMAC known answers (RFC 4231, HMAC-SHA3), one-shot and incremental with several piece sizes,
+ * and an empty key. */
 static void test_hmac(void) {
+    static const size_t steps[] = {1, 7, 64, 1000};
+
     for (size_t i = 0; i < N(hmac_vectors); i++) {
         const HMAC_VECTOR *v = &hmac_vectors[i];
         size_t klen = unhex(buf_a, v->key), dlen = unhex(buf_b, v->data);
@@ -150,6 +180,12 @@ static void test_hmac(void) {
         memset(out, 0, sizeof(out));
         CHECK_EQ_INT(pqh_hmac(v->hash, buf_a, klen, buf_b, dlen, out), PQH_SUCCESS);
         CHECK(memcmp(out, exp_, mlen) == 0);
+        for (size_t s = 0; s < N(steps); s++) {
+            memset(out, 0, sizeof(out));
+            CHECK_EQ_INT(hmac_incremental(v->hash, buf_a, klen, buf_b, dlen, steps[s], out),
+                         PQH_SUCCESS);
+            CHECK(memcmp(out, exp_, mlen) == 0);
+        }
     }
     /* an empty key is valid */
     CHECK_EQ_INT(pqh_hmac(PQH_HASH_SHA256, NULL, 0, NULL, 0, out), PQH_SUCCESS);
@@ -219,6 +255,7 @@ static void test_kmac(void) {
 static void test_arguments(void) {
     pqh_sha2_ctx c2;
     pqh_sha3_ctx c3;
+    pqh_hmac_ctx ch;
 
     CHECK_EQ_INT(pqh_sha256(NULL, buf_a, 1), PQH_ERR_INVALID_ARG);
     CHECK_EQ_INT(pqh_sha256(out, NULL, 1), PQH_ERR_INVALID_ARG);
@@ -241,6 +278,20 @@ static void test_arguments(void) {
     pqh_sha3_release(&c3);
     pqh_sha3_release(&c3);
     CHECK_EQ_INT(pqh_sha3_update(&c3, buf_a, 1), PQH_ERR_INVALID_ARG);
+
+    /* incremental HMAC: arguments, released contexts, and final without output releasing */
+    CHECK_EQ_INT(pqh_hmac_init(NULL, PQH_HASH_SHA256, buf_a, 1), PQH_ERR_INVALID_ARG);
+    CHECK_EQ_INT(pqh_hmac_init(&ch, PQH_HASH__COUNT, buf_a, 1), PQH_ERR_INVALID_ARG);
+    CHECK(ch.state == NULL);
+    CHECK_EQ_INT(pqh_hmac_init(&ch, PQH_HASH_SHA256, NULL, 1), PQH_ERR_INVALID_ARG);
+    CHECK_EQ_INT(pqh_hmac_init(&ch, PQH_HASH_SHA256, NULL, 0), PQH_SUCCESS);
+    CHECK_EQ_INT(pqh_hmac_update(&ch, NULL, 1), PQH_ERR_INVALID_ARG);
+    CHECK_EQ_INT(pqh_hmac_final(&ch, NULL), PQH_ERR_INVALID_ARG);
+    CHECK(ch.state == NULL);
+    CHECK_EQ_INT(pqh_hmac_update(&ch, buf_a, 1), PQH_ERR_INVALID_ARG);
+    CHECK_EQ_INT(pqh_hmac_final(&ch, out), PQH_ERR_INVALID_ARG);
+    pqh_hmac_release(&ch);
+    pqh_hmac_release(NULL);
 }
 
 /* Every primitive returns PQH_ERR_NOT_INIT before PQH_init(). */
@@ -256,6 +307,11 @@ static void test_requires_init(void) {
     CHECK_EQ_INT(pqh_shake256_init(&c3), PQH_ERR_NOT_INIT);
     CHECK(c3.state == NULL);
     CHECK_EQ_INT(pqh_hmac(PQH_HASH_SHA256, buf_a, 1, buf_a, 1, out), PQH_ERR_NOT_INIT);
+    {
+        pqh_hmac_ctx ch;
+        CHECK_EQ_INT(pqh_hmac_init(&ch, PQH_HASH_SHA256, buf_a, 1), PQH_ERR_NOT_INIT);
+        CHECK(ch.state == NULL);
+    }
     CHECK_EQ_INT(pqh_hkdf_extract(PQH_HASH_SHA256, buf_a, 1, buf_a, 1, out), PQH_ERR_NOT_INIT);
     CHECK_EQ_INT(pqh_kmac(PQH_KMAC_128, buf_a, 32, buf_a, 1, NULL, 0, out, 32), PQH_ERR_NOT_INIT);
 }

@@ -2,9 +2,10 @@
 
 /* ECDSA on NIST P-256 with SHA-256 and P-384 with SHA-384 through OpenSSL (docs/DESIGN.md,
  * sections 7.2 and 7.4). Public keys are SEC1 uncompressed points, private keys fixed-length
- * big-endian scalars in [1, n-1], signatures DER-encoded (r, s). The message is hashed by the
- * component. Nonces come from the DRBG of pqhybrid's library context. OpenSSL accepts only the
- * canonical DER encoding of a signature. */
+ * big-endian scalars in [1, n-1], signatures DER-encoded (r, s). Key generation and the public key
+ * of a private scalar (pk_from_sk) are the EC key operations shared with ECDH (openssl_helpers.h).
+ * The message is hashed by the component. Nonces come from the DRBG of pqhybrid's library context.
+ * OpenSSL accepts only the canonical DER encoding of a signature. */
 
 #include "../../../backend/openssl_helpers.h"
 #include "../../component_sig.h"
@@ -12,29 +13,11 @@
 /* Compiled only when one of its components is in the build. */
 #if defined(PQH_COMP_ENABLED_ECDSA_P256_SHA256) || defined(PQH_COMP_ENABLED_ECDSA_P384_SHA384)
 
+/* The curve first (PQH_OSSL_EC_COMP), for the shared EC key operations. */
 typedef struct {
-    const PQH_OSSL_CURVE *curve;
+    PQH_OSSL_EC_COMP ec;
     PQH_OSSL_MD md;
 } ECDSA;
-
-/**
- * Generates a key pair.
- *
- * @param h the ECDSA parameters (curve and digest)
- * @param[out] pk SEC1 uncompressed public point, 1 + 2 * len bytes
- * @param[out] sk private scalar, len bytes, big-endian
- * @return PQH_SUCCESS, or PQH_ERROR if OpenSSL fails.
- */
-static PQH_STATUS ecdsa_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
-    const ECDSA *e = h;
-
-    pqh_openssl_err_mark();
-    if (pqh_openssl_ec_keygen(e->curve, pk, sk, NULL) != PQH_SUCCESS) {
-        return PQH_OPENSSL_FAIL("key generation");
-    }
-    pqh_openssl_err_pop();
-    return PQH_SUCCESS;
-}
 
 /**
  * Hashes a message with the component's digest and signs it; the nonce comes from the DRBG of
@@ -64,7 +47,7 @@ static PQH_STATUS ecdsa_sign(const void *h, uint8_t *sig, size_t *sig_len, const
         return PQH_ERR_UNSUPPORTED;
     }
     pqh_openssl_err_mark();
-    key = pqh_openssl_ec_private(e->curve, sk);
+    key = pqh_openssl_ec_private(e->ec.curve, sk);
     if (key == NULL) {
         return PQH_OPENSSL_FAIL("private key import");
     }
@@ -112,7 +95,7 @@ static PQH_STATUS ecdsa_verify(const void *h, const uint8_t *m, size_t mlen, con
         return PQH_ERR_UNSUPPORTED;
     }
     pqh_openssl_err_mark();
-    key = pqh_openssl_ec_public(e->curve, pk);
+    key = pqh_openssl_ec_public(e->ec.curve, pk);
     if (key == NULL) {
         PQH_OPENSSL_REJECT("public key import");
         return PQH_ERR_VERIFY;
@@ -136,18 +119,20 @@ static PQH_STATUS ecdsa_verify(const void *h, const uint8_t *m, size_t mlen, con
 }
 
 #if defined(PQH_COMP_ENABLED_ECDSA_P256_SHA256)
-static const ECDSA ecdsa_p256_sha256 = {&pqh_openssl_curve_p256, PQH_OSSL_MD_SHA256};
+static const ECDSA ecdsa_p256_sha256 = {{&pqh_openssl_curve_p256}, PQH_OSSL_MD_SHA256};
 PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_classical_openssl_ecdsa_p256_sha256;
 const PQH_COMP_SIG_IMPL pqh_classical_openssl_ecdsa_p256_sha256 = {
-    ecdsa_keypair, NULL, ecdsa_sign, ecdsa_verify, &ecdsa_p256_sha256,
+    pqh_openssl_ec_comp_keypair, NULL, pqh_openssl_ec_comp_pk_from_sk, ecdsa_sign, ecdsa_verify,
+    &ecdsa_p256_sha256,
 };
 #endif
 
 #if defined(PQH_COMP_ENABLED_ECDSA_P384_SHA384)
-static const ECDSA ecdsa_p384_sha384 = {&pqh_openssl_curve_p384, PQH_OSSL_MD_SHA384};
+static const ECDSA ecdsa_p384_sha384 = {{&pqh_openssl_curve_p384}, PQH_OSSL_MD_SHA384};
 PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_classical_openssl_ecdsa_p384_sha384;
 const PQH_COMP_SIG_IMPL pqh_classical_openssl_ecdsa_p384_sha384 = {
-    ecdsa_keypair, NULL, ecdsa_sign, ecdsa_verify, &ecdsa_p384_sha384,
+    pqh_openssl_ec_comp_keypair, NULL, pqh_openssl_ec_comp_pk_from_sk, ecdsa_sign, ecdsa_verify,
+    &ecdsa_p384_sha384,
 };
 #endif
 

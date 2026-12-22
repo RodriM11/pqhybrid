@@ -20,7 +20,9 @@ add_library(pqhybrid_obj OBJECT
     common/symmetric/kdf/kmac.c
     ${PQH_BACKEND_SOURCES}
     kem/kem.c
+    kem/kem_layout.c
     kem/kem_table.c
+    kem/key_combiners/key_combiners.c
     sig/sig.c
     sig/sig_table.c)
 

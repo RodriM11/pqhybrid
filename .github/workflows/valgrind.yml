@@ -63,6 +63,10 @@ jobs:
               for f in tests/vectors/components/*/*.rsp; do
                 run "$t" "$f"
               done
+            elif [ "$(basename "$t")" = test_kem_vectors ]; then
+              for f in tests/vectors/kem/*/*.rsp; do
+                run "$t" "$f"
+              done
             else
               run "$t"
             fi

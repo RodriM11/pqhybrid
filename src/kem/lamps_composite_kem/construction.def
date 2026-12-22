@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* Composite ML-KEM, draft-ietf-lamps-pq-composite-kem-24
+ * (docs/constructions/kem/lamps_composite_kem.md): ML-KEM with a traditional KEM, combined with SHA3-256 and a per-algorithm label; the ML-KEM
+ * private key is in seed form. New algorithms may be defined in algorithms.yml, with a label of
+ * their own. */
+
+/*               name                 type spec                                version flags */
+PQH_CONSTRUCTION(lamps_composite_kem, KEM, "draft-ietf-lamps-pq-composite-kem", "24", DEFINITIONS_ALLOWED)
+
+/*       name       type role       family required flags  presence */
+PQH_SLOT(pq,        KEM, PQ,        MLKEM, SEED_KEYGEN,    REQUIRED)
+PQH_SLOT(classical, KEM, CLASSICAL, ANY,   PK_FROM_SK,     REQUIRED)
+
+/*        name   type   */
+PQH_PARAM(label, BYTES, UNIQUE)
+
+/* Spec algorithm table (section 6): name, pq, classical, label. The RSA-OAEP, brainpool and P-521
+ * algorithms use components pqhybrid does not have yet: they are listed, and selecting them
+ * fails until those components exist. */
+PQH_SPEC_ALG("MLKEM768-RSA2048-SHA3-256",           ML_KEM_768,  RSA_OAEP_2048,        "MLKEM768-RSAOAEP2048")
+PQH_SPEC_ALG("MLKEM768-RSA3072-SHA3-256",           ML_KEM_768,  RSA_OAEP_3072,        "MLKEM768-RSAOAEP3072")
+PQH_SPEC_ALG("MLKEM768-RSA4096-SHA3-256",           ML_KEM_768,  RSA_OAEP_4096,        "MLKEM768-RSAOAEP4096")
+PQH_SPEC_ALG("MLKEM768-X25519-SHA3-256",            ML_KEM_768,  X25519,               HEX("5c2e2f2f5e5c"))
+PQH_SPEC_ALG("MLKEM768-ECDH-P256-SHA3-256",         ML_KEM_768,  ECDH_P256,            "MLKEM768-P256")
+PQH_SPEC_ALG("MLKEM768-ECDH-P384-SHA3-256",         ML_KEM_768,  ECDH_P384,            "MLKEM768-P384")
+PQH_SPEC_ALG("MLKEM768-ECDH-brainpoolP256r1-SHA3-256", ML_KEM_768, ECDH_BRAINPOOLP256R1, "MLKEM768-BP256")
+PQH_SPEC_ALG("MLKEM1024-RSA3072-SHA3-256",          ML_KEM_1024, RSA_OAEP_3072,        "MLKEM1024-RSAOAEP3072")
+PQH_SPEC_ALG("MLKEM1024-ECDH-P384-SHA3-256",        ML_KEM_1024, ECDH_P384,            "MLKEM1024-P384")
+PQH_SPEC_ALG("MLKEM1024-ECDH-brainpoolP384r1-SHA3-256", ML_KEM_1024, ECDH_BRAINPOOLP384R1, "MLKEM1024-BP384")
+PQH_SPEC_ALG("MLKEM1024-X448-SHA3-256",             ML_KEM_1024, X448,                 "MLKEM1024-X448")
+PQH_SPEC_ALG("MLKEM1024-ECDH-P521-SHA3-256",        ML_KEM_1024, ECDH_P521,            "MLKEM1024-P521")

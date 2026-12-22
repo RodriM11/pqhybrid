@@ -6,6 +6,8 @@
 
 #include <openssl/core_names.h>
 #include <openssl/crypto.h>
+#include <openssl/bn.h>
+#include <openssl/ec.h>
 #include <openssl/err.h>
 #include <openssl/kdf.h>
 #include <openssl/params.h>
@@ -246,8 +248,8 @@ static const uint8_t order_p384[48] = {
     0x58, 0x1a, 0x0d, 0xb2, 0x48, 0xb0, 0xa7, 0x7a, 0xec, 0xec, 0x19, 0x6a, 0xcc, 0xc5, 0x29, 0x73,
 };
 
-const PQH_OSSL_CURVE pqh_openssl_curve_p256 = {"P-256", 32, order_p256};
-const PQH_OSSL_CURVE pqh_openssl_curve_p384 = {"P-384", 48, order_p384};
+const PQH_OSSL_CURVE pqh_openssl_curve_p256 = {"P-256", NID_X9_62_prime256v1, 32, order_p256};
+const PQH_OSSL_CURVE pqh_openssl_curve_p384 = {"P-384", NID_secp384r1, 48, order_p384};
 
 /**
  * Whether 0 < d < n, in constant time in d: one pass computes the borrow of d - n and the OR of
@@ -383,6 +385,57 @@ end:
         EVP_PKEY_free(pkey);
     }
     return ret;
+}
+
+/* Component entry: EC key generation (header). */
+PQH_STATUS pqh_openssl_ec_comp_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
+    const PQH_OSSL_EC_COMP *ec = h;
+
+    pqh_openssl_err_mark();
+    if (pqh_openssl_ec_keygen(ec->curve, pk, sk, NULL) != PQH_SUCCESS) {
+        return PQH_OPENSSL_FAIL("EC key generation");
+    }
+    pqh_openssl_err_pop();
+    return PQH_SUCCESS;
+}
+
+/* Component entry: Q = d * G, in constant time in d (header). */
+PQH_STATUS pqh_openssl_ec_comp_pk_from_sk(const void *h, uint8_t *pk, const uint8_t *sk) {
+    const PQH_OSSL_CURVE *curve = ((const PQH_OSSL_EC_COMP *)h)->curve;
+    EC_GROUP *group = NULL;
+    EC_POINT *q = NULL;
+    BIGNUM *d = NULL;
+    BN_CTX *bn = NULL;
+    size_t pk_len = 1 + 2 * curve->len;
+    PQH_STATUS ret = PQH_ERROR;
+
+    pqh_openssl_err_mark();
+    if (!scalar_in_range(sk, curve->order, curve->len)) {
+        return PQH_OPENSSL_FAIL("EC public key computation");
+    }
+    group = EC_GROUP_new_by_curve_name_ex(libctx, NULL, curve->nid);
+    bn = BN_CTX_secure_new_ex(libctx);
+    d = BN_secure_new();
+    if (group == NULL || bn == NULL || d == NULL || BN_bin2bn(sk, (int)curve->len, d) == NULL) {
+        goto end;
+    }
+    BN_set_flags(d, BN_FLG_CONSTTIME);
+    q = EC_POINT_new(group);
+    if (q == NULL || !EC_POINT_mul(group, q, d, NULL, NULL, bn) ||
+        EC_POINT_point2oct(group, q, POINT_CONVERSION_UNCOMPRESSED, pk, pk_len, bn) != pk_len) {
+        goto end;
+    }
+    ret = PQH_SUCCESS;
+end:
+    BN_clear_free(d);
+    EC_POINT_free(q);
+    BN_CTX_free(bn);
+    EC_GROUP_free(group);
+    if (ret != PQH_SUCCESS) {
+        return PQH_OPENSSL_FAIL("EC public key computation");
+    }
+    pqh_openssl_err_pop();
+    return PQH_SUCCESS;
 }
 
 /* Generates a raw-key pair (X25519, X448, Ed25519) and exports both keys (header). */

@@ -25,7 +25,7 @@ A fixture tree contains invented inputs, defined as strings at the top of this f
 
   COMPONENTS            seven components covering every case the generator distinguishes:
                         KEM and signature components, PQ and classical roles, several families,
-                        components with and without SEED_KEYGEN, with CTX_STR, and two
+                        components with and without SEED_KEYGEN, with PK_FROM_SK and CTX_STR, and two
                         variable-length (VARLEN_SIG) signature components.
   KEM_CONSTRUCTION      "test_kem": two required slots (pq, which requires SEED_KEYGEN, and
                         classical), a UNIQUE byte-string parameter `label`, definitions allowed,
@@ -90,7 +90,7 @@ import generate  # noqa: E402
 COMPONENTS = """
 PQH_KEM_COMPONENT(PQ_A, "PQ-A", PQ, FAMA, 10, 20, 30, 32, 64, SEED_KEYGEN)
 PQH_KEM_COMPONENT(PQ_B, "PQ-B", PQ, FAMB, 11, 21, 31, 32, 0, 0)
-PQH_KEM_COMPONENT(CL_X, "CL-X", CLASSICAL, XDH, 32, 32, 32, 32, 32, SEED_KEYGEN)
+PQH_KEM_COMPONENT(CL_X, "CL-X", CLASSICAL, XDH, 32, 32, 32, 32, 0, PK_FROM_SK)
 PQH_KEM_COMPONENT(CL_E, "CL-E", CLASSICAL, ECDH, 65, 32, 65, 32, 0, 0)
 PQH_SIG_COMPONENT(PQ_S, "PQ-S", PQ, MLDSA, 100, 32, 200, 200, 32, SEED_KEYGEN | CTX_STR)
 PQH_SIG_COMPONENT(CL_S, "CL-S", CLASSICAL, ECDSA, 65, 32, 8, 72, 0, VARLEN_SIG)
@@ -137,6 +137,7 @@ PQH_BACKEND_RAND()
 KEM_HEADER = """
 #include <pqhybrid/kem.h>
 #include "common/components/components.h"
+#include "kem/kem_layout.h"
 typedef struct { PQH_KEM_COMP_ID pq; PQH_KEM_COMP_ID classical;
                  const uint8_t *label; size_t label_len; } PQH_TEST_KEM_PARAMS;
 PQH_STATUS pqh_test_kem_keypair(const PQH_TEST_KEM_PARAMS *p, uint8_t *pk, uint8_t *sk);
@@ -144,6 +145,7 @@ PQH_STATUS pqh_test_kem_encaps(const PQH_TEST_KEM_PARAMS *p, uint8_t *ct, uint8_
                                const uint8_t *pk);
 PQH_STATUS pqh_test_kem_decaps(const PQH_TEST_KEM_PARAMS *p, uint8_t *ss, const uint8_t *ct,
                                const uint8_t *sk);
+void pqh_test_kem_layout(const PQH_TEST_KEM_PARAMS *p, PQH_KEM_VALUE value, PQH_KEM_LAYOUT *out);
 #define PQH_TEST_KEM_CHECK(PQ, CL) \\
     _Static_assert(PQH_COMP_ROLE_##PQ == PQH_ROLE_PQ, "pq slot"); \\
     _Static_assert(PQH_COMP_ROLE_##CL == PQH_ROLE_CLASSICAL, "classical slot")
@@ -301,6 +303,9 @@ class GeneratorTest(unittest.TestCase):
         self.assertIn(".classical = PQH_COMP_CL_X", v)
         self.assertIn("PQH_TEST_KEM_CHECK(PQ_A, CL_X);", v)
         self.assertIn("0x4c, 0x41, 0x42, 0x45, 0x4c", v)  # "LABEL"
+        self.assertIn("    pqh_test_kem_layout(&params, value, out);", v)
+        self.assertIn("pqh_kem_layout_test_kem_testkem_a_x = {&pqh_kem_template_test_kem_testkem_a_x, "
+                      "layout};", v)
         d = t.read("src/kem/test_kem/custom_b_e/variant.c")
         self.assertIn(".standard = 0", d)
         self.assertIn(".pq = PQH_COMP_PQ_A", d)  # assigned by role, whatever the order given
@@ -314,6 +319,8 @@ class GeneratorTest(unittest.TestCase):
         self.assertIn(".length_ctx_str_max = PQH_TEST_SIG_CTX_STR_MAX", s)
         table = t.read("src/kem/kem_table.c")
         self.assertIn("#if defined(PQH_ENABLE_KEM_TEST_KEM_TESTKEM_A_X)", table)
+        self.assertIn("const PQH_KEM_LAYOUT_ENTRY *const pqh_kem_layouts[] = {", table)
+        self.assertIn("    &pqh_kem_layout_test_kem_testkem_a_x,", table)
         cm = t.read("cmake/alg_support_generated.cmake")
         self.assertIn("KEM_test_kem_custom_b_e", cm)
         self.assertIn("set(PQH_ALG_COMPONENTS_KEM_test_kem_custom_b_e PQ_A CL_E)", cm)
@@ -401,7 +408,8 @@ class GeneratorTest(unittest.TestCase):
         with open(os.path.join(cfg, "pqhybrid_config.h"), "w") as f:
             f.write("#define PQH_VERSION_TEXT \"0\"\n#define PQH_ENABLE_KEM_TEST_KEM_TESTKEM_A_X\n")
         # The fixture tree gets the hand-written headers next to its generated comp_ids.h.
-        for rel in ("src/common/internal.h", "src/common/components/components.h"):
+        for rel in ("src/common/internal.h", "src/common/components/components.h",
+                    "src/kem/kem_layout.h"):
             shutil.copy(os.path.join(ROOT, rel), os.path.join(t.root, rel))
         for src in ("src/kem/test_kem/testkem_a_x/variant.c", "src/common/components/comp_ids.c"):
             subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-fsyntax-only",

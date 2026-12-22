@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
 <!--
-Template for docs/constructions/<construction>.md (docs/DESIGN.md, section 19.1).
+Template for docs/constructions/kem/<construction>.md and docs/constructions/sig/<construction>.md
+(docs/DESIGN.md, section 19.1).
 Keep every section; write "None." where a section does not apply.
 The Algorithms section is filled by `pqh_info --markdown` between the markers.
 -->
@@ -24,14 +25,25 @@ keys).
 
 ## Encodings
 
-For each value (public key, secret key, ciphertext or signature, shared secret): a byte layout
-with offset, length and content of each part; the encoding of each component part, with a
-reference to its standard; how variable-length parts are delimited; the wire-order rule; and
-whether the encoding is defined by the spec or **pqhybrid-defined**.
+The byte layouts come first, between the generated markers below: one diagram per algorithm,
+drawn by `scripts/check_constructions.py --pqh-info <pqh_info> --fix` from the construction's
+`pqh_<construction>_layout()`. (KEM constructions; signature constructions get them with the
+first of them.) Introduce them with the wire-order rule and which values are
+defined by the spec or **pqhybrid-defined**.
+
+<!-- BEGIN GENERATED LAYOUTS -->
+<!-- END GENERATED LAYOUTS -->
+
+Then: the encoding of each component part, with a reference to its standard; how variable-length
+parts are delimited; any fixed framing, drawn the same way by hand; and a sentence on how the
+components are combined (side by side, or through the combiner).
 
 ## Combiner
 
-Exact derivation of the shared secret or of the message representative.
+Exact derivation of the shared secret or of the message representative, drawn as a data flow in a
+`text` block: which component values feed the combiner, in which order, with their lengths. Also
+draw any derivation of the component keys from the secret key (seed expansion, recomputed public
+keys). Write "None." with the reason when the values are only concatenated.
 
 ## Per-algorithm parameters
 

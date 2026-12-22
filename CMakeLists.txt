@@ -21,6 +21,13 @@ include(compiler)
 include(backends)
 include(alg_support)
 
+# The size maxima (cmake/maxima.cmake) are evaluated from headers that include the configuration
+# header: a copy without them is written for that evaluation, so that the real header is written
+# once (and unchanged configurations do not rebuild).
+set(PQH_MAXIMA_DEFINES "")
+configure_file(cmake/pqhybrid_config.h.cmake
+               "${PROJECT_BINARY_DIR}/CMakeFiles/pqh_maxima/include/pqhybrid/pqhybrid_config.h")
+include(maxima)
 configure_file(cmake/pqhybrid_config.h.cmake
                "${PROJECT_BINARY_DIR}/include/pqhybrid/pqhybrid_config.h")
 

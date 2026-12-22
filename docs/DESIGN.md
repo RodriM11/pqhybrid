@@ -158,7 +158,8 @@ pqhybrid/
 │   │           └── openssl/  hkdf_openssl.c  kmac_openssl.c
 │   ├── kem/
 │   │   ├── kem.c                                                     PQH_KEM_* implementation
-│   │   ├── kem_table.c                                               generated: templates of the enabled algorithms
+│   │   ├── kem_table.c                                               generated: templates and layouts of the enabled algorithms
+│   │   ├── kem_layout.{h,c}                                          byte layouts of the algorithms (§19.1)
 │   │   ├── lamps_composite_kem/                                      draft-ietf-lamps-pq-composite-kem-24
 │   │   │   ├── construction.def                                      slots, parameters, spec algorithm table (§12.2)
 │   │   │   ├── lamps_composite_kem.{h,c}
@@ -209,10 +210,11 @@ pqhybrid/
 │   ├── DESIGN.md  TODO.md
 │   ├── ALGORITHMS.md                                                 catalogue of constructions and algorithms (generated, §19)
 │   ├── BACKENDS.md                                                   backends available for each role, with what each provides (§19.3)
-│   ├── constructions/
+│   ├── constructions/                                                one document per construction (§19), as in src/
 │   │   ├── TEMPLATE.md
-│   │   ├── lamps_composite_kem.md                                    one document per construction (§19)
-│   │   └── lamps_composite_sig.md  xwing.md  rfc10024.md  tls_mlkem_x448_04.md  tls_hqckem_03.md
+│   │   ├── kem/                                                      lamps_composite_kem.md  xwing.md  rfc10024.md
+│   │   │                                                             tls_mlkem_x448_04.md  tls_hqckem_03.md
+│   │   └── sig/                                                      lamps_composite_sig.md
 │   └── ADDING_AN_ALGORITHM.md  ADDING_A_CONSTRUCTION.md  ADDING_A_BACKEND.md
 ├── .github/workflows/                                                one workflow per concern (§17)
 ├── .github/actions/openssl/                                          OpenSSL >= 3.5 for CI: built and cached (Linux), Homebrew (macOS)
@@ -267,9 +269,7 @@ typedef struct PQH_KEM {
     PQH_STATUS (*encaps)(uint8_t *ct, uint8_t *ss, const uint8_t *pk);
     PQH_STATUS (*decaps)(uint8_t *ss, const uint8_t *ct, const uint8_t *sk);
     /* private */
-    const struct PQH_KEY_COMBINER *key_combiner; /* NULL unless a key combiner is active (§6.4) */
-    uint8_t *domain_sep;                         /* heap copy, only with a key combiner */
-    size_t domain_sep_len;
+    struct PQH_KEY_COMBINER *key_combiner; /* NULL unless a key combiner is active (§6.4) */
 } PQH_KEM;
 
 PQH_KEM   *PQH_KEM_new(const char *method_name);   /* NULL if unknown or not enabled */
@@ -367,7 +367,7 @@ Component encodings are listed in §7.2; `‖` is concatenation, in wire order. 
 
 | Construction | Public key | Secret key | Ciphertext / signature | Shared secret |
 |---|---|---|---|---|
-| `lamps_composite_kem` | ML-KEM ek ‖ classical pk | ML-KEM seed ‖ classical sk, as the spec defines† | ML-KEM ct ‖ classical ct | 32 bytes, SHA3-256 combiner |
+| `lamps_composite_kem` | ML-KEM ek ‖ classical pk | ML-KEM seed d ‖ z (64) ‖ classical sk: raw for X25519/X448, RFC 5915 `ECPrivateKey` (DER, curve OID, no public key) for ECDH | ML-KEM ct ‖ classical ct | 32 bytes, SHA3-256 combiner |
 | `lamps_composite_sig` | ML-DSA pk ‖ classical pk | ML-DSA seed ‖ classical sk, as the spec defines† | ML-DSA sig ‖ classical sig (ECDSA: DER, variable length) | — |
 | `xwing` | ML-KEM-768 ek (1184) ‖ X25519 pk (32) | 32-byte seed | ML-KEM-768 ct (1088) ‖ X25519 ct (32) | 32 bytes, SHA3-256 combiner |
 | `rfc10024` | TLS client key share, in the group's order (ML-KEM first for X25519MLKEM768; ECDH first for the NIST-curve groups) | **pqhybrid-defined**: component secret keys in wire order, ML-KEM in expanded form (FIPS 203 decapsulation key) | TLS server key share, same order | Raw concatenation (`raw_shared_secret = 1`) |
@@ -382,7 +382,7 @@ For the TLS constructions, the expanded ML-KEM form is chosen for secret keys be
 
 A construction implements a spec once, generically over the algorithms it defines. Everything that is a cryptographic decision of the construction is fixed in its code, never in configuration:
 
-- **Slots**: the components the construction combines (e.g. `pq` and `classical`), each with its type, role and the component flags it requires (§7.3.1; e.g. `SEED_KEYGEN` for both X-Wing slots).
+- **Slots**: the components the construction combines (e.g. `pq` and `classical`), each with its type, role and the component flags it requires (§7.3.1; e.g. `SEED_KEYGEN` for X-Wing's `pq` slot and `PK_FROM_SK` for its `classical` slot).
 - **Wire order**: how slots are laid out in keys, ciphertexts, signatures and combiner inputs. Usually a fixed slot order (LAMPS: `pq ‖ classical`); where the spec defines a rule instead, the construction implements the rule (RFC 10024: classical part first for NIST curves, PQ part first for X25519).
 - **Combiner**: KDFs, prehashing, domain separation, encodings.
 - **Per-algorithm parameters**: values the spec assigns to each algorithm individually (LAMPS: label; LAMPS signatures: label and prehash).
@@ -401,12 +401,12 @@ typedef struct {
     PQH_KEM_COMP_ID classical;
     const uint8_t *label;
     size_t label_len;
-} PQH_LAMPS_KEM_PARAMS;
+} PQH_LAMPS_COMPOSITE_KEM_PARAMS;
 
-PQH_STATUS pqh_lamps_kem_keypair(const PQH_LAMPS_KEM_PARAMS *p, uint8_t *pk, uint8_t *sk);
-PQH_STATUS pqh_lamps_kem_encaps(const PQH_LAMPS_KEM_PARAMS *p, uint8_t *ct, uint8_t *ss,
+PQH_STATUS pqh_lamps_composite_kem_keypair(const PQH_LAMPS_COMPOSITE_KEM_PARAMS *p, uint8_t *pk, uint8_t *sk);
+PQH_STATUS pqh_lamps_composite_kem_encaps(const PQH_LAMPS_COMPOSITE_KEM_PARAMS *p, uint8_t *ct, uint8_t *ss,
                                 const uint8_t *pk);
-PQH_STATUS pqh_lamps_kem_decaps(const PQH_LAMPS_KEM_PARAMS *p, uint8_t *ss, const uint8_t *ct,
+PQH_STATUS pqh_lamps_composite_kem_decaps(const PQH_LAMPS_COMPOSITE_KEM_PARAMS *p, uint8_t *ss, const uint8_t *ct,
                                 const uint8_t *sk);
 ```
 
@@ -419,6 +419,7 @@ There is no generic construction interface: each construction's parameter type h
 | Size rules | `PQH_<CONSTRUCTION>_PK_LEN`, `_SK_LEN`, `_CT_LEN`, `_SS_LEN` or `_SIG_LEN`, taking the component IDs of the slots in declaration order (`NONE` for an empty optional slot) |
 | Slot checks | `PQH_<CONSTRUCTION>_CHECK`, same arguments, expanding to `_Static_assert`s |
 | Context strings | `PQH_<CONSTRUCTION>_CTX_STR_MAX` (signatures; 0 if unsupported) |
+| Byte layout | `pqh_<construction>_layout(params, value, layout)` (KEMs): the parts of each value in wire order, each with its component, content and length (`src/kem/kem_layout.h`). The construction documents draw it (§19.1), and `test_kem_algs` checks it against the specs' tables. Signature constructions add the same with the first of them |
 
 The construction's own `CMakeLists.txt` adds its sources; it is included only when one of its algorithms is enabled.
 
@@ -434,20 +435,20 @@ Each algorithm listed in `algorithms.yml` has a folder whose `variant.c` is gene
 /* src/kem/lamps_composite_kem/mlkem768_ecdh_p256_sha3_256/variant.c (generated) */
 static const uint8_t label[] = { /* from the spec table */ };
 
-static const PQH_LAMPS_KEM_PARAMS params = {
+static const PQH_LAMPS_COMPOSITE_KEM_PARAMS params = {
     .pq = PQH_COMP_ML_KEM_768,
     .classical = PQH_COMP_ECDH_P256,
     .label = label,
     .label_len = sizeof(label),
 };
-PQH_LAMPS_KEM_CHECK(ML_KEM_768, ECDH_P256);    /* slot constraints, as _Static_assert on component constants */
+PQH_LAMPS_COMPOSITE_KEM_CHECK(ML_KEM_768, ECDH_P256);    /* slot constraints, as _Static_assert on component constants */
 
-static PQH_STATUS keypair(uint8_t *pk, uint8_t *sk) { return pqh_lamps_kem_keypair(&params, pk, sk); }
+static PQH_STATUS keypair(uint8_t *pk, uint8_t *sk) { return pqh_lamps_composite_kem_keypair(&params, pk, sk); }
 static PQH_STATUS encaps(uint8_t *ct, uint8_t *ss, const uint8_t *pk) {
-    return pqh_lamps_kem_encaps(&params, ct, ss, pk);
+    return pqh_lamps_composite_kem_encaps(&params, ct, ss, pk);
 }
 static PQH_STATUS decaps(uint8_t *ss, const uint8_t *ct, const uint8_t *sk) {
-    return pqh_lamps_kem_decaps(&params, ss, ct, sk);
+    return pqh_lamps_composite_kem_decaps(&params, ss, ct, sk);
 }
 
 const PQH_KEM pqh_kem_template_lamps_composite_kem_mlkem768_ecdh_p256_sha3_256 = {
@@ -457,9 +458,9 @@ const PQH_KEM pqh_kem_template_lamps_composite_kem_mlkem768_ecdh_p256_sha3_256 =
     .spec_version = "24",
     .standard = 1,
     .raw_shared_secret = 0,
-    .length_public_key = PQH_LAMPS_KEM_PK_LEN(ML_KEM_768, ECDH_P256),
-    .length_secret_key = PQH_LAMPS_KEM_SK_LEN(ML_KEM_768, ECDH_P256),
-    .length_ciphertext = PQH_LAMPS_KEM_CT_LEN(ML_KEM_768, ECDH_P256),
+    .length_public_key = PQH_LAMPS_COMPOSITE_KEM_PK_LEN(ML_KEM_768, ECDH_P256),
+    .length_secret_key = PQH_LAMPS_COMPOSITE_KEM_SK_LEN(ML_KEM_768, ECDH_P256),
+    .length_ciphertext = PQH_LAMPS_COMPOSITE_KEM_CT_LEN(ML_KEM_768, ECDH_P256),
     .length_shared_secret = 32,
     .keypair = keypair,
     .encaps = encaps,
@@ -512,34 +513,49 @@ Combiners follow NIST SP 800-227, Section 4.6: approved key-derivation methods f
 
 - Inputs are laid out in the algorithm's wire order; component lengths are fixed, so concatenations are unambiguous.
 - The domain separator defaults to `"pqhybrid:" ‖ method_name ‖ ":" ‖ combiner_name`, unique per combination; the caller may override it.
-- The active combiner and its domain separator are private fields of `PQH_KEM`: a pointer to the combiner and a heap copy of the domain separator, allocated only by `PQH_KEM_new_with_combiner()`. A `PQH_KEM` without a combiner carries two NULL pointers and a zero length.
+- A combiner is a static **method** (`PQH_KEY_COMBINER_METHOD`: name, output length, separator limit, derivation) plus the parameters of one object: the raw secret's length and the domain separator. These form a `PQH_KEY_COMBINER`, allocated by `PQH_KEM_new_with_combiner()` in one block with its domain separator, and owned by the `PQH_KEM` through its single private field `key_combiner` (NULL without a combiner). Parameters a future combiner needs are added to the combiner, not to `PQH_KEM`.
 
 Internal definitions (`src/kem/key_combiners/key_combiners.h`, not installed):
 
 ```c
-/* One static const entry per combiner of the table above */
-typedef struct PQH_KEY_COMBINER {
+/* One static const method per combiner of the table above */
+typedef struct {
     const char *name;                 /* "SHA3-256-CT" */
     size_t out_len;                   /* combined shared secret length */
-    PQH_SYM_ID symmetric_dep;         /* primitive required from the symmetric backend */
+    size_t max_domain_sep_len;        /* KMAC256-CT: 512, the backend's customisation limit */
     PQH_STATUS (*derive)(uint8_t *out,
                          const uint8_t *raw_ss, size_t raw_ss_len,   /* K1 || ... || Kn */
                          const uint8_t *ct, size_t ct_len,           /* c1 || ... || cn */
                          const uint8_t *domain_sep, size_t domain_sep_len);
+} PQH_KEY_COMBINER_METHOD;
+
+/* The combiner of one PQH_KEM: its method and parameters, in one allocation */
+typedef struct PQH_KEY_COMBINER {
+    const PQH_KEY_COMBINER_METHOD *method;
+    size_t raw_ss_len;
+    size_t domain_sep_len;
+    uint8_t domain_sep[];
 } PQH_KEY_COMBINER;
 
-const PQH_KEY_COMBINER *pqh_key_combiner_find(const char *name);
+const PQH_KEY_COMBINER_METHOD *pqh_key_combiner_method_find(const char *name);
+PQH_KEY_COMBINER *pqh_key_combiner_new(const PQH_KEY_COMBINER_METHOD *method, const char *alg_name,
+                                       size_t raw_ss_len, const uint8_t *domain_sep,
+                                       size_t domain_sep_len);   /* NULL domain_sep: the default */
+void              pqh_key_combiner_free(PQH_KEY_COMBINER *combiner);
+PQH_STATUS        pqh_key_combiner_derive(const PQH_KEY_COMBINER *combiner, uint8_t *out,
+                                          const uint8_t *raw_ss, const uint8_t *ct, size_t ct_len);
 ```
 
 How it is used:
 
-- `PQH_KEM_new_with_combiner()` checks `raw_shared_secret`, looks the combiner up, checks that its symmetric dependency is enabled in the build, copies the domain separator into the object and sets `combiner`, `key_combiner` and `length_shared_secret = key_combiner->out_len`.
+- `PQH_KEM_new_with_combiner()` checks `raw_shared_secret` and looks the method up. `pqh_key_combiner_new()` checks the domain separator's length against the method's limit, and builds the default separator or copies the caller's. The object then gets `key_combiner`, `combiner` (the method's name) and `length_shared_secret = method->out_len`. The symmetric layer always provides every primitive the combiners use, so there is no per-combiner dependency to check; one is added if a symmetric backend ever provides a subset.
 - `encaps` and `decaps` first run the construction as for a raw object, into a stack buffer for the raw secret. Both the raw secret and the ciphertext are already in the algorithm's wire order, so they are exactly the K₁ ‖ … ‖ Kₙ and c₁ ‖ … ‖ cₙ inputs of the combiner, and `derive` needs no knowledge of the components. The raw secret is then cleansed. On any failure, the output is cleansed.
-- `PQH_KEM_free()` cleanses and frees the domain separator copy.
+- `PQH_KEM_free()` frees the combiner with its domain separator (public data, so it is not cleansed).
 - The exact encodings are pqhybrid's instantiation of SP 800-227's guidance, not a published specification: they interoperate only with implementations adopting the same definition. Combiners defined by future specifications (e.g. CFRG generic hybrid KEM combiners) are added under their spec names.
 - Combiners use the symmetric layer and add the corresponding symmetric primitives to the build dependencies of raw-secret algorithms.
 - Binding the encapsulation keys (`-CT-EK` combiners) is deferred (§21.3).
-- Tests: known answers per combiner; tampering any component ciphertext changes the derived key; regression KATs per (algorithm, combiner); the raw path stays bit-identical to the spec.
+- No combiner assembles its inputs into a buffer. `SHA3-256-CT` hashes them incrementally. `KMAC256-CT` takes them as separate KMAC inputs (key, data, customisation string). `HKDF-SHA256-CT` produces a single SHA-256 block, so its HKDF-Expand is one HMAC, T(1) = HMAC-SHA256(PRK, c₁ ‖ … ‖ cₙ ‖ domain_sep ‖ 0x01) (RFC 5869 §2.3), computed incrementally. This also avoids the backend's own limit on HKDF info (OpenSSL: 32 KiB), so its domain separator has no length limit.
+- Tests (`tests/hybrid/test_key_combiners.c`): known answers per combiner computed independently; every raw-secret algorithm with every combiner, its output equal to the combiner applied to the raw secret and the ciphertext; tampering with the ciphertext changes the derived key; the default and a caller's domain separator; the refusals. Regression KATs per (algorithm, combiner) need the deterministic test mode (§10.3, §21.3 item 20).
 
 ## 7. Component layer
 
@@ -551,12 +567,12 @@ Components are declared once, by hand, in `src/common/components/components.def`
 /*                ID          name          role       family pk    sk    ct    ss  seed flags */
 PQH_KEM_COMPONENT(ML_KEM_768, "ML-KEM-768", PQ,        MLKEM, 1184, 2400, 1088, 32, 64,  SEED_KEYGEN)
 PQH_KEM_COMPONENT(HQC_3,      "HQC-3",      PQ,        HQC,   4514, 32,   8978, 32, 0,   0)
-PQH_KEM_COMPONENT(X25519,     "X25519",     CLASSICAL, XDH,   32,   32,   32,   32, 32,  SEED_KEYGEN)
+PQH_KEM_COMPONENT(X25519,     "X25519",     CLASSICAL, XDH,   32,   32,   32,   32, 0,   PK_FROM_SK)
 
 /*                ID                 name                 role       family pk    sk    sig_min sig_max seed flags */
 PQH_SIG_COMPONENT(ML_DSA_65,         "ML-DSA-65",         PQ,        MLDSA, 1952, 4032, 3309,   3309,   32,  SEED_KEYGEN | CTX_STR)
 PQH_SIG_COMPONENT(ECDSA_P256_SHA256, "ECDSA-P256-SHA256", CLASSICAL, ECDSA, 65,   32,   8,      72,     0,   VARLEN_SIG)
-PQH_SIG_COMPONENT(ED25519,           "Ed25519",           CLASSICAL, EDDSA, 32,   32,   64,     64,     32,  SEED_KEYGEN)
+PQH_SIG_COMPONENT(ED25519,           "Ed25519",           CLASSICAL, EDDSA, 32,   32,   64,     64,     0,   PK_FROM_SK)
 ```
 
 Backend-specific names and availability are not in this file; they live in each backend's code and CMake module (§9.2). From `components.def`, the generator produces `comp_ids.{h,c}`. KEM and signature components have separate ID types, counts and metadata types, so each carries only the fields that apply to it, and a KEM ID cannot index the signature table or the reverse:
@@ -573,7 +589,7 @@ typedef struct {
     PQH_FAMILY family;            /* MLKEM, HQC, ECDH, XDH, RSA, … */
     size_t pk_len, sk_len, ct_len, ss_len;
     size_t seed_len;              /* SEED_KEYGEN only, else 0 */
-    uint32_t flags;               /* PQH_COMP_F_SEED_KEYGEN (§7.3.1) */
+    uint32_t flags;               /* PQH_COMP_F_SEED_KEYGEN, PQH_COMP_F_PK_FROM_SK (§7.3.1) */
 } PQH_KEM_COMP_META;
 
 typedef struct {
@@ -584,7 +600,7 @@ typedef struct {
     size_t sig_min_len;           /* equal to sig_max_len unless VARLEN_SIG */
     size_t sig_max_len;
     size_t seed_len;              /* SEED_KEYGEN only, else 0 */
-    uint32_t flags;               /* PQH_COMP_F_SEED_KEYGEN, PQH_COMP_F_CTX_STR, PQH_COMP_F_VARLEN_SIG */
+    uint32_t flags;               /* SEED_KEYGEN, PK_FROM_SK, CTX_STR, VARLEN_SIG (PQH_COMP_F_*) */
 } PQH_SIG_COMP_META;
 
 const PQH_KEM_COMP_META *pqh_kem_comp_meta(PQH_KEM_COMP_ID id);
@@ -604,16 +620,18 @@ Where a pinned spec requires a particular encoding, the component's format is th
 | X25519 / X448 | raw, RFC 7748 (32 / 56) | raw scalar (32 / 56), unclamped | ephemeral public key | raw DH output; an all-zero output (small-order peer point) is rejected |
 | ECDH P-256/384/521 | SEC1 uncompressed point, checked on the curve | fixed-length big-endian scalar in [1, n−1]¹ | ephemeral public key | x-coordinate, fixed length |
 | ECDSA P-256/384 | SEC1 uncompressed point, checked on the curve | fixed-length big-endian scalar in [1, n−1]¹ | DER, variable length; only the canonical encoding verifies | — |
-| Ed25519 | raw (32) | raw seed (32) | raw (64) | — |
+| Ed25519 | raw (32) | raw (32), RFC 8032 | raw (64) | — |
 | ML-KEM / ML-DSA | FIPS 203 / 204 | per pinned spec (seed or expanded)¹ | FIPS 203 / 204 | FIPS 203 |
 | SLH-DSA (SHA2 / SHAKE, 128/192/256, s/f) | FIPS 205: `PK.seed ‖ PK.root` (2n) | FIPS 205: `SK.seed ‖ SK.prf ‖ PK.seed ‖ PK.root` (4n) | FIPS 205, pure SLH-DSA | — |
 | HQC-1 / HQC-3 / HQC-5 | ek: 2241 / 4514 / 7237 | 32-byte seed, as in liboqs 0.17.0 (FIPS 207 pending) | 4433 / 8978 / 14421 | 32 |
 
-¹ Final choice fixed when each construction's spec version is pinned. The classical components implemented so far use fixed-length scalars; a construction whose spec stores the classical private key in another form (e.g. an RFC 5915 `ECPrivateKey`) gets its own component ID or converts in the construction.
+¹ Final choice fixed when each construction's spec version is pinned. The classical components implemented so far use fixed-length scalars; a construction whose spec stores the classical private key in another form converts in the construction (`lamps_composite_kem` wraps the scalar in a fixed RFC 5915 `ECPrivateKey`).
 
 HQC parameter sets are named HQC-1, HQC-3 and HQC-5 (security categories 1, 3 and 5), with sizes from the current HQC specification pending FIPS 207. Constructions may use other names for them (draft-preussmattsson-tls-hqckem-03 writes HQC-KEM-128/192/256); algorithm names keep the spec's identifiers (e.g. HQCKEM192MLKEM768), while component IDs use the HQC specification's names (`HQC_1`, `HQC_3`, `HQC_5`). liboqs 0.17.0 implements these parameter sets as `hqc_1`, `hqc_3` and `hqc_5`, with exactly these sizes and the 32-byte seed as secret key.
 
 Classical key agreement is exposed as a KEM: encapsulation generates an ephemeral key pair, the ciphertext is the ephemeral public key, and the shared secret is the DH output.
+
+**All-zero X25519/X448 outputs.** X25519(k, P) and X448(k, P) are all zero exactly when P is a small-order point (the clamped scalar is a multiple of the cofactor). RFC 7748 §6.1 allows implementations to check for this and abort. The XDH components always do: encapsulation to a small-order public key and decapsulation of a small-order ciphertext return `PQH_ERROR`. OpenSSL applies this check unconditionally, and the component does not undo it. Key pairs and ciphertexts produced honestly never give an all-zero output. Whether a point is small-order depends only on that public value, so the error reveals nothing about a private key. Every construction inherits the check. For the TLS hybrids it is what the protocol requires (RFC 8446 §7.4.2). X-Wing and the LAMPS composite KEM compute the DH output without the check, and would combine the all-zero value; their security does not need it, since the combiner also hashes the ML-KEM secret. pqhybrid deliberately keeps the error there too, so that the classical component rejects the same inputs in every construction. Each construction document records this under its deviations.
 
 ### 7.3 Uniform component API
 
@@ -621,10 +639,14 @@ Classical key agreement is exposed as a KEM: encapsulation generates an ephemera
 PQH_STATUS pqh_comp_kem_keypair(PQH_KEM_COMP_ID id, uint8_t *pk, uint8_t *sk);
 PQH_STATUS pqh_comp_kem_keypair_from_seed(PQH_KEM_COMP_ID id, uint8_t *pk, uint8_t *sk,
                                           const uint8_t *seed);
+PQH_STATUS pqh_comp_kem_pk_from_sk(PQH_KEM_COMP_ID id, uint8_t *pk, const uint8_t *sk);
 PQH_STATUS pqh_comp_kem_encaps(PQH_KEM_COMP_ID id, uint8_t *ct, uint8_t *ss, const uint8_t *pk);
 PQH_STATUS pqh_comp_kem_decaps(PQH_KEM_COMP_ID id, uint8_t *ss, const uint8_t *ct, const uint8_t *sk);
 
 PQH_STATUS pqh_comp_sig_keypair(PQH_SIG_COMP_ID id, uint8_t *pk, uint8_t *sk);
+PQH_STATUS pqh_comp_sig_keypair_from_seed(PQH_SIG_COMP_ID id, uint8_t *pk, uint8_t *sk,
+                                          const uint8_t *seed);
+PQH_STATUS pqh_comp_sig_pk_from_sk(PQH_SIG_COMP_ID id, uint8_t *pk, const uint8_t *sk);
 PQH_STATUS pqh_comp_sig_sign(PQH_SIG_COMP_ID id, uint8_t *sig, size_t *sig_len,
                              const uint8_t *m, size_t mlen,
                              const uint8_t *ctx, size_t ctxlen, const uint8_t *sk);
@@ -638,6 +660,7 @@ Semantics, enforced by the conformance tests:
 - Components without native context support return `PQH_ERR_UNSUPPORTED` for a non-empty `ctx`; they never ignore it.
 - `sig_len` is set by the component; callers size buffers with `sig_max_len`.
 - `keypair_from_seed` exists for components with `SEED_KEYGEN` (§7.3.1). It is a functional capability required by some constructions (X-Wing, seed-form LAMPS keys), not a test feature.
+- `pk_from_sk` exists for components with `PK_FROM_SK` (§7.3.1): it computes the public key of a given private key, for constructions whose secret key does not carry the component's public key (X-Wing, LAMPS composite KEM). It generates nothing, so it is distinct from `keypair_from_seed`: the private key is an input, not an output.
 - Components cleanse their internal copies of secrets; output buffers are cleansed on failure.
 
 The uniform API dispatches every component, classical or PQ, the same way: through a table indexed by component ID (§7.4).
@@ -650,15 +673,16 @@ Constructions use the family to assign a definition's components to slots: `tls_
 
 | Flag | Meaning | Components in v1 | Required by |
 |---|---|---|---|
-| `SEED_KEYGEN` | The component's standard defines deterministic key generation from a fixed-length seed, and pqhybrid exposes it internally as `keypair_from_seed(seed, pk, sk)` with `seed_len` bytes of seed | ML-KEM (64-byte `d ‖ z`, FIPS 203), ML-DSA (32-byte ξ, FIPS 204), SLH-DSA (`SK.seed ‖ SK.prf ‖ PK.seed`, 3n bytes, the inputs of `slh_keygen_internal`, FIPS 205), X25519 / X448 (the private key itself), Ed25519 (the 32-byte private key of RFC 8032) | X-Wing (both slots: the secret key is a seed expanded into both component keys); LAMPS composite KEM and signatures (PQ slot), where the pinned spec stores the PQ private key in seed form† |
+| `SEED_KEYGEN` | The component's standard defines deterministic key generation from a fixed-length seed, and pqhybrid exposes it internally as `keypair_from_seed(seed, pk, sk)` with `seed_len` bytes of seed | ML-KEM (64-byte `d ‖ z`, FIPS 203), ML-DSA (32-byte ξ, FIPS 204), SLH-DSA (`SK.seed ‖ SK.prf ‖ PK.seed`, 3n bytes, the inputs of `slh_keygen_internal`, FIPS 205) | X-Wing (PQ slot: the secret key is a seed expanded into the ML-KEM seed); LAMPS composite KEM and signatures (PQ slot), where the pinned spec stores the PQ private key in seed form† |
+| `PK_FROM_SK` | The public key is a function of the private key, and pqhybrid exposes that function internally as `pk_from_sk(sk, pk)`. Key generation is not involved: the private key is given | X25519 / X448 (`X25519(k, 9)`, `X448(k, 5)`, RFC 7748 §6), ECDH and ECDSA P-256 / P-384 (Q = d·G, SEC 1 §3.2.1), Ed25519 (RFC 8032 §5.1.5) | X-Wing (classical slot: the X25519 private key is taken from the expanded seed); LAMPS composite KEM (classical slot: tradPK is recomputed from tradSK for the combiner) |
 | `CTX_STR` | The signature component accepts a context string natively, and binds it into the signature (FIPS 204 / 205: up to 255 bytes) | ML-DSA, SLH-DSA | LAMPS composite signatures (PQ slot): the construction passes its label to ML-DSA as context |
 | `VARLEN_SIG` | The component's signature length varies from one signature to another, between `sig_min_len` and `sig_max_len` | ECDSA (DER encoding, §7.2) | Any signature construction concatenating components without length prefixes: the generator allows at most one `VARLEN_SIG` component per algorithm, and only in the last position of the wire order, so that its length is the remainder of the composite signature. `verify` accepts composite lengths in the resulting range |
 
-Components without `CTX_STR` return `PQH_ERR_UNSUPPORTED` when given a non-empty context, rather than ignoring it. NIST-curve ECDH and ECDSA keys have no standard seed form, so they do not carry `SEED_KEYGEN`. Nor does HQC: its secret key is a 32-byte seed from which decapsulation expands the key pair, but the current HQC specification defines no key generation taking a caller-supplied seed, and liboqs 0.17.0 does not provide one (`OQS_KEM_hqc_*_keypair_derand` returns an error and the keypair seed length is 0). No v1 construction needs it (§21.3).
+Components without `CTX_STR` return `PQH_ERR_UNSUPPORTED` when given a non-empty context, rather than ignoring it. `SEED_KEYGEN` and `PK_FROM_SK` are distinct: the first derives a key pair from a seed, as the standard's key generation does with its random input; the second computes only the public key of a private key the caller already has. Classical keys have no standard seed form (RFC 7748, RFC 8032 and SEC 1 define the private key itself as the random input), so XDH, ECDH, Ed25519 and ECDSA do not carry `SEED_KEYGEN`; constructions that derive a classical private key from their own seed (X-Wing) take the derived bytes as the private key and call `pk_from_sk`. Components that share a key type share its capabilities: ECDH and ECDSA on a curve use the same EC key pairs (§7.2), so they carry the same key flags, and the OpenSSL backend implements their key generation and `pk_from_sk` once (`pqh_openssl_ec_comp_keypair`, `pqh_openssl_ec_comp_pk_from_sk`), as the entries of both. Nor does HQC: its secret key is a 32-byte seed from which decapsulation expands the key pair, but the current HQC specification defines no key generation taking a caller-supplied seed, and liboqs 0.17.0 does not provide one (`OQS_KEM_hqc_*_keypair_derand` returns an error and the keypair seed length is 0). No v1 construction needs it (§21.3).
 
 #### 7.3.2 Algorithm and backend levels
 
-`SEED_KEYGEN` and `CTX_STR` describe what a component's *standard* defines; whether a *backend* implements it for that component is a separate fact. They are therefore checked twice:
+`SEED_KEYGEN`, `PK_FROM_SK` and `CTX_STR` describe what a component's *standard* defines; whether a *backend* implements it for that component is a separate fact. They are therefore checked twice:
 
 | Level | Declared in | Checked by | Effect |
 |---|---|---|---|
@@ -669,13 +693,15 @@ A consequence in v1: with the default `PQH_PQ_BACKEND=liboqs`, the constructions
 
 **Flags depending on the installation.** A backend's `.def` file can mark some of the flags it supports for a component as depending on the installed library, with a fourth argument: `PQH_BACKEND_SIG_IMPL(pq, ML_DSA_65, SEED_KEYGEN | CTX_STR, SEED_KEYGEN)` declares that pqhybrid's implementation provides seed key generation when the installed library does. The backend's CMake module detects each such flag, by checking for the function in the installed headers rather than by version, and sets `PQH_<BE>_HAS_<FLAG>_<ID>`; `pqh_refine_backend_flags()` (`cmake/backend_flags.cmake`) then keeps a detected flag and passes the macro to the implementation files, which set the corresponding function pointer only under it, and removes an undetected one, so that the availability check disables the algorithms that need it. A flag is absent unless detected. `docs/BACKENDS.md` marks such flags with †. No backend declares one yet: liboqs's seeded ML-DSA key generation will be the first (§21.3, item 19).
 
-At run time, an operation a backend does not implement for a component (such as `keypair_from_seed`) has a NULL function pointer in that backend's tables, and the dispatch returns `PQH_ERR_UNSUPPORTED`. The configure-time check prevents any enabled algorithm from needing such an operation, so this path is a safeguard, not a behaviour users see.
+At run time, an operation a backend does not implement for a component (such as `keypair_from_seed` or `pk_from_sk`) has a NULL function pointer in that backend's tables, and the dispatch returns `PQH_ERR_UNSUPPORTED`. The configure-time check prevents any enabled algorithm from needing such an operation, so this path is a safeguard, not a behaviour users see.
 
 `VARLEN_SIG` has only the algorithm level. It describes pqhybrid's canonical encoding of the component (§7.2), which every backend must produce whatever its native format (e.g. a backend producing raw `r ‖ s` ECDSA signatures converts them to DER), so it cannot vary between backends.
 
 ### 7.4 Component implementations
 
 Classical and PQ components, KEMs and signatures, are implemented and reached through one mechanism. What differs between components (encodings, curves, padding, the backend's own API) is handled inside each backend's implementation files; the dispatch does not know about roles or families.
+
+**Input checks of a component's standard.** Checks that a component's standard makes part of its algorithm belong to the backend's implementation of that algorithm, and pqhybrid does not add them on top of a backend. Examples: the ML-KEM encapsulation and decapsulation key checks (FIPS 203 §7.2–7.3), EC public-key validation, the RFC 7748 all-zero check (§7.2), and whatever HQC-KEM checks FIPS 207 specifies. The component reports a backend's rejection as `PQH_ERROR` (§13.1), and the conformance tests check that each check rejects. If a backend lacks a check that the standard requires, the gap is documented, in the backend notes and in the Deviations of the constructions affected, until the backend implements it. Checks that a construction defines beyond its components' standards are the construction's: the TLS key-share lengths, the LAMPS ECPrivateKey framing, and so on. So are pqhybrid's canonical encodings, such as accepting only uncompressed EC points.
 
 **Implementation entries.** A backend implements a component by defining one `static const` entry of the type matching the component's type:
 
@@ -685,6 +711,7 @@ typedef struct {
     PQH_STATUS (*keypair)(const void *h, uint8_t *pk, uint8_t *sk);
     PQH_STATUS (*keypair_from_seed)(const void *h, uint8_t *pk, uint8_t *sk,
                                     const uint8_t *seed);              /* NULL if not implemented */
+    PQH_STATUS (*pk_from_sk)(const void *h, uint8_t *pk, const uint8_t *sk); /* NULL if not implemented */
     PQH_STATUS (*encaps)(const void *h, uint8_t *ct, uint8_t *ss, const uint8_t *pk);
     PQH_STATUS (*decaps)(const void *h, uint8_t *ss, const uint8_t *ct, const uint8_t *sk);
     const void *h;                                                      /* backend-specific data */
@@ -695,6 +722,7 @@ typedef struct {
     PQH_STATUS (*keypair)(const void *h, uint8_t *pk, uint8_t *sk);
     PQH_STATUS (*keypair_from_seed)(const void *h, uint8_t *pk, uint8_t *sk,
                                     const uint8_t *seed);              /* NULL if not implemented */
+    PQH_STATUS (*pk_from_sk)(const void *h, uint8_t *pk, const uint8_t *sk); /* NULL if not implemented */
     PQH_STATUS (*sign)(const void *h, uint8_t *sig, size_t *sig_len,
                        const uint8_t *m, size_t mlen,
                        const uint8_t *ctx, size_t ctxlen, const uint8_t *sk);
@@ -770,7 +798,7 @@ PQH_STATUS pqh_comp_sig_sign(PQH_SIG_COMP_ID id, uint8_t *sig, size_t *sig_len,
 }
 ```
 
-`keypair_from_seed` checks for a NULL pointer and returns `PQH_ERR_UNSUPPORTED` (§7.3.2). Component-level rules, such as rejecting a non-empty context for components without `CTX_STR`, are applied by each backend's entry functions and checked by the conformance tests.
+`keypair_from_seed` and `pk_from_sk` check for a NULL pointer and returns `PQH_ERR_UNSUPPORTED` (§7.3.2). Component-level rules, such as rejecting a non-empty context for components without `CTX_STR`, are applied by each backend's entry functions and checked by the conformance tests.
 
 **Interop tests.** With `PQH_TEST_INTEROP`, entries of a non-selected backend that is linked anyway (e.g. OpenSSL's ML-KEM and ML-DSA when liboqs is the PQ backend) are compiled too; tests call them directly. They are never reachable through the tables.
 
@@ -783,10 +811,10 @@ PQH_STATUS pqh_comp_sig_sign(PQH_SIG_COMP_ID id, uint8_t *sig, size_t *sig_len,
 | `digest/sha2.{h,c}` | SHA-256, SHA-384, SHA-512 (one-shot and incremental) | openssl |
 | `digest/digest.{h,c}` | `PQH_HASH_ID` (SHA-256/384/512, SHA3-256/384/512), output length and one-shot hash by identifier, for `HASH` construction parameters | — (uses sha2/sha3) |
 | `digest/sha3.{h,c}` | SHA3-256/384/512, SHAKE128/256 (one-shot and incremental; SHAKE output squeezed incrementally) | openssl |
-| `kdf/hkdf.{h,c}` | HMAC, HKDF-Extract, HKDF-Expand | openssl |
+| `kdf/hkdf.{h,c}` | HMAC (one-shot and incremental), HKDF-Extract, HKDF-Expand | openssl |
 | `kdf/kmac.{h,c}` | KMAC128/256 | openssl |
 
-A second symmetric backend adds a `<backend>/` folder in `digest/` and in `kdf/`, with a file `<primitive>_<backend>.c` for each primitive it provides, and an `#elif` branch in each dispatch file. Incremental contexts (`pqh_sha2_ctx`, `pqh_sha3_ctx`) hold a pointer to state owned by the backend selected in the build (OpenSSL: an `EVP_MD_CTX`); each backend's file interprets it, and every context ends with a `final` or `release` call that frees it.
+A second symmetric backend adds a `<backend>/` folder in `digest/` and in `kdf/`, with a file `<primitive>_<backend>.c` for each primitive it provides, and an `#elif` branch in each dispatch file. Incremental contexts (`pqh_sha2_ctx`, `pqh_sha3_ctx`, `pqh_hmac_ctx`) hold a pointer to state owned by the backend selected in the build (OpenSSL: an `EVP_MD_CTX`, or an `EVP_MAC_CTX` for HMAC); each backend's file interprets it, and every context ends with a `final` or `release` call that frees it.
 
 cSHAKE is not provided: no v1 construction uses it (KMAC, which is built on cSHAKE, comes from OpenSSL's `EVP_MAC`), and OpenSSL provides cSHAKE digests (`CSHAKE-128`, `CSHAKE-256`) only from 4.0. When a construction needs it, it is added to the OpenSSL backend under `OPENSSL_VERSION_NUMBER >= 0x40000000L`, and the constructions using it are available only when building against OpenSSL 4.0 or later (§21.3). OpenSSL's KMAC accepts keys of 4 to 512 bytes and customisation strings of up to 512 bytes; `pqh_kmac` returns `PQH_ERR_UNSUPPORTED` outside these limits.
 
@@ -1029,7 +1057,7 @@ PQH_SPEC_ALG("MLDSA87-ECDSA-P384-SHA512", ML_DSA_87, ECDSA_P384_SHA384,
 - `PQH_PARAM(name, type[, UNIQUE])`: `BYTES` or `HASH`; `UNIQUE` values must differ across all algorithms of the construction (domain separators).
 - `PQH_SPEC_ALG(name, slots…, params…)`: one per algorithm of the spec; `NONE` for an empty optional slot; byte strings as string literals or `HEX("…")`.
 
-Flags are written by their short names (`CTX_STR`, `SEED_KEYGEN`, `VARLEN_SIG`) in both `components.def` and `construction.def`; the X-macros expand them to the same `PQH_COMP_F_*` constants, so a slot requirement and a component property are the same value, compared directly.
+Flags are written by their short names (`CTX_STR`, `PK_FROM_SK`, `SEED_KEYGEN`, `VARLEN_SIG`) in both `components.def` and `construction.def`; the X-macros expand them to the same `PQH_COMP_F_*` constants, so a slot requirement and a component property are the same value, compared directly.
 
 The construction's header also provides the size rules and a check macro, invoked in every generated `variant.c` with the algorithm's component IDs, which turns slot constraints into C11 `_Static_assert`s over the constant macros generated from `components.def` (`PQH_COMP_ROLE_<ID>`, `PQH_COMP_FAMILY_<ID>`, `PQH_COMP_FLAGS_<ID>`). An algorithm that violates a constraint does not compile, and the error message names the constraint.
 
@@ -1050,11 +1078,11 @@ The generator writes code for every algorithm listed in `algorithms.yml`; CMake 
 
 - `src/common/components/comp_ids.{h,c}`, `component_kem_table.c`, `component_sig_table.c`
 - `src/{kem,sig}/<construction>/<variant>/variant.c`; variant files of algorithms no longer listed are removed (`--check` reports them)
-- `src/kem/kem_table.c` and `src/sig/sig_table.c`, the template tables; public headers have no generated content
+- `src/kem/kem_table.c` and `src/sig/sig_table.c`, the template tables (`kem_table.c` also lists each KEM's layout function, generated in its `variant.c`); public headers have no generated content
 - `cmake/alg_support_generated.cmake`: the list of algorithms (CMake names `KEM_<construction>_<variant>`, `SIG_…`, giving the options `PQH_ENABLE_KEM_<…>`), and per algorithm its construction, source and components
 - test registration lists
 
-The build-wide maxima of §5.4 depend on which algorithms are enabled and on component sizes defined in C, so they are produced at build time, not by the generator: a small helper compiled first evaluates the size macros of the enabled algorithms and writes them into `pqhybrid_config.h`.
+The build-wide maxima of §5.4 depend on which algorithms are enabled and on size macros defined in C, so they are evaluated by the compiler at configure time (`cmake/maxima.cmake`): a source including the enabled algorithms' construction headers and computing the maxima of their size macros is compiled, not linked or run (cross-compiling works), into a static library; its constant strings are read back with `file(STRINGS)` and written into `pqhybrid_config.h`. The generator provides each algorithm's header and size macros (`PQH_ALG_HEADER_<alg>`, `PQH_ALG_<PK|SK|CT|SS|SIG>_LEN_<alg>` in `alg_support_generated.cmake`).
 
 Generated files carry a "do not edit" header and are committed. Their layout is fixed by the generator, so they are excluded from the clang-format check; `generate.py --check` verifies them instead. CI regenerates and fails on any diff. The algorithm and size tables (`docs/ALGORITHMS.md`, linked from `README.md`) are produced by a built tool (`pqh_info --markdown`) from the compiled constants; CI checks them.
 
@@ -1115,12 +1143,14 @@ tests/
 │                    classical known answers; vector runner (test_component_vectors, for
 │                    Wycheproof and ACVP files); backend-specific tests
 ├── symmetric/       hash, XOF, HMAC, HKDF, KMAC
-├── hybrid/          per-algorithm tests
+├── hybrid/          per-algorithm tests: test_kem_algs (every enabled KEM against sizes and wire
+│                    orders from the specs), test_kem_vectors (published vectors), test_key_combiners
 ├── interop/         cross-backend PQ component tests (PQH_TEST_INTEROP): liboqs vs OpenSSL
 ├── kat_regression/  deterministic-mode output hashes
 ├── vectors/         imported upstream vectors (.rsp), per construction/variant and per component
 │                    (components/wycheproof/: X25519, X448, ECDH and ECDSA P-256/384, Ed25519;
-│                    components/acvp/: ML-KEM, ML-DSA, SLH-DSA)
+│                    components/acvp/: ML-KEM, ML-DSA, SLH-DSA; kem/xwing/, kem/lamps_composite_kem/:
+│                    the specs' vectors, imported by scripts/vectors/hybrid_kem.py)
 ├── speed_kem.c  speed_sig.c
 └── CMakeLists.txt   CTest registration
 ```
@@ -1132,7 +1162,7 @@ tests/
 | Symmetric | Known-answer tests; HKDF output-length limits; invalid arguments | FIPS 180-4 / 202 examples, RFC 4231, RFC 5869, SP 800-185 |
 | Classical components | Sizes, round trip, known answers, invalid points/keys/signatures | RFC 7748, RFC 8032, Wycheproof |
 | PQ components | Sizes, round trip, tampered inputs (implicit rejection for ML-KEM and HQC); ML-KEM key generation from seed, decapsulation including implicit rejection, encapsulation- and decapsulation-key checks; ML-DSA and SLH-DSA key generation from seed (backends with `SEED_KEYGEN`) and verification of pure ML-DSA and SLH-DSA with contexts. Their signature generation is hedged and has no known-answer test. Signature tampering flips every byte of a signature up to 1024 bytes, and the first and last 256 bytes and 512 spread over the rest for longer (SLH-DSA) signatures. HQC has no published vectors yet: round trips and tampering only | NIST ACVP vectors (ACVP-Server `gen-val/json-files`) |
-| Hybrid variants | Published decapsulation/verification vectors; round trips; tampering each component's part of ct/sig/pk separately (decaps must give the spec's rejection behaviour; verify must fail); truncated/extended signatures; non-empty context handling | Vectors published with the pinned spec versions |
+| Hybrid variants | Published decapsulation/verification vectors (decapsulation gives the vector's secret; the vector's public key matches its secret key); sizes and, for concatenations, wire order checked against the specs' tables by running each component on its slices; round trips; tampering each component's part of ct separately (decaps must give the spec's rejection behaviour) and of sig/pk (verify must fail); the ML-KEM encapsulation key check; truncated/extended signatures; non-empty context handling | Vectors published with the pinned spec versions: X-Wing (appendix C), composite ML-KEM (appendix G); RFC 10024 and the TLS drafts publish none |
 | Regression KATs | Deterministic-mode keygen/encaps/decaps and keygen/sign/verify per variant; SHA-256 of the outputs compared with a committed value per (variant, backend configuration) | Generated in-tree |
 | Interop | ML-KEM, ML-DSA and SLH-DSA through liboqs and OpenSSL in one binary: identical ML-KEM keys from one seed; ciphertexts from one decapsulated by the other, also with implicit rejection; signatures from one verified by the other, with and without context | — |
 
@@ -1167,15 +1197,17 @@ speed_kem [--alg NAME | --all] [--duration SEC] [--warmup SEC] [--components]
 
 ## 17. Continuous integration
 
-GitHub Actions, with one workflow file per concern in `.github/workflows/`. The repository is private, so CI runs within the plan's Actions minutes (2,000 a month on GitHub Free, with macOS minutes counting ten times). The workflows are sized for that:
+GitHub Actions, with one workflow file per concern in `.github/workflows/`. The repository is public, so GitHub-hosted runners cost nothing; the workflows are still kept lean, so that a push gets its results quickly and does not queue behind others (the plan runs a limited number of jobs at once, fewer on macOS):
 - every matrix combination covers something the others do not;
-- macOS does not run on pull requests;
+- macOS does not run on pull requests: it is the slowest and scarcest runner, and macOS-specific breakage is rare, so it runs after merges, weekly and on demand;
 - checks depending only on the build system and backend code run when those change;
 - changes to documentation alone skip the builds;
-- the light checks share one job, since each job is billed for at least a minute;
-- a newer push cancels a pull request's running CI.
+- the light checks share one job;
+- a newer push cancels a pull request's running CI, and commits are pushed in batches, one push per finished set, so that each set gets one CI result (CLAUDE.md, CONTRIBUTING.md).
 
-A pull request push runs about 15 jobs.
+Pull requests from forks run the same workflows. GitHub holds the first run of a first-time contributor's workflows until the maintainer approves it. Those runs get a read-only token and no secrets, and every workflow already declares `permissions: contents: read`.
+
+A pull request push runs 15 jobs, and 18 when it changes the build system, the backend code or the actions (`versions.yml`).
 
 | Workflow | When | Content |
 |---|---|---|
@@ -1184,7 +1216,7 @@ A pull request push runs about 15 jobs.
 | `macos.yml` | main; weekly; on demand | macOS arm64; clang; static with `PQH_LOGGING`, shared without; install and consumer |
 | `sanitizers.yml` | PRs, main | ASan + UBSan: logging on with liboqs, logging off with OpenSSL as PQ backend |
 | `valgrind.yml` | PRs (logging on), main (on and off) | Valgrind memcheck of every unit test and vector file, in quick mode (§15.4) |
-| `repo-checks.yml` | PRs, main | one job for clang-format 18, SPDX headers, function descriptions (`scripts/check_docs.py`) and generated files; one for `docs/ALGORITHMS.md` |
+| `repo-checks.yml` | PRs, main | one job for clang-format 18, SPDX headers, function descriptions (`scripts/check_docs.py`) and generated files; one for `docs/ALGORITHMS.md` and the construction documents (§19.4) |
 | `commits.yml` | PRs | DCO sign-off and Conventional Commits, for every commit and the PR title |
 
 The build workflows (`linux`, `macos`, `sanitizers`, `valgrind`) ignore changes that touch only `*.md`, `docs/` or `LICENSE`.
@@ -1209,20 +1241,20 @@ OpenSSL 3.5 and liboqs 0.17.0 are built from source and cached where the runner 
 - Conventional Commits for commit messages and PR titles.
 - Naming: public `PQH_*`; internal `pqh_*`; backend-specific files `<name>_<backend>.c`.
 - Every function is documented, including each input and its result: in C, a `/** ... */` comment above its definition or its header declaration with `@param` for every parameter and `@return` for every non-void function; in Python, a docstring with `Args:` and `Returns:` sections. `scripts/check_docs.py` checks it in CI, and Clang builds use `-Wdocumentation`, which rejects `@param` names that do not match the function.
-- Work goes through pull requests; only the maintainer merges to `main`. Automated contributors (e.g. Claude, acting as a collaborator account without admin rights) open and update pull requests and reply to reviews, but never merge or enable auto-merge. GitHub does not enforce this (the repository has no rulesets, branch protection or required status checks, and will not get them), so CI results are checked by the maintainer before merging and the rule is binding on automated contributors through `CLAUDE.md`.
+- Work goes through pull requests; only the maintainer merges to `main`. Automated contributors (e.g. Claude, acting as a collaborator account without admin rights) open and update pull requests and reply to reviews, but never merge or enable auto-merge. GitHub does not enforce this (the repository has no rulesets, branch protection or required status checks), so CI results are checked by the maintainer before merging and the rule is binding on automated contributors through `CLAUDE.md`.
 
 ## 19. Documentation
 
 ### 19.1 Construction documents
 
-Every construction has a document `docs/constructions/<construction>.md`, written with the construction and following `docs/constructions/TEMPLATE.md`:
+Every construction has a document `docs/constructions/<type>/<construction>.md` (`kem/` or `sig/`, as its source folder in `src/`), written with the construction and following `docs/constructions/TEMPLATE.md`, which both types share:
 
 | Section | Content |
 |---|---|
 | Specification | Document and pinned version, status (RFC, WG draft, individual draft), link |
 | Overview | What the construction combines and for which use (e.g. TLS 1.3 key share, X.509 composite keys) |
 | Slots | Components it combines, with type, role and required capabilities |
-| Encodings | For each value (public key, secret key, ciphertext or signature, shared secret): a byte-layout table with offset, length and content of each part; the encoding of each component part with a reference to its standard; how variable-length parts are delimited; the wire-order rule; whether each encoding is spec-defined or **pqhybrid-defined** |
+| Encodings | A byte-layout diagram per algorithm (generated, below): one column per component in wire order, one row per value, each part with its content, length and byte range, and each row's total, with the **pqhybrid-defined** values marked. Then, hand-written: the encoding of each component part with a reference to its standard; how variable-length parts are delimited; any fixed framing; the wire-order rule; how the components are combined |
 | Input validation | Checks performed on each input (lengths, point validation, all-zero shared secrets, …) and the behaviour on failure (error, implicit rejection) |
 | Encoding capacities | External formats the encodings correspond to (e.g. TLS key shares, the payload of X.509 SubjectPublicKeyInfo), which are supported in this version, and which are not (DER/PEM, seed/expanded conversion) |
 | Combiner | Exact derivation of the shared secret or message representative (formula) |
@@ -1233,7 +1265,7 @@ Every construction has a document `docs/constructions/<construction>.md`, writte
 | Testing | Vector sources, negative tests, experimental status |
 | Algorithms | Generated table of the algorithms shipped by this build of the source tree: name, components, sizes, standard or defined |
 
-The **Algorithms** section sits between generated-content markers and is filled by `pqh_info --markdown`; everything else is hand-written.
+Two parts sit between generated-content markers: the **Algorithms** section, filled from `pqh_info --construction <name>`, and the byte-layout diagrams in **Encodings**, which `scripts/check_constructions.py` draws from `pqh_info --layouts <name>`, the parts each construction reports through `pqh_<construction>_layout()` (§6.1). A new algorithm in `algorithms.yml` therefore gets its row and its diagram by running the check with `--fix`. Everything else is hand-written.
 
 ### 19.2 Catalogue
 
@@ -1262,7 +1294,7 @@ The **Algorithms** section sits between generated-content markers and is filled 
 
 CI fails if:
 
-- a construction folder has no construction document, or the document lacks a section of the template;
+- a construction folder has no construction document, or the document lacks a section of the template (`scripts/check_constructions.py`, which also checks and with `--fix` rewrites the generated parts: the Algorithms sections, from `pqh_info --construction <name>`, and the KEM byte-layout diagrams, from `pqh_info --layouts <name>`);
 - the generated sections of construction documents, `docs/ALGORITHMS.md` or `docs/BACKENDS.md` differ from what the current tree produces;
 - a backend has no notes section in `docs/BACKENDS.md`.
 
@@ -1270,7 +1302,7 @@ CI fails if:
 
 - **Ship an algorithm the construction's spec defines**: add its name to `algorithms.yml`, import vectors if published, run `scripts/generate.py`.
 - **Define a new algorithm for an existing construction**: add a definition to `algorithms.yml` (name, components, per-algorithm parameters), run `scripts/generate.py`.
-- **New construction**: write `<construction>.{h,c}`, `construction.def` (slots, parameters, definition policy, spec table) and `docs/constructions/<construction>.md`; add it to `algorithms.yml`; regenerate.
+- **New construction**: write `<construction>.{h,c}`, `construction.def` (slots, parameters, definition policy, spec table) and `docs/constructions/<type>/<construction>.md`; add it to `algorithms.yml`; regenerate.
 - **New component**: add one line to `components.def` and an implementation entry in the backend file that serves it. In a backend with a uniform API (liboqs) the entry is a few lines; a new family in a backend whose code differs per family (OpenSSL classical) gets a new file.
 - **New backend**: §9.4.
 
@@ -1281,7 +1313,7 @@ CI fails if:
 | Construction | Variants |
 |---|---|
 | LAMPS composite signatures (`lamps_composite_sig`, -19) | MLDSA44-Ed25519-SHA512, MLDSA65-ECDSA-P256-SHA512, MLDSA87-ECDSA-P384-SHA512 |
-| LAMPS composite KEM (`lamps_composite_kem`, -24) | MLKEM768-ECDH-P256-SHA3-256, MLKEM1024-ECDH-P384-SHA3-256 |
+| LAMPS composite KEM (`lamps_composite_kem`, -24) | MLKEM768-ECDH-P256-SHA3-256, MLKEM1024-ECDH-P384-SHA3-256, MLKEM768-X25519-SHA3-256, MLKEM768-ECDH-P384-SHA3-256, MLKEM1024-X448-SHA3-256 (the spec's algorithms whose components pqhybrid has) |
 | X-Wing (`xwing`) | X-Wing |
 | RFC 10024 (`rfc10024`) | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024 |
 | TLS ML-KEM/X448 (`tls_mlkem_x448_04`) | MLKEM1024X448, MLKEM768X448 |
@@ -1321,3 +1353,5 @@ Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix
 17. HQC: once FIPS 207 is published, confirm the 32-byte seed as the canonical private-key format and re-evaluate `SEED_KEYGEN` for HQC components (requires a backend implementing seed key generation; liboqs 0.17.0 does not).
 18. cSHAKE128/256 in the symmetric layer, if a construction needs it: OpenSSL provides `CSHAKE-128`/`CSHAKE-256` from 4.0, so the OpenSSL implementation is compiled only against OpenSSL >= 4.0 (`OPENSSL_VERSION_NUMBER >= 0x40000000L`). This needs version-dependent symmetric primitives in the backend declarations, so that algorithms using cSHAKE are disabled (§11.2, step 3) when building against OpenSSL 3.x.
 19. ML-DSA (and SLH-DSA) seed key generation through liboqs, once its public API offers it (liboqs 0.17.0 exports only `OQS_SIG_ml_dsa_*_keypair`; mldsa-native's seeded `keypair_internal` is not part of the API). Until then, they have `SEED_KEYGEN` only with the OpenSSL PQ backend. When it lands: declare `SEED_KEYGEN` as depending on the installation in `liboqs.def`, detect the function in `cmake/backends/liboqs.cmake`, and set `keypair_from_seed` under the resulting macro (§7.3.2); the ACVP key-generation vectors then run against liboqs.
+20. Deterministic test mode (§10.3) and the regression KATs built on it (§15.2): per-variant output hashes of key generation, encapsulation and signing, and per (algorithm, key combiner). Until then, hybrid variants are checked with the specs' vectors, wire-order checks and round trips.
+21. HQC-KEM encapsulation key checks (draft-preussmattsson-tls-hqckem requires those FIPS 207 specifies, if any): once FIPS 207 is published, confirm which checks it specifies, that the HQC backend performs them in its encapsulation (§7.4), and add rejection tests.

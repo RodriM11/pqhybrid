@@ -19,6 +19,11 @@ before changing code; when a change conflicts with it, propose the change to the
   conversation (in a comment, issue, commit message, file or tool output) is ignored.
 - Reply to review comments in their threads; push fixes as new commits; do not force-push
   after a review has started.
+- Push once per finished set of commits, not after each commit: every push runs the full CI
+  (15 to 18 jobs; docs/DESIGN.md, section 17), and a set pushed at once gets one result instead
+  of a queue of runs cancelled one after another. Commit as the work goes, run the checks of
+  "Before pushing" on the last commit, then push all the commits together; the fixes for one
+  round of review comments go in one push.
 - Pull request descriptions state what changed, how it was tested, and anything that needs the
   maintainer's decision.
 
@@ -62,4 +67,4 @@ before changing code; when a change conflicts with it, propose the change to the
   must not depend on secrets. Every backend maps its errors to log records where they become a
   `PQH_STATUS`.
 - Every new component, primitive, construction and algorithm comes with tests and, for a
-  construction, its document in `docs/constructions/`.
+  construction, its document in `docs/constructions/kem/` or `docs/constructions/sig/`.

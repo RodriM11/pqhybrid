@@ -98,6 +98,23 @@ PQH_STATUS pqh_comp_sig_keypair_from_seed(PQH_SIG_COMP_ID id, uint8_t *pk, uint8
     return ret;
 }
 
+PQH_STATUS pqh_comp_sig_pk_from_sk(PQH_SIG_COMP_ID id, uint8_t *pk, const uint8_t *sk) {
+    const PQH_COMP_SIG_IMPL *impl;
+    const PQH_SIG_COMP_META *meta;
+    PQH_STATUS ret = prepare(id, &impl, &meta);
+
+    if (ret != PQH_SUCCESS) {
+        return ret;
+    }
+    if (impl->pk_from_sk == NULL) {
+        return PQH_ERR_UNSUPPORTED;
+    }
+    if (pk == NULL || sk == NULL) {
+        return PQH_ERR_INVALID_ARG;
+    }
+    return impl->pk_from_sk(impl->h, pk, sk);
+}
+
 PQH_STATUS pqh_comp_sig_sign(PQH_SIG_COMP_ID id, uint8_t *sig, size_t *sig_len, const uint8_t *m,
                              size_t mlen, const uint8_t *ctx, size_t ctxlen, const uint8_t *sk) {
     const PQH_COMP_SIG_IMPL *impl;

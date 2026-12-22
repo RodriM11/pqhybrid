@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /* Ed25519 (RFC 8032, pure Ed25519, no context) through OpenSSL (docs/DESIGN.md, sections 7.2
- * and 7.4). Keys and signatures are raw byte strings; the seed of keypair_from_seed is the
- * 32-byte private key. */
+ * and 7.4). Keys and signatures are raw byte strings; pk_from_sk computes the public key of a
+ * private key (RFC 8032, section 5.1.5). */
 
 #include "../../../backend/openssl_helpers.h"
 #include "../../component_sig.h"
@@ -36,28 +36,23 @@ static PQH_STATUS eddsa_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
 }
 
 /**
- * Derives a key pair from a seed: the seed is the private key and OpenSSL derives the public key.
+ * Computes the public key of a private key (RFC 8032, section 5.1.5).
  *
  * @param h the EdDSA parameters
  * @param[out] pk public key, h->key_len bytes
- * @param[out] sk private key (a copy of the seed), h->key_len bytes
- * @param seed seed, h->key_len bytes
+ * @param sk private key, h->key_len bytes
  * @return PQH_SUCCESS, or PQH_ERROR if OpenSSL fails.
  */
-static PQH_STATUS eddsa_keypair_from_seed(const void *h, uint8_t *pk, uint8_t *sk,
-                                          const uint8_t *seed) {
+static PQH_STATUS eddsa_pk_from_sk(const void *h, uint8_t *pk, const uint8_t *sk) {
     const EDDSA *e = h;
     EVP_PKEY *key;
 
     pqh_openssl_err_mark();
-    key = pqh_openssl_raw_private(e->type, e->key_len, seed, pk);
+    key = pqh_openssl_raw_private(e->type, e->key_len, sk, pk);
     if (key == NULL) {
         return PQH_OPENSSL_FAIL("private key import");
     }
     EVP_PKEY_free(key);
-    for (size_t i = 0; i < e->key_len; i++) {
-        sk[i] = seed[i];
-    }
     pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
@@ -162,7 +157,7 @@ static PQH_STATUS eddsa_verify(const void *h, const uint8_t *m, size_t mlen, con
 static const EDDSA ed25519 = {"ED25519", 32, 64};
 PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_classical_openssl_ed25519;
 const PQH_COMP_SIG_IMPL pqh_classical_openssl_ed25519 = {
-    eddsa_keypair, eddsa_keypair_from_seed, eddsa_sign, eddsa_verify, &ed25519,
+    eddsa_keypair, NULL, eddsa_pk_from_sk, eddsa_sign, eddsa_verify, &ed25519,
 };
 #endif
 

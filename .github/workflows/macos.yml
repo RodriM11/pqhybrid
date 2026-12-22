@@ -3,8 +3,9 @@
 
 name: macOS
 
-# macOS minutes count ten times for private repositories: macOS runs after merges to main, weekly
-# and on demand (Actions > macOS > Run workflow), not on every pull request push.
+# macOS is the slowest and scarcest runner, and macOS-specific breakage is rare: macOS runs after
+# merges to main, weekly and on demand (Actions > macOS > Run workflow), not on every pull request
+# push (docs/DESIGN.md, section 17).
 on:
   push:
     branches: [main]

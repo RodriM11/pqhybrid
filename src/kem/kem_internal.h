@@ -8,6 +8,7 @@
 #include <pqhybrid/kem.h>
 
 #include "../common/internal.h"
+#include "kem_layout.h"
 
 /* Templates of the enabled KEM algorithms, generated in kem_table.c (docs/DESIGN.md, 6.2-6.3). */
 PQH_INTERNAL extern const PQH_KEM *const pqh_kem_templates[];

@@ -32,9 +32,58 @@ static PQH_STATUS check(PQH_HASH_ID h, const uint8_t *a, size_t a_len, const uin
 
 PQH_STATUS pqh_hmac(PQH_HASH_ID h, const uint8_t *key, size_t key_len, const uint8_t *data,
                     size_t data_len, uint8_t *out) {
+    pqh_hmac_ctx ctx = {NULL, 0};
     PQH_STATUS ret = check(h, key, key_len, data, data_len, out);
 
-    return ret != PQH_SUCCESS ? ret : BACKEND(hmac)(h, key, key_len, data, data_len, out);
+    if (ret == PQH_SUCCESS) {
+        ret = pqh_hmac_init(&ctx, h, key, key_len);
+    }
+    if (ret == PQH_SUCCESS) {
+        ret = pqh_hmac_update(&ctx, data, data_len);
+    }
+    if (ret == PQH_SUCCESS) {
+        return pqh_hmac_final(&ctx, out);
+    }
+    pqh_hmac_release(&ctx);
+    return ret;
+}
+
+PQH_STATUS pqh_hmac_init(pqh_hmac_ctx *ctx, PQH_HASH_ID h, const uint8_t *key, size_t key_len) {
+    if (ctx == NULL) {
+        return PQH_ERR_INVALID_ARG;
+    }
+    ctx->state = NULL;
+    if (pqh_hash_len(h) == 0 || (key == NULL && key_len > 0)) {
+        return PQH_ERR_INVALID_ARG;
+    }
+    if (!pqh_is_initialized()) {
+        return PQH_ERR_NOT_INIT;
+    }
+    return BACKEND(hmac_init)(ctx, h, key, key_len);
+}
+
+PQH_STATUS pqh_hmac_update(pqh_hmac_ctx *ctx, const uint8_t *data, size_t len) {
+    if (ctx == NULL || ctx->state == NULL || (data == NULL && len > 0)) {
+        return PQH_ERR_INVALID_ARG;
+    }
+    return BACKEND(hmac_update)(ctx, data, len);
+}
+
+PQH_STATUS pqh_hmac_final(pqh_hmac_ctx *ctx, uint8_t *out) {
+    if (ctx == NULL || ctx->state == NULL) {
+        return PQH_ERR_INVALID_ARG;
+    }
+    if (out == NULL) {
+        BACKEND(hmac_release)(ctx);
+        return PQH_ERR_INVALID_ARG;
+    }
+    return BACKEND(hmac_final)(ctx, out);
+}
+
+void pqh_hmac_release(pqh_hmac_ctx *ctx) {
+    if (ctx != NULL && ctx->state != NULL) {
+        BACKEND(hmac_release)(ctx);
+    }
 }
 
 PQH_STATUS pqh_hkdf_extract(PQH_HASH_ID h, const uint8_t *salt, size_t salt_len, const uint8_t *ikm,

@@ -37,6 +37,8 @@ ctest --test-dir build --output-on-failure
   `<type>(<scope>): <description>`.
 - Run `scripts/format.sh --check`, `scripts/check_spdx.sh` and `python3 scripts/check_docs.py`
   before pushing. Every file carries an `SPDX-License-Identifier`.
+- Push a series of commits at once rather than one by one: each push runs the full CI
+  (docs/DESIGN.md, section 17), and a series pushed at once gets one result.
 - Every function is documented: what it does, each input and output, and its result. In C, a
   `/** ... */` comment directly above its definition, or above its declaration in a header,
   with `@param` (or `@param[out]`, `@param[in,out]`) for every parameter and `@return` for
@@ -48,6 +50,7 @@ ctest --test-dir build --output-on-failure
 - After editing `algorithms.yml` or a `.def` file, run `python3 scripts/generate.py` and commit
   the generated files.
 - New code comes with tests; a new construction comes with its document in
-  `docs/constructions/`, following `docs/constructions/TEMPLATE.md`.
+  `docs/constructions/kem/` or `docs/constructions/sig/`, following
+  `docs/constructions/TEMPLATE.md`.
 
 By contributing, you agree that your contributions are licensed under the Apache License 2.0.

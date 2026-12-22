@@ -4,7 +4,8 @@
  * Public keys and ciphertexts are SEC1 uncompressed points, checked to be on the curve;
  * private keys fixed-length big-endian scalars in [1, n-1]; the shared secret is the
  * fixed-length x-coordinate of the product. Encapsulation generates an ephemeral key pair whose
- * public key is the ciphertext. */
+ * public key is the ciphertext. Key generation and the public key of a private scalar
+ * (pk_from_sk) are the EC key operations shared with ECDSA (openssl_helpers.h). */
 
 #include "../../../backend/openssl_helpers.h"
 #include "../../component_kem.h"
@@ -13,34 +14,17 @@
 #if defined(PQH_COMP_ENABLED_ECDH_P256) || defined(PQH_COMP_ENABLED_ECDH_P384)
 
 /**
- * Generates a key pair.
- *
- * @param h the curve (PQH_OSSL_CURVE)
- * @param[out] pk SEC1 uncompressed public point, 1 + 2 * len bytes
- * @param[out] sk private scalar, len bytes, big-endian
- * @return PQH_SUCCESS, or PQH_ERROR if OpenSSL fails.
- */
-static PQH_STATUS ecdh_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
-    pqh_openssl_err_mark();
-    if (pqh_openssl_ec_keygen(h, pk, sk, NULL) != PQH_SUCCESS) {
-        return PQH_OPENSSL_FAIL("key generation");
-    }
-    pqh_openssl_err_pop();
-    return PQH_SUCCESS;
-}
-
-/**
  * Encapsulates: generates an ephemeral key pair, whose public key is the ciphertext, and runs
  * ECDH with pk. The ephemeral private key is cleansed.
  *
- * @param h the curve (PQH_OSSL_CURVE)
+ * @param h the component (PQH_OSSL_EC_COMP)
  * @param[out] ct ciphertext (ephemeral public point), 1 + 2 * len bytes
  * @param[out] ss shared secret (x-coordinate), len bytes
  * @param pk recipient's public point, 1 + 2 * len bytes; must be uncompressed and on the curve
  * @return PQH_SUCCESS, or PQH_ERROR for an invalid pk or an OpenSSL failure.
  */
 static PQH_STATUS ecdh_encaps(const void *h, uint8_t *ct, uint8_t *ss, const uint8_t *pk) {
-    const PQH_OSSL_CURVE *curve = h;
+    const PQH_OSSL_CURVE *curve = ((const PQH_OSSL_EC_COMP *)h)->curve;
     uint8_t esk[48];
     EVP_PKEY *eph = NULL, *peer;
     PQH_STATUS ret;
@@ -70,7 +54,7 @@ static PQH_STATUS ecdh_encaps(const void *h, uint8_t *ct, uint8_t *ss, const uin
 /**
  * Decapsulates: runs ECDH between sk and the ephemeral public point ct.
  *
- * @param h the curve (PQH_OSSL_CURVE)
+ * @param h the component (PQH_OSSL_EC_COMP)
  * @param[out] ss shared secret (x-coordinate), len bytes
  * @param ct ciphertext (ephemeral public point), 1 + 2 * len bytes; must be uncompressed and on
  *        the curve
@@ -78,7 +62,7 @@ static PQH_STATUS ecdh_encaps(const void *h, uint8_t *ct, uint8_t *ss, const uin
  * @return PQH_SUCCESS, or PQH_ERROR for an invalid ct or sk or an OpenSSL failure.
  */
 static PQH_STATUS ecdh_decaps(const void *h, uint8_t *ss, const uint8_t *ct, const uint8_t *sk) {
-    const PQH_OSSL_CURVE *curve = h;
+    const PQH_OSSL_CURVE *curve = ((const PQH_OSSL_EC_COMP *)h)->curve;
     EVP_PKEY *priv, *peer;
     PQH_STATUS ret;
 
@@ -105,16 +89,28 @@ static PQH_STATUS ecdh_decaps(const void *h, uint8_t *ss, const uint8_t *ct, con
 }
 
 #if defined(PQH_COMP_ENABLED_ECDH_P256)
+static const PQH_OSSL_EC_COMP ecdh_p256 = {&pqh_openssl_curve_p256};
 PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_classical_openssl_ecdh_p256;
 const PQH_COMP_KEM_IMPL pqh_classical_openssl_ecdh_p256 = {
-    ecdh_keypair, NULL, ecdh_encaps, ecdh_decaps, &pqh_openssl_curve_p256,
+    pqh_openssl_ec_comp_keypair,
+    NULL,
+    pqh_openssl_ec_comp_pk_from_sk,
+    ecdh_encaps,
+    ecdh_decaps,
+    &ecdh_p256,
 };
 #endif
 
 #if defined(PQH_COMP_ENABLED_ECDH_P384)
+static const PQH_OSSL_EC_COMP ecdh_p384 = {&pqh_openssl_curve_p384};
 PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_classical_openssl_ecdh_p384;
 const PQH_COMP_KEM_IMPL pqh_classical_openssl_ecdh_p384 = {
-    ecdh_keypair, NULL, ecdh_encaps, ecdh_decaps, &pqh_openssl_curve_p384,
+    pqh_openssl_ec_comp_keypair,
+    NULL,
+    pqh_openssl_ec_comp_pk_from_sk,
+    ecdh_encaps,
+    ecdh_decaps,
+    &ecdh_p384,
 };
 #endif
 

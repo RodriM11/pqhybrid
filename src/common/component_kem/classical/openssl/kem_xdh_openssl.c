@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /* X25519 and X448 through OpenSSL (docs/DESIGN.md, sections 7.2 and 7.4). Keys are the raw
- * RFC 7748 byte strings; the seed of keypair_from_seed is the private key itself. Encapsulation
+ * RFC 7748 byte strings; pk_from_sk computes X25519(k, 9) or X448(k, 5). Encapsulation
  * generates an ephemeral key pair: the ciphertext is its public key and the shared secret the
  * X25519/X448 output. OpenSSL rejects an all-zero output (a small-order peer point): encaps and
  * decaps then fail. */
@@ -37,28 +37,23 @@ static PQH_STATUS xdh_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
 }
 
 /**
- * Derives a key pair from a seed: the seed is the private key and OpenSSL derives the public key.
+ * Computes the public key of a private key: X25519(k, 9) or X448(k, 5) (RFC 7748, section 6).
  *
  * @param h the XDH parameters
  * @param[out] pk public key, h->len bytes
- * @param[out] sk private key (a copy of the seed), h->len bytes
- * @param seed seed, h->len bytes
+ * @param sk private key, h->len bytes
  * @return PQH_SUCCESS, or PQH_ERROR if OpenSSL fails.
  */
-static PQH_STATUS xdh_keypair_from_seed(const void *h, uint8_t *pk, uint8_t *sk,
-                                        const uint8_t *seed) {
+static PQH_STATUS xdh_pk_from_sk(const void *h, uint8_t *pk, const uint8_t *sk) {
     const XDH *x = h;
     EVP_PKEY *key;
 
     pqh_openssl_err_mark();
-    key = pqh_openssl_raw_private(x->type, x->len, seed, pk);
+    key = pqh_openssl_raw_private(x->type, x->len, sk, pk);
     if (key == NULL) {
         return PQH_OPENSSL_FAIL("private key import");
     }
     EVP_PKEY_free(key);
-    for (size_t i = 0; i < x->len; i++) {
-        sk[i] = seed[i];
-    }
     pqh_openssl_err_pop();
     return PQH_SUCCESS;
 }
@@ -144,7 +139,7 @@ static PQH_STATUS xdh_decaps(const void *h, uint8_t *ss, const uint8_t *ct, cons
 static const XDH x25519 = {"X25519", 32};
 PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_classical_openssl_x25519;
 const PQH_COMP_KEM_IMPL pqh_classical_openssl_x25519 = {
-    xdh_keypair, xdh_keypair_from_seed, xdh_encaps, xdh_decaps, &x25519,
+    xdh_keypair, NULL, xdh_pk_from_sk, xdh_encaps, xdh_decaps, &x25519,
 };
 #endif
 
@@ -152,7 +147,7 @@ const PQH_COMP_KEM_IMPL pqh_classical_openssl_x25519 = {
 static const XDH x448 = {"X448", 56};
 PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_classical_openssl_x448;
 const PQH_COMP_KEM_IMPL pqh_classical_openssl_x448 = {
-    xdh_keypair, xdh_keypair_from_seed, xdh_encaps, xdh_decaps, &x448,
+    xdh_keypair, NULL, xdh_pk_from_sk, xdh_encaps, xdh_decaps, &x448,
 };
 #endif
 

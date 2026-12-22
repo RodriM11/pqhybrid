@@ -24,4 +24,8 @@
 @PQH_COMP_ENABLE_DEFINES@
 /* Enabled algorithms */
 @PQH_ENABLE_DEFINES@
+/* Largest sizes over the enabled algorithms, for static allocation (docs/DESIGN.md, section 5.4).
+ * They depend on the build: an application using them must be compiled against the build it
+ * runs with. */
+@PQH_MAXIMA_DEFINES@
 #endif /* PQHYBRID_CONFIG_H */
