@@ -31,23 +31,78 @@ in the spec table and can be selected in `algorithms.yml`.
 
 ## Encodings
 
-Wire order: as in the group name, HQC, then ML-KEM, then X25519/X448, for every value. Each
-value is the components' values concatenated:
+Every value is the components' values concatenated, with no framing. Wire order: as in the group
+name, HQC, then ML-KEM, then X25519/X448, in every value; an empty optional slot has no column.
+The public key and ciphertext are the client's and server's TLS `key_exchange` values and the
+shared secret is the TLS input, as the draft defines; the secret key (*) is
+**pqhybrid-defined**. Each diagram has one column per component, in wire order, and one row per value. Every part shows
+its length and its byte range [first–last] within the value; the total is on the right. The six shipped hybrids:
 
-| Value | Layout | Defined by |
-|---|---|---|
-| Public key (client share) | HQC ek ‖ [ML-KEM ek] ‖ [X25519/X448 public key] | spec |
-| Ciphertext (server share) | HQC ct ‖ [ML-KEM ct] ‖ [X25519/X448 ephemeral key] | spec |
-| Shared secret | HQC ss (32) ‖ [ML-KEM ss (32)] ‖ [X25519 ss (32) / X448 ss (56)] | spec |
-| Secret key | HQC dk ‖ [ML-KEM dk, expanded] ‖ [X25519/X448 private key] | **pqhybrid-defined** |
+```text
+HQCKEM192X25519
+               ┌─ HQC-3 ───────────────┬─ X25519 ─────────────────────────┐
+public key     │ ek  4514 B  [0–4513]  │ pk  32 B  [4514–4545]            │ = 4546 B
+ciphertext     │ ct  8978 B  [0–8977]  │ ephemeral pk  32 B  [8978–9009]  │ = 9010 B
+shared secret  │ ss  32 B  [0–31]      │ ss  32 B  [32–63]                │ = 64 B
+secret key *   │ dk  32 B  [0–31]      │ sk  32 B  [32–63]                │ = 64 B
+               └───────────────────────┴──────────────────────────────────┘
+* pqhybrid-defined
 
-The component sizes are:
-- HQC-3: ek 4514, ct 8978, dk 32 bytes.
-- HQC-5: ek 7237, ct 14421, dk 32 bytes.
+HQCKEM256X448
+               ┌─ HQC-5 ─────────────────┬─ X448 ─────────────────────────────┐
+public key     │ ek  7237 B  [0–7236]    │ pk  56 B  [7237–7292]              │ = 7293 B
+ciphertext     │ ct  14421 B  [0–14420]  │ ephemeral pk  56 B  [14421–14476]  │ = 14477 B
+shared secret  │ ss  32 B  [0–31]        │ ss  56 B  [32–87]                  │ = 88 B
+secret key *   │ dk  32 B  [0–31]        │ sk  56 B  [32–87]                  │ = 88 B
+               └─────────────────────────┴────────────────────────────────────┘
+* pqhybrid-defined
 
-The HQC encodings are those of liboqs 0.17.0, the HQC component's only backend. The ML-KEM and
-X25519/X448 encodings are as in [rfc10024](rfc10024.md) and
-[tls_mlkem_x448_04](tls_mlkem_x448_04.md).
+HQCKEM192MLKEM768
+               ┌─ HQC-3 ───────────────┬─ ML-KEM-768 ──────────────┐
+public key     │ ek  4514 B  [0–4513]  │ ek  1184 B  [4514–5697]   │ = 5698 B
+ciphertext     │ ct  8978 B  [0–8977]  │ ct  1088 B  [8978–10065]  │ = 10066 B
+shared secret  │ ss  32 B  [0–31]      │ ss  32 B  [32–63]         │ = 64 B
+secret key *   │ dk  32 B  [0–31]      │ dk  2400 B  [32–2431]     │ = 2432 B
+               └───────────────────────┴───────────────────────────┘
+* pqhybrid-defined
+
+HQCKEM256MLKEM1024
+               ┌─ HQC-5 ─────────────────┬─ ML-KEM-1024 ──────────────┐
+public key     │ ek  7237 B  [0–7236]    │ ek  1568 B  [7237–8804]    │ = 8805 B
+ciphertext     │ ct  14421 B  [0–14420]  │ ct  1568 B  [14421–15988]  │ = 15989 B
+shared secret  │ ss  32 B  [0–31]        │ ss  32 B  [32–63]          │ = 64 B
+secret key *   │ dk  32 B  [0–31]        │ dk  3168 B  [32–3199]      │ = 3200 B
+               └─────────────────────────┴────────────────────────────┘
+* pqhybrid-defined
+
+HQCKEM192MLKEM768X25519
+               ┌─ HQC-3 ───────────────┬─ ML-KEM-768 ──────────────┬─ X25519 ───────────────────────────┐
+public key     │ ek  4514 B  [0–4513]  │ ek  1184 B  [4514–5697]   │ pk  32 B  [5698–5729]              │ = 5730 B
+ciphertext     │ ct  8978 B  [0–8977]  │ ct  1088 B  [8978–10065]  │ ephemeral pk  32 B  [10066–10097]  │ = 10098 B
+shared secret  │ ss  32 B  [0–31]      │ ss  32 B  [32–63]         │ ss  32 B  [64–95]                  │ = 96 B
+secret key *   │ dk  32 B  [0–31]      │ dk  2400 B  [32–2431]     │ sk  32 B  [2432–2463]              │ = 2464 B
+               └───────────────────────┴───────────────────────────┴────────────────────────────────────┘
+* pqhybrid-defined
+
+HQCKEM256MLKEM1024X448
+               ┌─ HQC-5 ─────────────────┬─ ML-KEM-1024 ──────────────┬─ X448 ─────────────────────────────┐
+public key     │ ek  7237 B  [0–7236]    │ ek  1568 B  [7237–8804]    │ pk  56 B  [8805–8860]              │ = 8861 B
+ciphertext     │ ct  14421 B  [0–14420]  │ ct  1568 B  [14421–15988]  │ ephemeral pk  56 B  [15989–16044]  │ = 16045 B
+shared secret  │ ss  32 B  [0–31]        │ ss  32 B  [32–63]          │ ss  56 B  [64–119]                 │ = 120 B
+secret key *   │ dk  32 B  [0–31]        │ dk  3168 B  [32–3199]      │ sk  56 B  [3200–3255]              │ = 3256 B
+               └─────────────────────────┴────────────────────────────┴────────────────────────────────────┘
+* pqhybrid-defined
+```
+
+The standalone groups (HQCKEM128, HQCKEM192, HQCKEM256) have the single HQC column.
+
+The components are not mixed: encapsulation runs each component on its column of the public key
+and writes its ciphertext and shared secret into the same column, and decapsulation does the same
+with the secret key and the ciphertext. The TLS 1.3 key schedule combines the secrets.
+
+The HQC encodings are those of liboqs 0.17.0, the HQC component's only backend; its decapsulation
+key is the 32-byte seed form. The ML-KEM and X25519/X448 encodings are as in
+[rfc10024](rfc10024.md) and [tls_mlkem_x448_04](tls_mlkem_x448_04.md). All lengths are fixed.
 
 ## Combiner
 

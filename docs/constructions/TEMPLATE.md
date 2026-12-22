@@ -24,14 +24,22 @@ keys).
 
 ## Encodings
 
-For each value (public key, secret key, ciphertext or signature, shared secret): a byte layout
-with offset, length and content of each part; the encoding of each component part, with a
-reference to its standard; how variable-length parts are delimited; the wire-order rule; and
-whether the encoding is defined by the spec or **pqhybrid-defined**.
+Start with one byte-layout diagram per algorithm, in a `text` block: one column per component, in
+wire order, and one row per value (public key, ciphertext or signature, shared secret, secret
+key). Every part shows its content, its length and its byte range [first–last] within the value,
+and each row ends with the total. A value that is not a concatenation (a seed, a combined secret)
+spans all columns. Mark the values that are **pqhybrid-defined**.
+
+Then: the encoding of each component part, with a reference to its standard; how variable-length
+parts are delimited; any fixed framing, drawn the same way; and a sentence on how the components
+are combined (side by side, or through the combiner).
 
 ## Combiner
 
-Exact derivation of the shared secret or of the message representative.
+Exact derivation of the shared secret or of the message representative, drawn as a data flow in a
+`text` block: which component values feed the combiner, in which order, with their lengths. Also
+draw any derivation of the component keys from the secret key (seed expansion, recomputed public
+keys). Write "None." with the reason when the values are only concatenated.
 
 ## Per-algorithm parameters
 

@@ -25,14 +25,51 @@ the traditional public key (see Combiner). X25519, X448 and ECDH P-256/P-384 pro
 
 ## Encodings
 
-All values are defined by the spec (section 4). Wire order: ML-KEM first.
+All values are defined by the spec (section 4). The public key, ciphertext and secret key are the
+two components' values concatenated, ML-KEM first; the shared secret is a single hash. Each diagram has one column per component, in wire order, and one row per value. Every part shows
+its length and its byte range [first–last] within the value; the total is on the right.
 
-| Value | Layout |
-|---|---|
-| Public key | ML-KEM ek (1184 / 1568) ‖ tradPK |
-| Secret key | mlkemSeed d ‖ z (64) ‖ tradSK |
-| Ciphertext | ML-KEM ct (1088 / 1568) ‖ tradCT |
-| Shared secret | 32 bytes, see Combiner |
+```text
+MLKEM768-ECDH-P256-SHA3-256
+               ┌─ ML-KEM-768 ───────────────────┬─ ECDH-P256 ────────────────────────────┐
+public key     │ mlkemPK  1184 B  [0–1183]      │ tradPK  65 B  [1184–1248]              │ = 1249 B
+ciphertext     │ mlkemCT  1088 B  [0–1087]      │ tradCT  65 B  [1088–1152]              │ = 1153 B
+secret key     │ mlkemSeed d ‖ z  64 B  [0–63]  │ tradSK (ECPrivateKey)  51 B  [64–114]  │ = 115 B
+shared secret  │ ss (SHA3-256 combiner, below)  32 B  [0–31]                             │ = 32 B
+               └────────────────────────────────┴────────────────────────────────────────┘
+
+MLKEM768-ECDH-P384-SHA3-256
+               ┌─ ML-KEM-768 ───────────────────┬─ ECDH-P384 ────────────────────────────┐
+public key     │ mlkemPK  1184 B  [0–1183]      │ tradPK  97 B  [1184–1280]              │ = 1281 B
+ciphertext     │ mlkemCT  1088 B  [0–1087]      │ tradCT  97 B  [1088–1184]              │ = 1185 B
+secret key     │ mlkemSeed d ‖ z  64 B  [0–63]  │ tradSK (ECPrivateKey)  64 B  [64–127]  │ = 128 B
+shared secret  │ ss (SHA3-256 combiner, below)  32 B  [0–31]                             │ = 32 B
+               └────────────────────────────────┴────────────────────────────────────────┘
+
+MLKEM1024-ECDH-P384-SHA3-256
+               ┌─ ML-KEM-1024 ──────────────────┬─ ECDH-P384 ────────────────────────────┐
+public key     │ mlkemPK  1568 B  [0–1567]      │ tradPK  97 B  [1568–1664]              │ = 1665 B
+ciphertext     │ mlkemCT  1568 B  [0–1567]      │ tradCT  97 B  [1568–1664]              │ = 1665 B
+secret key     │ mlkemSeed d ‖ z  64 B  [0–63]  │ tradSK (ECPrivateKey)  64 B  [64–127]  │ = 128 B
+shared secret  │ ss (SHA3-256 combiner, below)  32 B  [0–31]                             │ = 32 B
+               └────────────────────────────────┴────────────────────────────────────────┘
+
+MLKEM768-X25519-SHA3-256
+               ┌─ ML-KEM-768 ───────────────────┬─ X25519 ───────────────────┐
+public key     │ mlkemPK  1184 B  [0–1183]      │ tradPK  32 B  [1184–1215]  │ = 1216 B
+ciphertext     │ mlkemCT  1088 B  [0–1087]      │ tradCT  32 B  [1088–1119]  │ = 1120 B
+secret key     │ mlkemSeed d ‖ z  64 B  [0–63]  │ tradSK  32 B  [64–95]      │ = 96 B
+shared secret  │ ss (SHA3-256 combiner, below)  32 B  [0–31]                 │ = 32 B
+               └────────────────────────────────┴────────────────────────────┘
+
+MLKEM1024-X448-SHA3-256
+               ┌─ ML-KEM-1024 ──────────────────┬─ X448 ─────────────────────┐
+public key     │ mlkemPK  1568 B  [0–1567]      │ tradPK  56 B  [1568–1623]  │ = 1624 B
+ciphertext     │ mlkemCT  1568 B  [0–1567]      │ tradCT  56 B  [1568–1623]  │ = 1624 B
+secret key     │ mlkemSeed d ‖ z  64 B  [0–63]  │ tradSK  56 B  [64–119]     │ = 120 B
+shared secret  │ ss (SHA3-256 combiner, below)  32 B  [0–31]                 │ = 32 B
+               └────────────────────────────────┴────────────────────────────┘
+```
 
 The traditional values are encoded as follows:
 
@@ -40,17 +77,58 @@ The traditional values are encoded as follows:
 |---|---|---|
 | X25519 | 32 bytes, RFC 7748 | 32 bytes, raw |
 | X448 | 56 bytes, RFC 7748 | 56 bytes, raw |
-| ECDH P-256 | 65 bytes, uncompressed point | 51 bytes: ECPrivateKey (RFC 5915, DER) with version 1, the 32-byte scalar, `parameters` = prime256v1 and no `publicKey` |
-| ECDH P-384 | 97 bytes, uncompressed point | 64 bytes: the same, with the 48-byte scalar and secp384r1 |
+| ECDH P-256 | 65 bytes, uncompressed point | 51 bytes, ECPrivateKey (RFC 5915, DER) |
+| ECDH P-384 | 97 bytes, uncompressed point | 64 bytes, ECPrivateKey (RFC 5915, DER) |
 
-The ECPrivateKey framing is fixed for a given curve, so every length is fixed.
+For ECDH, tradSK is an ECPrivateKey with version 1, the scalar d as a fixed-length OCTET STRING,
+the curve's OID as `parameters` and no `publicKey`. Everything around d is fixed for a curve:
+
+```text
+tradSK, ECDH P-256 (51 B)
+┌─ prefix ─────────────────────┬─ d ────────────┬─ suffix: [0] prime256v1 ───────────────┐
+│ 30 31 02 01 01 04 20         │ 32 B  [7–38]   │ a0 0a 06 08 2a 86 48 ce 3d 03 01 07    │
+│ 7 B  [0–6]                   │                │ 12 B  [39–50]                          │
+└──────────────────────────────┴────────────────┴────────────────────────────────────────┘
+tradSK, ECDH P-384 (64 B)
+┌─ prefix ─────────────────────┬─ d ────────────┬─ suffix: [0] secp384r1 ────────────────┐
+│ 30 3e 02 01 01 04 30         │ 48 B  [7–54]   │ a0 07 06 05 2b 81 04 00 22             │
+│ 7 B  [0–6]                   │                │ 9 B  [55–63]                           │
+└──────────────────────────────┴────────────────┴────────────────────────────────────────┘
+```
+
+The prefix is SEQUENCE, INTEGER 1 and the OCTET STRING header; the suffix is the `[0]` field
+holding the curve's OID. Every length is fixed.
 
 ## Combiner
 
-ss = SHA3-256(mlkemSS ‖ tradSS ‖ tradCT ‖ tradPK ‖ Label), with the algorithm's Label (section
-3.4). The private key does not carry tradPK. Decapsulation recomputes it from tradSK (for ECDH, Q = d·G;
-for XDH, the X25519 or X448 function of tradSK and the base point), and expands the ML-KEM seed with
-ML-KEM.KeyGen_internal.
+The secret key does not carry tradPK, which the combiner needs, nor the expanded ML-KEM key. Both
+are recomputed from the secret key's columns at decapsulation:
+
+```text
+mlkemSeed d ‖ z (64 B) ─► ML-KEM.KeyGen_internal(d, z) ─► mlkemDK (expanded)
+tradSK ─► [ECDH: check and remove the ECPrivateKey framing] ─► private key ─► public key ─► tradPK
+                                                    (ECDH: Q = d·G; X25519/X448: X(sk, base point))
+```
+
+Each component runs on its own column, and the results are combined with SHA3-256 (section 3.4):
+
+```text
+encapsulation:  (mlkemSS, mlkemCT) = ML-KEM.Encaps(mlkemPK)
+                (tradSS, tradCT) = the traditional KEM's encapsulation to tradPK
+decapsulation:  mlkemSS = ML-KEM.Decaps(mlkemDK, mlkemCT)
+                tradSS = the traditional KEM's decapsulation of tradCT
+
+mlkemSS  ML-KEM shared secret                   32 B ─┐
+tradSS   traditional shared secret                   ─┤
+tradCT   traditional column of the ciphertext        ─┼─► SHA3-256 ─► ss (32 B)
+tradPK   traditional column of the public key        ─┤
+Label    the algorithm's label (see below)           ─┘
+```
+
+Only the traditional column's ciphertext and public key are hashed. Following X-Wing's analysis,
+the spec omits mlkemCT and mlkemPK, relying on ML-KEM's Fujisaki-Okamoto transform; its security
+considerations note that this protects against algorithmic attacks on ML-KEM but not against
+implementation errors in its ciphertext check.
 
 ## Per-algorithm parameters
 

@@ -23,17 +23,38 @@ assigned): ML-KEM with X448, side by side in the key shares. The public key is t
 
 ## Encodings
 
-Wire order: ML-KEM first, then X448, for every value.
+Every value is the two components' values concatenated, with no framing. Wire order: ML-KEM
+first, then X448, in every value. The public key and ciphertext are the client's and server's TLS
+`key_exchange` values and the shared secret is the TLS input, as the draft defines; the secret
+key (*) is **pqhybrid-defined**. Each diagram has one column per component, in wire order, and one row per value. Every part shows
+its length and its byte range [first–last] within the value; the total is on the right.
 
-| Value | Layout (MLKEM1024X448 / MLKEM768X448) | Defined by |
-|---|---|---|
-| Public key (client share) | ML-KEM ek (1568 / 1184) ‖ X448 public key (56) | spec |
-| Ciphertext (server share) | ML-KEM ct (1568 / 1088) ‖ X448 ephemeral key (56) | spec |
-| Shared secret | ML-KEM ss (32) ‖ X448 ss (56) | spec |
-| Secret key | ML-KEM dk (3168 / 2400) ‖ X448 private key (56) | **pqhybrid-defined** |
+```text
+MLKEM1024X448
+               ┌─ ML-KEM-1024 ─────────┬─ X448 ───────────────────────────┐
+public key     │ ek  1568 B  [0–1567]  │ pk  56 B  [1568–1623]            │ = 1624 B
+ciphertext     │ ct  1568 B  [0–1567]  │ ephemeral pk  56 B  [1568–1623]  │ = 1624 B
+shared secret  │ ss  32 B  [0–31]      │ ss  56 B  [32–87]                │ = 88 B
+secret key *   │ dk  3168 B  [0–3167]  │ sk  56 B  [3168–3223]            │ = 3224 B
+               └───────────────────────┴──────────────────────────────────┘
+* pqhybrid-defined
 
-The components are encoded as FIPS 203 for ML-KEM (expanded decapsulation key) and RFC 7748 for
-X448. All lengths are fixed.
+MLKEM768X448
+               ┌─ ML-KEM-768 ──────────┬─ X448 ───────────────────────────┐
+public key     │ ek  1184 B  [0–1183]  │ pk  56 B  [1184–1239]            │ = 1240 B
+ciphertext     │ ct  1088 B  [0–1087]  │ ephemeral pk  56 B  [1088–1143]  │ = 1144 B
+shared secret  │ ss  32 B  [0–31]      │ ss  56 B  [32–87]                │ = 88 B
+secret key *   │ dk  2400 B  [0–2399]  │ sk  56 B  [2400–2455]            │ = 2456 B
+               └───────────────────────┴──────────────────────────────────┘
+* pqhybrid-defined
+```
+
+The components are not mixed: encapsulation runs each component on its column of the public key
+and writes its ciphertext and shared secret into the same column, and decapsulation does the same
+with the secret key and the ciphertext. The TLS 1.3 key schedule combines the secrets.
+
+The components are encoded as FIPS 203 for ML-KEM (dk in expanded form) and RFC 7748 for X448
+(the ephemeral pk is the server's ephemeral public key). All lengths are fixed.
 
 ## Combiner
 

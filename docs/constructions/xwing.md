@@ -22,23 +22,50 @@ A general-purpose PQ/T hybrid KEM of ML-KEM-768 and X25519, with a 32-byte secre
 
 ## Encodings
 
-All values are defined by the spec. The secret key is a 32-byte seed: SHAKE256(seed, 96) gives
-the ML-KEM-768 seed d ‖ z (bytes 0–63), from which ML-KEM.KeyGen_internal generates the ML-KEM
-key pair, and the X25519 private key sk_X (bytes 64–95), whose public key is X25519(sk_X, 9).
+All values are defined by the spec. The public key and ciphertext are the two components' values
+concatenated, ML-KEM-768 first. The secret key is a single seed and the shared secret a single
+hash, so they have no component columns. Each diagram has one column per component, in wire order, and one row per value. Every part shows
+its length and its byte range [first–last] within the value; the total is on the right.
 
-| Value | Layout |
-|---|---|
-| Public key | ML-KEM-768 ek pk_M (1184) ‖ X25519 public key pk_X (32) |
-| Secret key | seed (32) |
-| Ciphertext | ML-KEM-768 ct ct_M (1088) ‖ X25519 ephemeral key ct_X (32) |
-| Shared secret | 32 bytes, see Combiner |
+```text
+X-Wing
+               ┌─ ML-KEM-768 ────────────┬─ X25519 ─────────────────────────────┐
+public key     │ pk_M  1184 B  [0–1183]  │ pk_X  32 B  [1184–1215]              │ = 1216 B
+ciphertext     │ ct_M  1088 B  [0–1087]  │ ct_X  32 B  [1088–1119]              │ = 1120 B
+secret key     │ seed (expanded into both component keys, below)  32 B  [0–31]  │ = 32 B
+shared secret  │ ss (SHA3-256 combiner, below)  32 B  [0–31]                    │ = 32 B
+               └─────────────────────────┴──────────────────────────────────────┘
+```
 
-The components are encoded as FIPS 203 for ML-KEM-768 and RFC 7748 for X25519.
+The components are encoded as FIPS 203 for ML-KEM-768 and RFC 7748 for X25519. The Combiner
+section shows how the seed becomes both component keys and how the shared secret is derived.
 
 ## Combiner
 
-ss = SHA3-256(ss_M ‖ ss_X ‖ ct_X ‖ pk_X ‖ XWingLabel), where XWingLabel is the 6 bytes
-`5c2e2f2f5e5c` ("\./" "/^\"). At decapsulation, pk_X is recomputed from the seed.
+The secret key is expanded into both component keys (expandDecapsulationKey):
+
+```text
+seed (32 B) ─► SHAKE256(seed, 96) ─┬─ [0–63]   d ‖ z ─► ML-KEM-768.KeyGen_internal(d, z) ─► pk_M, dk_M
+                                   └─ [64–95]  sk_X  ─► X25519(sk_X, 9)                  ─► pk_X
+```
+
+Each component runs on its own column, and the results are combined with SHA3-256:
+
+```text
+encapsulation:  (ss_M, ct_M) = ML-KEM-768.Encaps(pk_M)
+                ct_X = X25519(e, 9),  ss_X = X25519(e, pk_X)       e: ephemeral private key
+decapsulation:  ss_M = ML-KEM-768.Decaps(dk_M, ct_M)
+                ss_X = X25519(sk_X, ct_X),  pk_X recomputed from the seed
+
+ss_M        ML-KEM-768 shared secret            32 B ─┐
+ss_X        X25519 shared secret                32 B ─┤
+ct_X        X25519 column of the ciphertext     32 B ─┼─► SHA3-256 ─► ss (32 B)
+pk_X        X25519 column of the public key     32 B ─┤
+XWingLabel  5c2e2f2f5e5c ("\./" "/^\")           6 B ─┘
+```
+
+Only the X25519 column's ciphertext and public key are hashed. The spec does not mix in ct_M: for
+ML-KEM-768 its security analysis shows this is unnecessary.
 
 ## Per-algorithm parameters
 
