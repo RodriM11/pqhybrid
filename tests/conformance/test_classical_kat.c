@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /* Known answers for classical components that the Wycheproof files do not cover in the same
- * way (docs/DESIGN.md, section 15.2): key derivation from the private key (seed) and the
- * key-agreement examples of RFC 7748, Ed25519 signatures of RFC 8032 (deterministic), and the
+ * way (docs/DESIGN.md, section 15.2): the public key computed from the private key, the
+ * key-agreement examples of RFC 7748, also as derandomised encapsulations with the sender's private
+ * key as the coins, Ed25519 signatures of RFC 8032 (deterministic), and the
  * encoding and validation rules of section 7.2: small-order XDH points, non-uncompressed or
  * off-curve EC points, and EC private keys outside [1, n-1]. */
 
@@ -15,7 +16,7 @@
 #include "common/component_kem/component_kem.h"
 #include "common/component_sig/component_sig.h"
 
-static uint8_t a[256], b[256], c[256], d[256], out[256], out2[256];
+static uint8_t a[256], b[256], c[256], d[256], e[256], out[256], out2[256];
 
 /**
  * Decodes a hexadecimal vector, recording a test failure for malformed input.
@@ -31,8 +32,9 @@ static size_t unhex(uint8_t *dst, const char *hex) {
 }
 
 /**
- * Runs the key-agreement example of RFC 7748, section 6, on an XDH component: public keys derived
- * from the private keys, the shared secret from both sides, and rejection of the all-zero point.
+ * Runs the key-agreement example of RFC 7748, section 6, on an XDH component: public keys computed
+ * from the private keys, the shared secret from both sides and as a derandomised encapsulation
+ * from Alice to Bob, and rejection of the all-zero point.
  * Skipped if the component is not in the build.
  *
  * @param id X25519 or X448
@@ -61,12 +63,21 @@ static void xdh_rfc7748(PQH_KEM_COMP_ID id, const char *alice_sk, const char *al
     CHECK_EQ_INT(pqh_comp_kem_decaps(id, out, b, d), PQH_SUCCESS); /* Bob */
     CHECK(memcmp(out, c, m->ss_len) == 0);
 
+    /* encapsulation to Bob with Alice's private key as the coins: ct is Alice's public key */
+    unhex(d, bob_pk);
+    CHECK_EQ_INT(pqh_comp_kem_encaps_derand(id, out2, out, d, a), PQH_SUCCESS);
+    CHECK(memcmp(out2, b, m->ct_len) == 0);
+    CHECK(memcmp(out, c, m->ss_len) == 0);
+
     /* the all-zero point has small order: the output would be zero, and is rejected */
     memset(d, 0, m->ct_len);
     memset(out, 0xa5, m->ss_len);
     CHECK_EQ_INT(pqh_comp_kem_decaps(id, out, d, a), PQH_ERROR);
     CHECK(pqh_all_zero(out, m->ss_len));
     CHECK_EQ_INT(pqh_comp_kem_encaps(id, out2, out, d), PQH_ERROR);
+    CHECK(pqh_all_zero(out, m->ss_len));
+    memset(out, 0xa5, m->ss_len);
+    CHECK_EQ_INT(pqh_comp_kem_encaps_derand(id, out2, out, d, a), PQH_ERROR);
     CHECK(pqh_all_zero(out, m->ss_len));
 }
 
@@ -148,9 +159,10 @@ static const char *const order_p384 =
 /**
  * Checks the EC encodings and validation rules of one curve, shared by its ECDH and ECDSA
  * components: uncompressed points, rejection of compressed, infinity and off-curve points,
- * private scalars 0 and n rejected, 1 and n - 1 accepted, and the public key of a private scalar
- * (Q = d * G) equal to that of OpenSSL's key generation, the same for ECDH and ECDSA. Skipped if
- * either component is not in the build.
+ * private scalars 0 and n rejected, 1 and n - 1 accepted, the public key of a private scalar
+ * (Q = d * G) equal to that of OpenSSL's key generation, the same for ECDH and ECDSA, and
+ * derandomised encapsulation with scalar coins (1 gives the generator; 0, n and an off-curve
+ * public key are rejected). Skipped if either component is not in the build.
  *
  * @param kem the curve's ECDH component
  * @param sig the curve's ECDSA component
@@ -215,6 +227,23 @@ static void ec_rules(PQH_KEM_COMP_ID kem, PQH_SIG_COMP_ID sig, const char *order
     memset(c, 0, n_len);
     CHECK_EQ_INT(pqh_comp_kem_pk_from_sk(kem, d, c), PQH_ERROR);
     CHECK_EQ_INT(pqh_comp_kem_pk_from_sk(kem, d, n), PQH_ERROR);
+
+    /* derandomised encapsulation: coins 1 give the generator as ct and pk's x-coordinate as ss;
+     * coins 0 and n are rejected, with ss cleansed; an off-curve pk is rejected */
+    c[n_len - 1] = 1;
+    CHECK_EQ_INT(pqh_comp_kem_encaps_derand(kem, d, out, a, c), PQH_SUCCESS);
+    CHECK_EQ_INT(pqh_comp_kem_pk_from_sk(kem, e, c), PQH_SUCCESS);
+    CHECK(memcmp(d, e, m->ct_len) == 0);
+    CHECK(memcmp(out, a + 1, n_len) == 0);
+    c[n_len - 1] = 0;
+    memset(out, 0xa5, m->ss_len);
+    CHECK_EQ_INT(pqh_comp_kem_encaps_derand(kem, d, out, a, c), PQH_ERROR);
+    CHECK(pqh_all_zero(out, m->ss_len));
+    CHECK_EQ_INT(pqh_comp_kem_encaps_derand(kem, d, out, a, n), PQH_ERROR);
+    c[n_len - 1] = 1;
+    memcpy(e, a, m->pk_len);
+    e[m->pk_len - 1] ^= 1;
+    CHECK_EQ_INT(pqh_comp_kem_encaps_derand(kem, d, out, e, c), PQH_ERROR);
 }
 
 int main(void) {

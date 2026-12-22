@@ -88,10 +88,10 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import generate  # noqa: E402
 
 COMPONENTS = """
-PQH_KEM_COMPONENT(PQ_A, "PQ-A", PQ, FAMA, 10, 20, 30, 32, 64, SEED_KEYGEN | C2PRI)
-PQH_KEM_COMPONENT(PQ_B, "PQ-B", PQ, FAMB, 11, 21, 31, 32, 0, 0)
-PQH_KEM_COMPONENT(CL_X, "CL-X", CLASSICAL, XDH, 32, 32, 32, 32, 0, PK_FROM_SK)
-PQH_KEM_COMPONENT(CL_E, "CL-E", CLASSICAL, ECDH, 65, 32, 65, 32, 0, 0)
+PQH_KEM_COMPONENT(PQ_A, "PQ-A", PQ, FAMA, 10, 20, 30, 32, 64, 0, SEED_KEYGEN | C2PRI)
+PQH_KEM_COMPONENT(PQ_B, "PQ-B", PQ, FAMB, 11, 21, 31, 32, 0, 0, 0)
+PQH_KEM_COMPONENT(CL_X, "CL-X", CLASSICAL, XDH, 32, 32, 32, 32, 0, 0, PK_FROM_SK)
+PQH_KEM_COMPONENT(CL_E, "CL-E", CLASSICAL, ECDH, 65, 32, 65, 32, 0, 0, 0)
 PQH_SIG_COMPONENT(PQ_S, "PQ-S", PQ, MLDSA, 100, 32, 200, 200, 32, SEED_KEYGEN | CTX_STR)
 PQH_SIG_COMPONENT(CL_S, "CL-S", CLASSICAL, ECDSA, 65, 32, 8, 72, 0, VARLEN_SIG)
 PQH_SIG_COMPONENT(CL_S2, "CL-S2", CLASSICAL, ECDSA, 97, 48, 8, 104, 0, VARLEN_SIG)
@@ -656,7 +656,7 @@ class GeneratorTest(unittest.TestCase):
                          backend=BACKEND.replace("PQH_BACKEND_KEM_IMPL(pq, PQ_A, SEED_KEYGEN)",
                                                  "PQH_BACKEND_KEM_IMPL(pq, PQ_A, C2PRI)"))
         self.assertError("kem: {}\n", "C2PRI applies to PQ KEM components only",
-                         components='PQH_KEM_COMPONENT(Z, "Z", CLASSICAL, F, 1, 1, 1, 1, 0, C2PRI)\n',
+                         components='PQH_KEM_COMPONENT(Z, "Z", CLASSICAL, F, 1, 1, 1, 1, 0, 0, C2PRI)\n',
                          stages=("components",))
 
     def test_param_requires_validation(self):
@@ -673,9 +673,20 @@ class GeneratorTest(unittest.TestCase):
             self.assertIn(msg, str(cm.exception))
 
     def test_component_consistency(self):
-        """SEED_KEYGEN and the seed length must agree in components.def."""
+        """SEED_KEYGEN and the seed length, and ENCAPS_DERAND and the coins length, must agree in
+        components.def; KEM lines take the coins column, signature lines do not."""
         self.assertError("kem: {}\n", "SEED_KEYGEN must be set exactly when seed length > 0",
-                         components='PQH_KEM_COMPONENT(Z, "Z", PQ, F, 1, 1, 1, 1, 0, SEED_KEYGEN)\n',
+                         components='PQH_KEM_COMPONENT(Z, "Z", PQ, F, 1, 1, 1, 1, 0, 0, SEED_KEYGEN)\n',
+                         stages=("components",))
+        for line in ('PQH_KEM_COMPONENT(Z, "Z", CLASSICAL, F, 1, 1, 1, 1, 0, 0, ENCAPS_DERAND)\n',
+                     'PQH_KEM_COMPONENT(Z, "Z", CLASSICAL, F, 1, 1, 1, 1, 0, 1, 0)\n'):
+            self.assertError("kem: {}\n", "ENCAPS_DERAND must be set exactly when coins length > 0",
+                             components=line, stages=("components",))
+        self.assertError("kem: {}\n", "PQH_KEM_COMPONENT takes 11 arguments, got 10",
+                         components='PQH_KEM_COMPONENT(Z, "Z", PQ, F, 1, 1, 1, 1, 0, 0)\n',
+                         stages=("components",))
+        self.assertError("kem: {}\n", "ENCAPS_DERAND applies to KEM components only",
+                         components='PQH_SIG_COMPONENT(Z, "Z", PQ, F, 1, 1, 1, 1, 0, ENCAPS_DERAND)\n',
                          stages=("components",))
 
 

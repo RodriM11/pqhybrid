@@ -3,14 +3,16 @@
 /*
  * Component catalogue (docs/DESIGN.md, section 7.1). One line per component:
  *
- *   PQH_KEM_COMPONENT(ID, "name", role, family, pk, sk, ct, ss, seed, flags)
+ *   PQH_KEM_COMPONENT(ID, "name", role, family, pk, sk, ct, ss, seed, coins, flags)
  *   PQH_SIG_COMPONENT(ID, "name", role, family, pk, sk, sig_min, sig_max, seed, flags)
  *
  * role:   CLASSICAL or PQ
  * family: algorithm family, e.g. MLKEM, HQC, MLDSA, ECDH, XDH, ECDSA, EDDSA
  * sizes:  canonical encodings, in bytes (section 7.2)
  * seed:   seed length for SEED_KEYGEN components, else 0
- * flags:  0, or SEED_KEYGEN, PK_FROM_SK, CTX_STR, VARLEN_SIG, C2PRI joined with '|'
+ * coins:  KEMs only: length of the randomness of encaps_derand for ENCAPS_DERAND components,
+ *         else 0
+ * flags:  0, or SEED_KEYGEN, PK_FROM_SK, CTX_STR, VARLEN_SIG, C2PRI, ENCAPS_DERAND joined with '|'
  *         (section 7.3.1)
  *
  * Components are added with the backends implementing them.
@@ -22,26 +24,30 @@
  * shared secret as in liboqs 0.17.0; no seed key generation. Both are C2PRI (ciphertext
  * second-preimage resistant): ML-KEM by the X-Wing paper (eprint 2024/039), HQC by "Starfighters:
  * on the general applicability of X-Wing" (eprint 2025/1397), as draft-irtf-cfrg-hybrid-kems-12,
- * section 6.1.2, cites them. */
-/*                ID           name           role  family pk    sk    ct     ss  seed flags */
-PQH_KEM_COMPONENT(ML_KEM_512,  "ML-KEM-512",  PQ,   MLKEM, 800,  1632, 768,   32, 64,  SEED_KEYGEN | C2PRI)
-PQH_KEM_COMPONENT(ML_KEM_768,  "ML-KEM-768",  PQ,   MLKEM, 1184, 2400, 1088,  32, 64,  SEED_KEYGEN | C2PRI)
-PQH_KEM_COMPONENT(ML_KEM_1024, "ML-KEM-1024", PQ,   MLKEM, 1568, 3168, 1568,  32, 64,  SEED_KEYGEN | C2PRI)
-PQH_KEM_COMPONENT(HQC_1,       "HQC-1",       PQ,   HQC,   2241, 32,   4433,  32, 0,   C2PRI)
-PQH_KEM_COMPONENT(HQC_3,       "HQC-3",       PQ,   HQC,   4514, 32,   8978,  32, 0,   C2PRI)
-PQH_KEM_COMPONENT(HQC_5,       "HQC-5",       PQ,   HQC,   7237, 32,   14421, 32, 0,   C2PRI)
+ * section 6.1.2, cites them. No ENCAPS_DERAND yet: FIPS 203 defines it for ML-KEM
+ * (ML-KEM.Encaps_internal with a 32-byte m), to be added with derandomised encapsulation KATs
+ * (docs/DESIGN.md, section 21.3, item 2). */
+/*                ID           name           role  family pk    sk    ct     ss  seed coins flags */
+PQH_KEM_COMPONENT(ML_KEM_512,  "ML-KEM-512",  PQ,   MLKEM, 800,  1632, 768,   32, 64, 0,     SEED_KEYGEN | C2PRI)
+PQH_KEM_COMPONENT(ML_KEM_768,  "ML-KEM-768",  PQ,   MLKEM, 1184, 2400, 1088,  32, 64, 0,     SEED_KEYGEN | C2PRI)
+PQH_KEM_COMPONENT(ML_KEM_1024, "ML-KEM-1024", PQ,   MLKEM, 1568, 3168, 1568,  32, 64, 0,     SEED_KEYGEN | C2PRI)
+PQH_KEM_COMPONENT(HQC_1,       "HQC-1",       PQ,   HQC,   2241, 32,   4433,  32, 0, 0,     C2PRI)
+PQH_KEM_COMPONENT(HQC_3,       "HQC-3",       PQ,   HQC,   4514, 32,   8978,  32, 0, 0,     C2PRI)
+PQH_KEM_COMPONENT(HQC_5,       "HQC-5",       PQ,   HQC,   7237, 32,   14421, 32, 0, 0,     C2PRI)
 
 /* Classical KEMs. Key agreement as a KEM: the ciphertext is an ephemeral public key and the
  * shared secret the DH output (section 7.2). XDH keys are RFC 7748 byte strings; ECDH public keys
  * are SEC1 uncompressed points, private keys fixed-length big-endian scalars in [1, n-1], shared
  * secrets the fixed-length x-coordinate. None has seed key generation: their standards define
  * none. The public key is computable from the private key (PK_FROM_SK: X25519(k, 9), X448(k, 5),
- * Q = d * G, SEC 1, section 3.2.1). */
-/*                ID         name         role       family pk  sk  ct  ss  seed flags */
-PQH_KEM_COMPONENT(X25519,    "X25519",    CLASSICAL, XDH,   32, 32, 32, 32, 0,   PK_FROM_SK)
-PQH_KEM_COMPONENT(X448,      "X448",      CLASSICAL, XDH,   56, 56, 56, 56, 0,   PK_FROM_SK)
-PQH_KEM_COMPONENT(ECDH_P256, "ECDH-P256", CLASSICAL, ECDH,  65, 32, 65, 32, 0,   PK_FROM_SK)
-PQH_KEM_COMPONENT(ECDH_P384, "ECDH-P384", CLASSICAL, ECDH,  97, 48, 97, 48, 0,   PK_FROM_SK)
+ * Q = d * G, SEC 1, section 3.2.1). The randomness of encapsulation is the ephemeral private key
+ * (ENCAPS_DERAND, coins of the private key's length): ct is its public key and ss the DH output
+ * with pk. */
+/*                ID         name         role       family pk  sk  ct  ss  seed coins flags */
+PQH_KEM_COMPONENT(X25519,    "X25519",    CLASSICAL, XDH,   32, 32, 32, 32, 0, 32,    PK_FROM_SK | ENCAPS_DERAND)
+PQH_KEM_COMPONENT(X448,      "X448",      CLASSICAL, XDH,   56, 56, 56, 56, 0, 56,    PK_FROM_SK | ENCAPS_DERAND)
+PQH_KEM_COMPONENT(ECDH_P256, "ECDH-P256", CLASSICAL, ECDH,  65, 32, 65, 32, 0, 32,    PK_FROM_SK | ENCAPS_DERAND)
+PQH_KEM_COMPONENT(ECDH_P384, "ECDH-P384", CLASSICAL, ECDH,  97, 48, 97, 48, 0, 48,    PK_FROM_SK | ENCAPS_DERAND)
 
 /* PQ signatures. ML-DSA (FIPS 204, pure ML-DSA): public key, expanded private key and signature
  * as in FIPS 204; the seed of keypair_from_seed is xi (32 bytes); context strings of up to 255

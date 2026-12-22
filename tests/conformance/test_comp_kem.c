@@ -3,8 +3,9 @@
 /* Conformance of every KEM component in the build, whatever its backend (docs/DESIGN.md,
  * sections 7.3 and 15.2): sizes against the metadata, round trips, fresh randomness, seed key
  * generation exactly when SEED_KEYGEN is set and implemented, the public key of a private key
- * exactly when PK_FROM_SK is set and implemented, tampered ciphertexts, argument checks and the
- * behaviour before PQH_init(). */
+ * exactly when PK_FROM_SK is set and implemented, derandomised encapsulation exactly when
+ * ENCAPS_DERAND is set and implemented, tampered ciphertexts, argument checks and the behaviour
+ * before PQH_init(). */
 
 #include <string.h>
 
@@ -12,6 +13,7 @@
 
 #include "../common/test.h"
 #include "common/component_kem/component_kem.h"
+#include "common/rand/rand.h"
 
 #define MAX 16384
 
@@ -98,6 +100,35 @@ static void test_component(PQH_KEM_COMP_ID id) {
     } else {
         CHECK_EQ_INT(ret, PQH_ERR_UNSUPPORTED);
         CHECK(impl->pk_from_sk == NULL);
+    }
+
+    /* derandomised encapsulation: the same coins give the same ciphertext and secret, which
+     * decapsulates; offered exactly by the components whose standard defines it (when the backend
+     * implements it). The coins are a private key of the component where they have its length
+     * (XDH, ECDH: the ephemeral private key), else random bytes. */
+    if (m->coins_len == m->sk_len) {
+        CHECK_EQ_INT(pqh_comp_kem_keypair(id, pk2, seed), PQH_SUCCESS);
+    } else {
+        CHECK_EQ_INT(pqh_randombytes(seed, m->coins_len), PQH_SUCCESS);
+    }
+    ret = pqh_comp_kem_encaps_derand(id, ct, ss, pk, seed);
+    if ((m->flags & PQH_COMP_F_ENCAPS_DERAND) && impl->encaps_derand != NULL) {
+        CHECK(m->coins_len > 0);
+        CHECK_EQ_INT(ret, PQH_SUCCESS);
+        CHECK_EQ_INT(pqh_comp_kem_encaps_derand(id, ct2, ss2, pk, seed), PQH_SUCCESS);
+        CHECK(memcmp(ct, ct2, m->ct_len) == 0 && memcmp(ss, ss2, m->ss_len) == 0);
+        CHECK_EQ_INT(pqh_comp_kem_decaps(id, ss2, ct, sk), PQH_SUCCESS);
+        CHECK(memcmp(ss, ss2, m->ss_len) == 0);
+        if (m->coins_len == m->sk_len) {
+            CHECK(memcmp(ct, pk2, m->ct_len) == 0); /* ct is the ephemeral public key */
+        }
+        CHECK_EQ_INT(pqh_comp_kem_encaps_derand(id, NULL, ss, pk, seed), PQH_ERR_INVALID_ARG);
+        CHECK_EQ_INT(pqh_comp_kem_encaps_derand(id, ct, NULL, pk, seed), PQH_ERR_INVALID_ARG);
+        CHECK_EQ_INT(pqh_comp_kem_encaps_derand(id, ct, ss, NULL, seed), PQH_ERR_INVALID_ARG);
+        CHECK_EQ_INT(pqh_comp_kem_encaps_derand(id, ct, ss, pk, NULL), PQH_ERR_INVALID_ARG);
+    } else {
+        CHECK_EQ_INT(ret, PQH_ERR_UNSUPPORTED);
+        CHECK(impl->encaps_derand == NULL);
     }
 
     /* arguments */

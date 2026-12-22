@@ -16,10 +16,10 @@ Each role is served by exactly one backend, selected at configure time; the back
 
 | Component | liboqs | OpenSSL |
 |---|---|---|
-| X25519 | — | yes (PK_FROM_SK) |
-| X448 | — | yes (PK_FROM_SK) |
-| ECDH-P256 | — | yes (PK_FROM_SK) |
-| ECDH-P384 | — | yes (PK_FROM_SK) |
+| X25519 | — | yes (PK_FROM_SK, ENCAPS_DERAND) |
+| X448 | — | yes (PK_FROM_SK, ENCAPS_DERAND) |
+| ECDH-P256 | — | yes (PK_FROM_SK, ENCAPS_DERAND) |
+| ECDH-P384 | — | yes (PK_FROM_SK, ENCAPS_DERAND) |
 | Ed25519 | — | yes (PK_FROM_SK) |
 | ECDSA-P256-SHA256 | — | yes (PK_FROM_SK) |
 | ECDSA-P384-SHA384 | — | yes (PK_FROM_SK) |

@@ -112,6 +112,28 @@ PQH_STATUS pqh_comp_kem_encaps(PQH_KEM_COMP_ID id, uint8_t *ct, uint8_t *ss, con
     return ret;
 }
 
+PQH_STATUS pqh_comp_kem_encaps_derand(PQH_KEM_COMP_ID id, uint8_t *ct, uint8_t *ss,
+                                      const uint8_t *pk, const uint8_t *coins) {
+    const PQH_COMP_KEM_IMPL *impl;
+    const PQH_KEM_COMP_META *meta;
+    PQH_STATUS ret = prepare(id, &impl, &meta);
+
+    if (ret != PQH_SUCCESS) {
+        return ret;
+    }
+    if (impl->encaps_derand == NULL) {
+        return PQH_ERR_UNSUPPORTED;
+    }
+    if (ct == NULL || ss == NULL || pk == NULL || coins == NULL) {
+        return PQH_ERR_INVALID_ARG;
+    }
+    ret = impl->encaps_derand(impl->h, ct, ss, pk, coins);
+    if (ret != PQH_SUCCESS) {
+        PQH_MEM_cleanse(ss, meta->ss_len);
+    }
+    return ret;
+}
+
 PQH_STATUS pqh_comp_kem_decaps(PQH_KEM_COMP_ID id, uint8_t *ss, const uint8_t *ct,
                                const uint8_t *sk) {
     const PQH_COMP_KEM_IMPL *impl;
