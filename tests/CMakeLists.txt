@@ -83,8 +83,9 @@ foreach(_alg IN LISTS PQH_ENABLED_ALGORITHMS)
         add_executable(test_cfrg_hybrid_kems_12 hybrid/test_cfrg_hybrid_kems_12.c)
         target_link_libraries(test_cfrg_hybrid_kems_12 PRIVATE pqhybrid_obj pqh_compile_options)
         target_include_directories(test_cfrg_hybrid_kems_12 PRIVATE ${PROJECT_SOURCE_DIR}/src)
-        add_test(NAME test_cfrg_hybrid_kems_12 COMMAND test_cfrg_hybrid_kems_12
-                 ${CMAKE_CURRENT_SOURCE_DIR}/vectors/random_scalar/random_scalar.rsp)
+        target_compile_definitions(test_cfrg_hybrid_kems_12 PRIVATE
+            PQH_RANDOM_SCALAR_VECTORS="${CMAKE_CURRENT_SOURCE_DIR}/vectors/random_scalar/random_scalar.rsp")
+        add_test(NAME test_cfrg_hybrid_kems_12 COMMAND test_cfrg_hybrid_kems_12)
     endif()
 endforeach()
 

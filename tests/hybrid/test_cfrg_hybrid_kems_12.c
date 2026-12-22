@@ -16,7 +16,8 @@
  *     here from the components' own decapsulations of the ciphertext;
  *   - derive_key_pair refused for the alternative format.
  *
- * Usage: test_cfrg_hybrid_kems_12 <random_scalar.rsp>. */
+ * Usage: test_cfrg_hybrid_kems_12 [random_scalar.rsp]; without an argument it reads the file named
+ * at build time (PQH_RANDOM_SCALAR_VECTORS, tests/vectors/random_scalar/random_scalar.rsp). */
 
 #include <stdio.h>
 #include <string.h>
@@ -326,12 +327,12 @@ static void test_alg(const ALG *a) {
 
 /* Entry point; see the file's header comment. */
 int main(int argc, char **argv) {
-    if (argc != 2) {
-        fprintf(stderr, "usage: %s <random_scalar.rsp>\n", argv[0]);
+    if (argc > 2) {
+        fprintf(stderr, "usage: %s [random_scalar.rsp]\n", argv[0]);
         return 2;
     }
     CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
-    test_vectors(argv[1]);
+    test_vectors(argc == 2 ? argv[1] : PQH_RANDOM_SCALAR_VECTORS);
     test_select_ecdh(PQH_COMP_ECDH_P256, pqh_ec_order_p256);
     test_select_ecdh(PQH_COMP_ECDH_P384, pqh_ec_order_p384);
     test_select_other();
