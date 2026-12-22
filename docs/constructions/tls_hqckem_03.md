@@ -82,8 +82,10 @@ the ciphertexts. HQC is experimental here, see the Specification section.
 
 ## Deviations and limitations
 
-- The HQC encapsulation key checks the draft requires (from FIPS 207, still to be published) are
-  not performed: liboqs 0.17.0 does not implement them.
+- HQC encapsulation key checks: the draft requires those FIPS 207 specifies, if any, and FIPS
+  207 is not published yet. liboqs 0.17.0's HQC performs none. Such checks belong to the
+  backend's HQC implementation, so pqhybrid adds none on top (DESIGN.md, section 7.4; TODO item
+  21).
 - The HQC component is available only with the liboqs PQ backend. With
   `PQH_PQ_BACKEND=openssl`, these algorithms are disabled at configure time.
 
