@@ -37,8 +37,8 @@ ctest --test-dir build --output-on-failure
   `<type>(<scope>): <description>`.
 - Run `scripts/format.sh --check`, `scripts/check_spdx.sh` and `python3 scripts/check_docs.py`
   before pushing. Every file carries an `SPDX-License-Identifier`.
-- Push a series of commits at once rather than one by one: each push runs CI, and the
-  repository's Actions minutes are limited (docs/DESIGN.md, section 17).
+- Push a series of commits at once rather than one by one: each push runs the full CI
+  (docs/DESIGN.md, section 17), and a series pushed at once gets one result.
 - Every function is documented: what it does, each input and output, and its result. In C, a
   `/** ... */` comment directly above its definition, or above its declaration in a header,
   with `@param` (or `@param[out]`, `@param[in,out]`) for every parameter and `@return` for

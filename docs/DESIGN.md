@@ -1197,15 +1197,17 @@ speed_kem [--alg NAME | --all] [--duration SEC] [--warmup SEC] [--components]
 
 ## 17. Continuous integration
 
-GitHub Actions, with one workflow file per concern in `.github/workflows/`. The repository is private, so CI runs within the plan's Actions minutes (2,000 a month on GitHub Free, with macOS minutes counting ten times). The workflows are sized for that:
+GitHub Actions, with one workflow file per concern in `.github/workflows/`. The repository is public, so GitHub-hosted runners cost nothing; the workflows are still kept lean, so that a push gets its results quickly and does not queue behind others (the plan runs a limited number of jobs at once, fewer on macOS):
 - every matrix combination covers something the others do not;
-- macOS does not run on pull requests;
+- macOS does not run on pull requests: it is the slowest and scarcest runner, and macOS-specific breakage is rare, so it runs after merges, weekly and on demand;
 - checks depending only on the build system and backend code run when those change;
 - changes to documentation alone skip the builds;
-- the light checks share one job, since each job is billed for at least a minute;
-- a newer push cancels a pull request's running CI, and commits are pushed in batches, one push per finished set (CLAUDE.md, CONTRIBUTING.md).
+- the light checks share one job;
+- a newer push cancels a pull request's running CI, and commits are pushed in batches, one push per finished set, so that each set gets one CI result (CLAUDE.md, CONTRIBUTING.md).
 
-A pull request push runs about 15 jobs.
+Pull requests from forks run the same workflows. GitHub holds the first run of a first-time contributor's workflows until the maintainer approves it. Those runs get a read-only token and no secrets, and every workflow already declares `permissions: contents: read`.
+
+A pull request push runs 15 jobs, and 18 when it changes the build system, the backend code or the actions (`versions.yml`).
 
 | Workflow | When | Content |
 |---|---|---|
@@ -1239,7 +1241,7 @@ OpenSSL 3.5 and liboqs 0.17.0 are built from source and cached where the runner 
 - Conventional Commits for commit messages and PR titles.
 - Naming: public `PQH_*`; internal `pqh_*`; backend-specific files `<name>_<backend>.c`.
 - Every function is documented, including each input and its result: in C, a `/** ... */` comment above its definition or its header declaration with `@param` for every parameter and `@return` for every non-void function; in Python, a docstring with `Args:` and `Returns:` sections. `scripts/check_docs.py` checks it in CI, and Clang builds use `-Wdocumentation`, which rejects `@param` names that do not match the function.
-- Work goes through pull requests; only the maintainer merges to `main`. Automated contributors (e.g. Claude, acting as a collaborator account without admin rights) open and update pull requests and reply to reviews, but never merge or enable auto-merge. GitHub does not enforce this (the repository has no rulesets, branch protection or required status checks, and will not get them), so CI results are checked by the maintainer before merging and the rule is binding on automated contributors through `CLAUDE.md`.
+- Work goes through pull requests; only the maintainer merges to `main`. Automated contributors (e.g. Claude, acting as a collaborator account without admin rights) open and update pull requests and reply to reviews, but never merge or enable auto-merge. GitHub does not enforce this (the repository has no rulesets, branch protection or required status checks), so CI results are checked by the maintainer before merging and the rule is binding on automated contributors through `CLAUDE.md`.
 
 ## 19. Documentation
 
