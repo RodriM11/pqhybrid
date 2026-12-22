@@ -48,7 +48,7 @@ static void test_kat(void) {
     }
     CHECK(PQH_KEM_combiner_count() == sizeof(kat) / sizeof(kat[0]));
     for (size_t i = 0; i < sizeof(kat) / sizeof(kat[0]); i++) {
-        const PQH_KEY_COMBINER *cb = pqh_key_combiner_find(kat[i].name);
+        const PQH_KEY_COMBINER_METHOD *cb = pqh_key_combiner_method_find(kat[i].name);
 
         CHECK(cb != NULL && strcmp(PQH_KEM_combiner_identifier(i), kat[i].name) == 0);
         if (cb == NULL) {
@@ -63,7 +63,7 @@ static void test_kat(void) {
     }
     {
         static uint8_t long_ds[40000];
-        const PQH_KEY_COMBINER *cb = pqh_key_combiner_find("HKDF-SHA256-CT");
+        const PQH_KEY_COMBINER_METHOD *cb = pqh_key_combiner_method_find("HKDF-SHA256-CT");
 
         for (size_t i = 0; i < sizeof(long_ds); i++) {
             long_ds[i] = (uint8_t)(i * 13 + 5);
@@ -77,7 +77,8 @@ static void test_kat(void) {
               memcmp(out, expect, 32) == 0);
     }
     CHECK(PQH_KEM_combiner_identifier(PQH_KEM_combiner_count()) == NULL);
-    CHECK(pqh_key_combiner_find("SHA3-256") == NULL && pqh_key_combiner_find(NULL) == NULL);
+    CHECK(pqh_key_combiner_method_find("SHA3-256") == NULL &&
+          pqh_key_combiner_method_find(NULL) == NULL);
 }
 
 /**
@@ -90,7 +91,7 @@ static void test_combined(const char *alg, const char *combiner) {
     PQH_KEM *raw_kem = PQH_KEM_new(alg);
     PQH_KEM *kem = PQH_KEM_new_with_combiner(alg, combiner, NULL, 0);
     PQH_KEM *custom = PQH_KEM_new_with_combiner(alg, combiner, (const uint8_t *)"app", 3);
-    const PQH_KEY_COMBINER *cb = pqh_key_combiner_find(combiner);
+    const PQH_KEY_COMBINER_METHOD *cb = pqh_key_combiner_method_find(combiner);
     char ds[128];
 
     CHECK(raw_kem != NULL && kem != NULL && custom != NULL && cb != NULL);
@@ -112,6 +113,13 @@ static void test_combined(const char *alg, const char *combiner) {
      * separator "pqhybrid:" || name || ":" || combiner */
     CHECK_EQ_INT(PQH_KEM_decaps(raw_kem, raw, ct, sk), PQH_SUCCESS);
     snprintf(ds, sizeof(ds), "pqhybrid:%s:%s", alg, combiner);
+    /* the object's combiner holds its method, the raw secret's length and its separator */
+    CHECK(kem->key_combiner->method == cb && raw_kem->key_combiner == NULL);
+    CHECK(kem->key_combiner->raw_ss_len == raw_kem->length_shared_secret);
+    CHECK(kem->key_combiner->domain_sep_len == strlen(ds) &&
+          memcmp(kem->key_combiner->domain_sep, ds, strlen(ds)) == 0);
+    CHECK(custom->key_combiner->domain_sep_len == 3 &&
+          memcmp(custom->key_combiner->domain_sep, "app", 3) == 0);
     CHECK_EQ_INT(cb->derive(expect, raw, raw_kem->length_shared_secret, ct, kem->length_ciphertext,
                             (const uint8_t *)ds, strlen(ds)),
                  PQH_SUCCESS);
@@ -160,7 +168,7 @@ static void test_refusals(void) {
         CHECK(kem != NULL);
         PQH_KEM_free(kem);
         kem = PQH_KEM_new_with_combiner("X25519MLKEM768", "SHA3-256-CT", long_ds, 0);
-        CHECK(kem != NULL && kem->domain_sep_len == 0); /* an empty separator is allowed */
+        CHECK(kem != NULL && kem->key_combiner->domain_sep_len == 0); /* an empty one is allowed */
         PQH_KEM_free(kem);
     }
 }

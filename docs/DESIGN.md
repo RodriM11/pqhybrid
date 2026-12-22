@@ -269,9 +269,7 @@ typedef struct PQH_KEM {
     PQH_STATUS (*encaps)(uint8_t *ct, uint8_t *ss, const uint8_t *pk);
     PQH_STATUS (*decaps)(uint8_t *ss, const uint8_t *ct, const uint8_t *sk);
     /* private */
-    const struct PQH_KEY_COMBINER *key_combiner; /* NULL unless a key combiner is active (§6.4) */
-    uint8_t *domain_sep;                         /* heap copy, only with a key combiner */
-    size_t domain_sep_len;
+    struct PQH_KEY_COMBINER *key_combiner; /* NULL unless a key combiner is active (§6.4) */
 } PQH_KEM;
 
 PQH_KEM   *PQH_KEM_new(const char *method_name);   /* NULL if unknown or not enabled */
@@ -515,13 +513,13 @@ Combiners follow NIST SP 800-227, Section 4.6: approved key-derivation methods f
 
 - Inputs are laid out in the algorithm's wire order; component lengths are fixed, so concatenations are unambiguous.
 - The domain separator defaults to `"pqhybrid:" ‖ method_name ‖ ":" ‖ combiner_name`, unique per combination; the caller may override it.
-- The active combiner and its domain separator are private fields of `PQH_KEM`: a pointer to the combiner and a heap copy of the domain separator, allocated only by `PQH_KEM_new_with_combiner()`. A `PQH_KEM` without a combiner carries two NULL pointers and a zero length.
+- A combiner is a static **method** (`PQH_KEY_COMBINER_METHOD`: name, output length, separator limit, derivation) plus the parameters of one object: the raw secret's length and the domain separator. These form a `PQH_KEY_COMBINER`, allocated by `PQH_KEM_new_with_combiner()` in one block with its domain separator, and owned by the `PQH_KEM` through its single private field `key_combiner` (NULL without a combiner). Parameters a future combiner needs are added to the combiner, not to `PQH_KEM`.
 
 Internal definitions (`src/kem/key_combiners/key_combiners.h`, not installed):
 
 ```c
-/* One static const entry per combiner of the table above */
-typedef struct PQH_KEY_COMBINER {
+/* One static const method per combiner of the table above */
+typedef struct {
     const char *name;                 /* "SHA3-256-CT" */
     size_t out_len;                   /* combined shared secret length */
     size_t max_domain_sep_len;        /* KMAC256-CT: 512, the backend's customisation limit */
@@ -529,16 +527,30 @@ typedef struct PQH_KEY_COMBINER {
                          const uint8_t *raw_ss, size_t raw_ss_len,   /* K1 || ... || Kn */
                          const uint8_t *ct, size_t ct_len,           /* c1 || ... || cn */
                          const uint8_t *domain_sep, size_t domain_sep_len);
+} PQH_KEY_COMBINER_METHOD;
+
+/* The combiner of one PQH_KEM: its method and parameters, in one allocation */
+typedef struct PQH_KEY_COMBINER {
+    const PQH_KEY_COMBINER_METHOD *method;
+    size_t raw_ss_len;
+    size_t domain_sep_len;
+    uint8_t domain_sep[];
 } PQH_KEY_COMBINER;
 
-const PQH_KEY_COMBINER *pqh_key_combiner_find(const char *name);
+const PQH_KEY_COMBINER_METHOD *pqh_key_combiner_method_find(const char *name);
+PQH_KEY_COMBINER *pqh_key_combiner_new(const PQH_KEY_COMBINER_METHOD *method, const char *alg_name,
+                                       size_t raw_ss_len, const uint8_t *domain_sep,
+                                       size_t domain_sep_len);   /* NULL domain_sep: the default */
+void              pqh_key_combiner_free(PQH_KEY_COMBINER *combiner);
+PQH_STATUS        pqh_key_combiner_derive(const PQH_KEY_COMBINER *combiner, uint8_t *out,
+                                          const uint8_t *raw_ss, const uint8_t *ct, size_t ct_len);
 ```
 
 How it is used:
 
-- `PQH_KEM_new_with_combiner()` checks `raw_shared_secret`, looks the combiner up, checks the domain separator's length against the combiner's limit, copies the domain separator into the object and sets `combiner`, `key_combiner`, `length_raw_shared_secret` (the template's secret length) and `length_shared_secret = key_combiner->out_len`. The symmetric layer always provides every primitive the combiners use, so there is no per-combiner dependency to check; one is added if a symmetric backend ever provides a subset.
+- `PQH_KEM_new_with_combiner()` checks `raw_shared_secret` and looks the method up. `pqh_key_combiner_new()` checks the domain separator's length against the method's limit, and builds the default separator or copies the caller's. The object then gets `key_combiner`, `combiner` (the method's name) and `length_shared_secret = method->out_len`. The symmetric layer always provides every primitive the combiners use, so there is no per-combiner dependency to check; one is added if a symmetric backend ever provides a subset.
 - `encaps` and `decaps` first run the construction as for a raw object, into a stack buffer for the raw secret. Both the raw secret and the ciphertext are already in the algorithm's wire order, so they are exactly the K₁ ‖ … ‖ Kₙ and c₁ ‖ … ‖ cₙ inputs of the combiner, and `derive` needs no knowledge of the components. The raw secret is then cleansed. On any failure, the output is cleansed.
-- `PQH_KEM_free()` cleanses and frees the domain separator copy.
+- `PQH_KEM_free()` frees the combiner with its domain separator (public data, so it is not cleansed).
 - The exact encodings are pqhybrid's instantiation of SP 800-227's guidance, not a published specification: they interoperate only with implementations adopting the same definition. Combiners defined by future specifications (e.g. CFRG generic hybrid KEM combiners) are added under their spec names.
 - Combiners use the symmetric layer and add the corresponding symmetric primitives to the build dependencies of raw-secret algorithms.
 - Binding the encapsulation keys (`-CT-EK` combiners) is deferred (§21.3).

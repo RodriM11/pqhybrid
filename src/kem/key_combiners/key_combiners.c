@@ -11,9 +11,12 @@
  *
  * Component lengths are fixed per algorithm, so the concatenations are unambiguous. */
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "key_combiners.h"
+
+#include "common/log.h"
 
 #include "common/symmetric/symmetric.h"
 
@@ -119,23 +122,79 @@ static PQH_STATUS kmac256_ct(uint8_t *out, const uint8_t *raw_ss, size_t raw_ss_
                : PQH_ERROR;
 }
 
-static const PQH_KEY_COMBINER sha3_256 = {"SHA3-256-CT", OUT_LEN, (size_t)-1, sha3_256_ct};
-static const PQH_KEY_COMBINER hkdf_sha256 = {"HKDF-SHA256-CT", OUT_LEN, (size_t)-1, hkdf_sha256_ct};
-static const PQH_KEY_COMBINER kmac256 = {"KMAC256-CT", OUT_LEN, PQH_KMAC_MAX_CUSTOM_LEN,
-                                         kmac256_ct};
+static const PQH_KEY_COMBINER_METHOD sha3_256 = {"SHA3-256-CT", OUT_LEN, (size_t)-1, sha3_256_ct};
+static const PQH_KEY_COMBINER_METHOD hkdf_sha256 = {"HKDF-SHA256-CT", OUT_LEN, (size_t)-1,
+                                                    hkdf_sha256_ct};
+static const PQH_KEY_COMBINER_METHOD kmac256 = {"KMAC256-CT", OUT_LEN, PQH_KMAC_MAX_CUSTOM_LEN,
+                                                kmac256_ct};
 
-const PQH_KEY_COMBINER *const pqh_key_combiners[] = {&sha3_256, &hkdf_sha256, &kmac256, NULL};
-const size_t pqh_key_combiner_count = 3;
+const PQH_KEY_COMBINER_METHOD *const pqh_key_combiner_methods[] = {&sha3_256, &hkdf_sha256,
+                                                                   &kmac256, NULL};
+const size_t pqh_key_combiner_method_count = 3;
 
 /* Lookup by name (header). */
-const PQH_KEY_COMBINER *pqh_key_combiner_find(const char *name) {
+const PQH_KEY_COMBINER_METHOD *pqh_key_combiner_method_find(const char *name) {
     if (name == NULL) {
         return NULL;
     }
-    for (size_t i = 0; i < pqh_key_combiner_count; i++) {
-        if (strcmp(pqh_key_combiners[i]->name, name) == 0) {
-            return pqh_key_combiners[i];
+    for (size_t i = 0; i < pqh_key_combiner_method_count; i++) {
+        if (strcmp(pqh_key_combiner_methods[i]->name, name) == 0) {
+            return pqh_key_combiner_methods[i];
         }
     }
     return NULL;
+}
+
+/* Combiner with a copy of the domain separator, or the default one (header). */
+PQH_KEY_COMBINER *pqh_key_combiner_new(const PQH_KEY_COMBINER_METHOD *method, const char *alg_name,
+                                       size_t raw_ss_len, const uint8_t *domain_sep,
+                                       size_t domain_sep_len) {
+    static const char prefix[] = "pqhybrid:";
+    size_t prefix_len = sizeof(prefix) - 1, alg_len = strlen(alg_name);
+    size_t name_len = strlen(method->name);
+    size_t len = domain_sep != NULL ? domain_sep_len : prefix_len + alg_len + 1 + name_len;
+    PQH_KEY_COMBINER *c;
+
+    if (len > method->max_domain_sep_len) {
+        pqh_log_warn("kem", "%s: domain separator longer than %zu bytes", method->name,
+                     method->max_domain_sep_len);
+        return NULL;
+    }
+    c = malloc(sizeof(*c) + len);
+    if (c == NULL) {
+        pqh_log_error("kem", "%s: out of memory", alg_name);
+        return NULL;
+    }
+    c->method = method;
+    c->raw_ss_len = raw_ss_len;
+    c->domain_sep_len = len;
+    if (domain_sep != NULL) {
+        if (len > 0) {
+            memcpy(c->domain_sep, domain_sep, len);
+        }
+    } else {
+        memcpy(c->domain_sep, prefix, prefix_len);
+        memcpy(c->domain_sep + prefix_len, alg_name, alg_len);
+        c->domain_sep[prefix_len + alg_len] = ':';
+        memcpy(c->domain_sep + prefix_len + alg_len + 1, method->name, name_len);
+    }
+    return c;
+}
+
+/* Frees a combiner (header). */
+void pqh_key_combiner_free(PQH_KEY_COMBINER *combiner) {
+    free(combiner);
+}
+
+/* Derivation with the combiner's parameters (header). */
+PQH_STATUS pqh_key_combiner_derive(const PQH_KEY_COMBINER *combiner, uint8_t *out,
+                                   const uint8_t *raw_ss, const uint8_t *ct, size_t ct_len) {
+    const PQH_KEY_COMBINER_METHOD *m = combiner->method;
+    PQH_STATUS ret = m->derive(out, raw_ss, combiner->raw_ss_len, ct, ct_len, combiner->domain_sep,
+                               combiner->domain_sep_len);
+
+    if (ret != PQH_SUCCESS) {
+        PQH_MEM_cleanse(out, m->out_len);
+    }
+    return ret;
 }

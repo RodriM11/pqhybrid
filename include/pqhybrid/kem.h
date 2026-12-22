@@ -40,12 +40,8 @@ typedef struct PQH_KEM {
     PQH_STATUS (*encaps)(uint8_t *ct, uint8_t *ss, const uint8_t *pk);
     PQH_STATUS (*decaps)(uint8_t *ss, const uint8_t *ct, const uint8_t *sk);
 
-    /* Private: the active key combiner, a copy of its domain separator and the length of the raw
-     * secret it combines (NULL, NULL, 0, 0 without a combiner). */
-    const struct PQH_KEY_COMBINER *key_combiner;
-    uint8_t *domain_sep;
-    size_t domain_sep_len;
-    size_t length_raw_shared_secret;
+    /* Private: the active key combiner, with its domain separator (NULL without a combiner). */
+    struct PQH_KEY_COMBINER *key_combiner;
 } PQH_KEM;
 
 /**
