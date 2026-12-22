@@ -10,7 +10,9 @@
  *   C2PRI (CG):     ss_PQ || ss_T || ct_T || ek_T || label
  *   dk, SEED:     64-byte seed; SHAKE256(seed, 96) = seed_PQ (64) || seed_T (32), the PQ key pair
  *                 from seed_PQ (SEED_KEYGEN), the classical one from seed_T (RandomScalar)
- *   dk, EXPANDED: dk_PQ || ek_PQ || dk_T || ek_T, the components' own key pairs */
+ *   dk, EXPANDED: dk_PQ || ek_PQ || dk_T || ek_T, the PQ component's key pair and a group key
+ *                 pair from RandomScalar over a random seed
+ *   encapsulation: ephemeral sk_E = RandomScalar(random(32)) (prepareEncapsG) */
 
 #ifndef PQH_CFRG_HYBRID_KEMS_12_H
 #define PQH_CFRG_HYBRID_KEMS_12_H
@@ -90,7 +92,7 @@ typedef struct {
 
 /**
  * Generates a key pair (GenerateKeyPair). Seed format: a random 64-byte seed and its encapsulation
- * key. Expanded format: the components' own key pairs.
+ * key. Expanded format: the PQ component's key pair and RandomScalar over a random seed_T.
  *
  * @param p the algorithm's components and parameters
  * @param[out] pk encapsulation key, PQH_CFRG_HYBRID_KEMS_12_PK_LEN bytes
@@ -113,8 +115,9 @@ PQH_INTERNAL PQH_STATUS pqh_cfrg_hybrid_kems_12_derive_key_pair(
     const PQH_CFRG_HYBRID_KEMS_12_PARAMS *p, const uint8_t *seed, uint8_t *pk);
 
 /**
- * Encapsulates (Encaps): runs both components on their part of the encapsulation key and
- * combines their secrets.
+ * Encapsulates (Encaps): the PQ component's encapsulation, and for the group an ephemeral
+ * sk_E = RandomScalar(random(32)) with ct_T = sk_E·G and ss_T = sk_E·ek_T (prepareEncapsG); then
+ * the combiner.
  *
  * @param p the algorithm's components and parameters
  * @param[out] ct ciphertext, PQH_CFRG_HYBRID_KEMS_12_CT_LEN bytes

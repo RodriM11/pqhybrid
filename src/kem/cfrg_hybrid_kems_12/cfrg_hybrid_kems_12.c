@@ -52,6 +52,27 @@ static PQH_STATUS expand(const PQH_CFRG_HYBRID_KEMS_12_PARAMS *p, const uint8_t 
 }
 
 /**
+ * Draws a fresh group key pair as the draft does (sk = RandomScalar(random(Group_T.Nseed))), for
+ * the key pairs of the expanded format and the ephemeral key of encapsulation.
+ *
+ * @param p the algorithm's components and parameters
+ * @param[out] sk private key, the classical component's sk_len bytes; cleansed on failure
+ * @param[out] pk public key, the classical component's pk_len bytes
+ * @return PQH_SUCCESS, or PQH_ERROR if the randomness source or RandomScalar fails.
+ */
+static PQH_STATUS random_group_key(const PQH_CFRG_HYBRID_KEMS_12_PARAMS *p, uint8_t *sk,
+                                   uint8_t *pk) {
+    uint8_t seed[PQH_RANDOM_SCALAR_SEED_LEN];
+    PQH_STATUS ret = pqh_randombytes(seed, sizeof(seed));
+
+    if (ret == PQH_SUCCESS) {
+        ret = pqh_random_scalar(p->classical, seed, sk, pk);
+    }
+    PQH_MEM_cleanse(seed, sizeof(seed));
+    return ret == PQH_SUCCESS ? PQH_SUCCESS : PQH_ERROR;
+}
+
+/**
  * Derives the shared secret with the algorithm's combiner, SHA3-256 over
  * ss_PQ || ss_T || [ct_PQ ||] ct_T || [ek_PQ ||] ek_T || label, the bracketed parts for the
  * universal combiner only.
@@ -60,8 +81,8 @@ static PQH_STATUS expand(const PQH_CFRG_HYBRID_KEMS_12_PARAMS *p, const uint8_t 
  * @param[out] ss shared secret, 32 bytes
  * @param ss_pq PQ shared secret
  * @param ss_t classical shared secret
- * @param ct ciphertext, ct_PQ || ct_T
- * @param ek_pq PQ encapsulation key
+ * @param ct ciphertext, ct_PQ || ct_T (ct_PQ read by the universal combiner only)
+ * @param ek_pq PQ encapsulation key (read by the universal combiner only)
  * @param ek_t classical public key
  * @return PQH_SUCCESS, or PQH_ERROR if SHA3-256 fails.
  */
@@ -141,7 +162,7 @@ PQH_STATUS pqh_cfrg_hybrid_kems_12_keypair(const PQH_CFRG_HYBRID_KEMS_12_PARAMS 
         sk_len = m->sk_len + m->pk_len + t->sk_len + t->pk_len;
         ret = pqh_comp_kem_keypair(p->pq, ek_pq, dk_pq);
         if (ret == PQH_SUCCESS) {
-            ret = pqh_comp_kem_keypair(p->classical, ek_t, dk_t);
+            ret = random_group_key(p, dk_t, ek_t);
         }
         if (ret == PQH_SUCCESS) {
             memcpy(pk, ek_pq, m->pk_len);
@@ -159,17 +180,24 @@ PQH_STATUS pqh_cfrg_hybrid_kems_12_keypair(const PQH_CFRG_HYBRID_KEMS_12_PARAMS 
 PQH_STATUS pqh_cfrg_hybrid_kems_12_encaps(const PQH_CFRG_HYBRID_KEMS_12_PARAMS *p, uint8_t *ct,
                                           uint8_t *ss, const uint8_t *pk) {
     const PQH_KEM_COMP_META *m = pqh_kem_comp_meta(p->pq);
-    uint8_t ss_pq[32], ss_t[PQH_CFRG_HYBRID_KEMS_12_T_SS_MAX];
+    uint8_t ss_pq[32], ss_t[PQH_CFRG_HYBRID_KEMS_12_T_SS_MAX],
+        sk_e[PQH_CFRG_HYBRID_KEMS_12_T_SK_MAX];
     PQH_STATUS ret = pqh_comp_kem_encaps(p->pq, ct, ss_pq, pk);
 
+    /* prepareEncapsG: sk_E = RandomScalar(random(Nseed)), ct_T = g^sk_E, ss_T from ek_T^sk_E. The
+     * component's decapsulation computes ss_T, validating ek_T as it would a ciphertext. */
     if (ret == PQH_SUCCESS) {
-        ret = pqh_comp_kem_encaps(p->classical, ct + m->ct_len, ss_t, pk + m->pk_len);
+        ret = random_group_key(p, sk_e, ct + m->ct_len);
+    }
+    if (ret == PQH_SUCCESS) {
+        ret = pqh_comp_kem_decaps(p->classical, ss_t, pk + m->pk_len, sk_e);
     }
     if (ret == PQH_SUCCESS) {
         ret = combine(p, ss, ss_pq, ss_t, ct, pk, pk + m->pk_len);
     }
     PQH_MEM_cleanse(ss_pq, sizeof(ss_pq));
     PQH_MEM_cleanse(ss_t, sizeof(ss_t));
+    PQH_MEM_cleanse(sk_e, sizeof(sk_e));
     if (ret != PQH_SUCCESS) {
         PQH_MEM_cleanse(ss, 32);
         return PQH_ERROR;

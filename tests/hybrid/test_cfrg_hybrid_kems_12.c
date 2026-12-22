@@ -14,6 +14,9 @@
  *     with SHAKE256 and the components' own derivations; alternative format: dk_PQ || ek_PQ ||
  *     dk_T || ek_T), and the shared secret is SHA3-256 over the inputs of its combiner, computed
  *     here from the components' own decapsulations of the ciphertext;
+ *   - the group keys drawn at random, the expanded format's dk_T and encapsulation's ephemeral
+ *     sk_E, are RandomScalar over random bytes (prepareEncapsG): with the randomness source
+ *     fixed to a constant, ct_T and dk_T are those RandomScalar gives for that seed;
  *   - derive_key_pair refused for the alternative format.
  *
  * Usage: test_cfrg_hybrid_kems_12 [random_scalar.rsp]; without an argument it reads the file named
@@ -28,6 +31,7 @@
 #include "../common/rsp.h"
 #include "../common/test.h"
 #include "common/component_kem/component_kem.h"
+#include "common/rand/rand.h"
 #include "common/components/ec_scalar.h"
 #include "common/symmetric/digest/sha3.h"
 #include "kem/cfrg_hybrid_kems_12/cfrg_hybrid_kems_12.h"
@@ -222,6 +226,45 @@ static void test_select_other(void) {
     CHECK_EQ_INT(pqh_random_scalar(PQH_COMP_ML_KEM_768, seed, sk, pk), PQH_ERR_UNSUPPORTED);
 }
 
+/* Byte the constant randomness source returns. */
+#define CONSTANT_BYTE 0x42
+
+/**
+ * Randomness source returning CONSTANT_BYTE only, routed in with pqh_rand_set_test_override().
+ *
+ * @param[out] out output
+ * @param len number of bytes
+ * @return PQH_SUCCESS.
+ */
+static PQH_STATUS constant_source(uint8_t *out, size_t len) {
+    memset(out, CONSTANT_BYTE, len);
+    return PQH_SUCCESS;
+}
+
+/**
+ * Checks that the group keys an algorithm draws at random are RandomScalar over random bytes.
+ *
+ * @param a the algorithm
+ * @param kem its object
+ */
+static void test_random_group_keys(const ALG *a, const PQH_KEM *kem) {
+    const PQH_KEM_COMP_META *m = pqh_kem_comp_meta(a->pq), *t = pqh_kem_comp_meta(a->classical);
+    uint8_t seed[PQH_RANDOM_SCALAR_SEED_LEN], want_sk[64], want_pk[128];
+
+    memset(seed, CONSTANT_BYTE, sizeof(seed));
+    CHECK_EQ_INT(pqh_random_scalar(a->classical, seed, want_sk, want_pk), PQH_SUCCESS);
+    pqh_rand_set_test_override(constant_source);
+    CHECK_EQ_INT(PQH_KEM_keypair(kem, pk, sk), PQH_SUCCESS);
+    CHECK_EQ_INT(PQH_KEM_encaps(kem, ct, ss, pk), PQH_SUCCESS);
+    pqh_rand_set_test_override(NULL);
+    CHECK(memcmp(ct + m->ct_len, want_pk, t->ct_len) == 0);
+    if (a->expanded) {
+        CHECK(memcmp(sk + m->sk_len + m->pk_len, want_sk, t->sk_len) == 0);
+    }
+    CHECK_EQ_INT(PQH_KEM_decaps(kem, ss2, ct, sk), PQH_SUCCESS);
+    CHECK(memcmp(ss, ss2, 32) == 0);
+}
+
 /**
  * Recovers the component key pairs held by a secret key.
  *
@@ -321,6 +364,7 @@ static void test_alg(const ALG *a) {
         CHECK_EQ_INT(pqh_cfrg_hybrid_kems_12_derive_key_pair(&params, sk, buf2), PQH_SUCCESS);
         CHECK(memcmp(buf2, pk, kem->length_public_key) == 0);
     }
+    test_random_group_keys(a, kem);
     printf("%s: checked\n", a->name);
     PQH_KEM_free(kem);
 }
