@@ -24,29 +24,57 @@ static const char *md_name(PQH_HASH_ID h) {
     return pqh_openssl_md_name(map[h]);
 }
 
-/* HMAC with the prefetched EVP_MAC; an empty key is passed as a valid pointer. */
-PQH_STATUS pqh_hmac_openssl(PQH_HASH_ID h, const uint8_t *key, size_t key_len, const uint8_t *data,
-                            size_t data_len, uint8_t *out) {
+/* Starts an HMAC with the prefetched EVP_MAC; an empty key is passed as a valid pointer. */
+PQH_STATUS pqh_hmac_init_openssl(pqh_hmac_ctx *ctx, PQH_HASH_ID h, const uint8_t *key,
+                                 size_t key_len) {
     static const uint8_t empty = 0;
-    EVP_MAC_CTX *ctx;
+    EVP_MAC_CTX *mac;
     OSSL_PARAM params[2];
-    size_t out_len = 0;
-    int ok;
 
     params[0] =
         OSSL_PARAM_construct_utf8_string(OSSL_MAC_PARAM_DIGEST, (char *)(uintptr_t)md_name(h), 0);
     params[1] = OSSL_PARAM_construct_end();
     pqh_openssl_err_mark();
-    ctx = EVP_MAC_CTX_new(pqh_openssl_mac(PQH_OSSL_MAC_HMAC));
-    ok = ctx != NULL && EVP_MAC_init(ctx, key_len > 0 ? key : &empty, key_len, params) == 1 &&
-         EVP_MAC_update(ctx, data, data_len) == 1 &&
-         EVP_MAC_final(ctx, out, &out_len, pqh_hash_len(h)) == 1 && out_len == pqh_hash_len(h);
-    EVP_MAC_CTX_free(ctx);
-    if (!ok) {
-        return PQH_OPENSSL_FAIL("HMAC");
+    mac = EVP_MAC_CTX_new(pqh_openssl_mac(PQH_OSSL_MAC_HMAC));
+    if (mac == NULL || EVP_MAC_init(mac, key_len > 0 ? key : &empty, key_len, params) != 1) {
+        EVP_MAC_CTX_free(mac);
+        return PQH_OPENSSL_FAIL("HMAC initialisation");
+    }
+    ctx->state = mac;
+    ctx->out_len = pqh_hash_len(h);
+    pqh_openssl_err_pop();
+    return PQH_SUCCESS;
+}
+
+/* Absorbs len bytes. */
+PQH_STATUS pqh_hmac_update_openssl(pqh_hmac_ctx *ctx, const uint8_t *data, size_t len) {
+    pqh_openssl_err_mark();
+    if (EVP_MAC_update(ctx->state, data, len) != 1) {
+        return PQH_OPENSSL_FAIL("EVP_MAC_update");
     }
     pqh_openssl_err_pop();
     return PQH_SUCCESS;
+}
+
+/* Writes the MAC and frees the context, also on failure. */
+PQH_STATUS pqh_hmac_final_openssl(pqh_hmac_ctx *ctx, uint8_t *out) {
+    size_t out_len = 0;
+    int ok;
+
+    pqh_openssl_err_mark();
+    ok = EVP_MAC_final(ctx->state, out, &out_len, ctx->out_len) == 1 && out_len == ctx->out_len;
+    pqh_hmac_release_openssl(ctx);
+    if (!ok) {
+        return PQH_OPENSSL_FAIL("EVP_MAC_final");
+    }
+    pqh_openssl_err_pop();
+    return PQH_SUCCESS;
+}
+
+/* Frees the context; OpenSSL's HMAC cleanses the keyed state when it is freed. */
+void pqh_hmac_release_openssl(pqh_hmac_ctx *ctx) {
+    EVP_MAC_CTX_free(ctx->state);
+    ctx->state = NULL;
 }
 
 /**

@@ -11,7 +11,6 @@
  *
  * Component lengths are fixed per algorithm, so the concatenations are unambiguous. */
 
-#include <stdlib.h>
 #include <string.h>
 
 #include "key_combiners.h"
@@ -19,6 +18,9 @@
 #include "common/symmetric/symmetric.h"
 
 #define OUT_LEN 32
+
+/* HKDF-SHA256-CT computes HKDF-Expand as one HMAC block. */
+_Static_assert(OUT_LEN == 32, "HKDF-SHA256-CT: the output must be one SHA-256 block");
 
 /**
  * SHA3-256-CT.
@@ -55,8 +57,9 @@ static PQH_STATUS sha3_256_ct(uint8_t *out, const uint8_t *raw_ss, size_t raw_ss
 }
 
 /**
- * HKDF-SHA256-CT. The info c1 || ... || cn || domain_sep is assembled on the heap: its length
- * depends on the caller's domain separator.
+ * HKDF-SHA256-CT. The output is one SHA-256 block, so HKDF-Expand is the single HMAC
+ * T(1) = HMAC-SHA256(PRK, info || 0x01) (RFC 5869, section 2.3), computed incrementally over the
+ * ciphertext, the domain separator and the counter byte without assembling info.
  *
  * @param[out] out 32 bytes
  * @param raw_ss K1 || ... || Kn
@@ -65,27 +68,32 @@ static PQH_STATUS sha3_256_ct(uint8_t *out, const uint8_t *raw_ss, size_t raw_ss
  * @param ct_len its length
  * @param domain_sep domain separator
  * @param domain_sep_len its length
- * @return PQH_SUCCESS, or PQH_ERROR if memory is exhausted or HKDF fails.
+ * @return PQH_SUCCESS, or PQH_ERROR if HMAC fails.
  */
 static PQH_STATUS hkdf_sha256_ct(uint8_t *out, const uint8_t *raw_ss, size_t raw_ss_len,
                                  const uint8_t *ct, size_t ct_len, const uint8_t *domain_sep,
                                  size_t domain_sep_len) {
+    static const uint8_t counter = 0x01;
     uint8_t prk[32];
-    uint8_t *info = malloc(ct_len + domain_sep_len + 1);
-    PQH_STATUS ret = PQH_ERROR;
+    pqh_hmac_ctx ctx = {NULL, 0};
+    PQH_STATUS ret = pqh_hkdf_extract(PQH_HASH_SHA256, NULL, 0, raw_ss, raw_ss_len, prk);
 
-    if (info != NULL) {
-        memcpy(info, ct, ct_len);
-        if (domain_sep_len > 0) {
-            memcpy(info + ct_len, domain_sep, domain_sep_len);
-        }
-        ret = pqh_hkdf_extract(PQH_HASH_SHA256, NULL, 0, raw_ss, raw_ss_len, prk);
-        if (ret == PQH_SUCCESS) {
-            ret = pqh_hkdf_expand(PQH_HASH_SHA256, prk, sizeof(prk), info, ct_len + domain_sep_len,
-                                  out, OUT_LEN);
-        }
-        free(info); /* public data: ciphertexts and domain separator */
+    if (ret == PQH_SUCCESS) {
+        ret = pqh_hmac_init(&ctx, PQH_HASH_SHA256, prk, sizeof(prk));
     }
+    if (ret == PQH_SUCCESS) {
+        ret = pqh_hmac_update(&ctx, ct, ct_len);
+    }
+    if (ret == PQH_SUCCESS) {
+        ret = pqh_hmac_update(&ctx, domain_sep, domain_sep_len);
+    }
+    if (ret == PQH_SUCCESS) {
+        ret = pqh_hmac_update(&ctx, &counter, 1);
+    }
+    if (ret == PQH_SUCCESS) {
+        ret = pqh_hmac_final(&ctx, out);
+    }
+    pqh_hmac_release(&ctx);
     PQH_MEM_cleanse(prk, sizeof(prk));
     return ret == PQH_SUCCESS ? PQH_SUCCESS : PQH_ERROR;
 }
@@ -112,8 +120,7 @@ static PQH_STATUS kmac256_ct(uint8_t *out, const uint8_t *raw_ss, size_t raw_ss_
 }
 
 static const PQH_KEY_COMBINER sha3_256 = {"SHA3-256-CT", OUT_LEN, (size_t)-1, sha3_256_ct};
-static const PQH_KEY_COMBINER hkdf_sha256 = {"HKDF-SHA256-CT", OUT_LEN, (size_t)-1 / 2,
-                                             hkdf_sha256_ct};
+static const PQH_KEY_COMBINER hkdf_sha256 = {"HKDF-SHA256-CT", OUT_LEN, (size_t)-1, hkdf_sha256_ct};
 static const PQH_KEY_COMBINER kmac256 = {"KMAC256-CT", OUT_LEN, PQH_KMAC_MAX_CUSTOM_LEN,
                                          kmac256_ct};
 

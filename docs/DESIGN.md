@@ -539,7 +539,7 @@ How it is used:
 - The exact encodings are pqhybrid's instantiation of SP 800-227's guidance, not a published specification: they interoperate only with implementations adopting the same definition. Combiners defined by future specifications (e.g. CFRG generic hybrid KEM combiners) are added under their spec names.
 - Combiners use the symmetric layer and add the corresponding symmetric primitives to the build dependencies of raw-secret algorithms.
 - Binding the encapsulation keys (`-CT-EK` combiners) is deferred (§21.3).
-- `HKDF-SHA256-CT` assembles its info (c₁ ‖ … ‖ cₙ ‖ domain_sep) on the heap: its length depends on the caller's domain separator.
+- No combiner assembles its inputs into a buffer. `SHA3-256-CT` hashes them incrementally. `KMAC256-CT` takes them as separate KMAC inputs (key, data, customisation string). `HKDF-SHA256-CT` produces a single SHA-256 block, so its HKDF-Expand is one HMAC, T(1) = HMAC-SHA256(PRK, c₁ ‖ … ‖ cₙ ‖ domain_sep ‖ 0x01) (RFC 5869 §2.3), computed incrementally. This also avoids the backend's own limit on HKDF info (OpenSSL: 32 KiB), so its domain separator has no length limit.
 - Tests (`tests/hybrid/test_key_combiners.c`): known answers per combiner computed independently; every raw-secret algorithm with every combiner, its output equal to the combiner applied to the raw secret and the ciphertext; tampering with the ciphertext changes the derived key; the default and a caller's domain separator; the refusals. Regression KATs per (algorithm, combiner) need the deterministic test mode (§10.3, §21.3 item 20).
 
 ## 7. Component layer
@@ -796,10 +796,10 @@ PQH_STATUS pqh_comp_sig_sign(PQH_SIG_COMP_ID id, uint8_t *sig, size_t *sig_len,
 | `digest/sha2.{h,c}` | SHA-256, SHA-384, SHA-512 (one-shot and incremental) | openssl |
 | `digest/digest.{h,c}` | `PQH_HASH_ID` (SHA-256/384/512, SHA3-256/384/512), output length and one-shot hash by identifier, for `HASH` construction parameters | — (uses sha2/sha3) |
 | `digest/sha3.{h,c}` | SHA3-256/384/512, SHAKE128/256 (one-shot and incremental; SHAKE output squeezed incrementally) | openssl |
-| `kdf/hkdf.{h,c}` | HMAC, HKDF-Extract, HKDF-Expand | openssl |
+| `kdf/hkdf.{h,c}` | HMAC (one-shot and incremental), HKDF-Extract, HKDF-Expand | openssl |
 | `kdf/kmac.{h,c}` | KMAC128/256 | openssl |
 
-A second symmetric backend adds a `<backend>/` folder in `digest/` and in `kdf/`, with a file `<primitive>_<backend>.c` for each primitive it provides, and an `#elif` branch in each dispatch file. Incremental contexts (`pqh_sha2_ctx`, `pqh_sha3_ctx`) hold a pointer to state owned by the backend selected in the build (OpenSSL: an `EVP_MD_CTX`); each backend's file interprets it, and every context ends with a `final` or `release` call that frees it.
+A second symmetric backend adds a `<backend>/` folder in `digest/` and in `kdf/`, with a file `<primitive>_<backend>.c` for each primitive it provides, and an `#elif` branch in each dispatch file. Incremental contexts (`pqh_sha2_ctx`, `pqh_sha3_ctx`, `pqh_hmac_ctx`) hold a pointer to state owned by the backend selected in the build (OpenSSL: an `EVP_MD_CTX`, or an `EVP_MAC_CTX` for HMAC); each backend's file interprets it, and every context ends with a `final` or `release` call that frees it.
 
 cSHAKE is not provided: no v1 construction uses it (KMAC, which is built on cSHAKE, comes from OpenSSL's `EVP_MAC`), and OpenSSL provides cSHAKE digests (`CSHAKE-128`, `CSHAKE-256`) only from 4.0. When a construction needs it, it is added to the OpenSSL backend under `OPENSSL_VERSION_NUMBER >= 0x40000000L`, and the constructions using it are available only when building against OpenSSL 4.0 or later (§21.3). OpenSSL's KMAC accepts keys of 4 to 512 bytes and customisation strings of up to 512 bytes; `pqh_kmac` returns `PQH_ERR_UNSUPPORTED` outside these limits.
 

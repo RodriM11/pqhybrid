@@ -4,7 +4,8 @@
  *
  *   - known answers per combiner, computed independently (Python hashlib/hmac and pycryptodome's
  *     KMAC256) from K = 01..40, c = (7i + 3) mod 256 for i < 100, domain_sep
- *     "pqhybrid:test:combiner";
+ *     "pqhybrid:test:combiner"; for HKDF-SHA256-CT also a 40,000-byte domain separator, longer
+ *     than OpenSSL's HKDF accepts as info (32 KiB), which the combiner never passes to it;
  *   - PQH_KEM_new_with_combiner() on every raw-secret algorithm and combiner: object fields,
  *     encapsulation and decapsulation agree, the output is the combiner applied to the raw secret
  *     and the ciphertext, and tampering with any component's ciphertext changes it; the default
@@ -59,6 +60,21 @@ static void test_kat(void) {
             cb->derive(out, k, sizeof(k), c, sizeof(c), (const uint8_t *)ds, sizeof(ds) - 1),
             PQH_SUCCESS);
         CHECK(memcmp(out, expect, 32) == 0);
+    }
+    {
+        static uint8_t long_ds[40000];
+        const PQH_KEY_COMBINER *cb = pqh_key_combiner_find("HKDF-SHA256-CT");
+
+        for (size_t i = 0; i < sizeof(long_ds); i++) {
+            long_ds[i] = (uint8_t)(i * 13 + 5);
+        }
+        pqh_test_unhex(expect, sizeof(expect),
+                       "34d0125d8159dcc6104e9db58f2bd3c7f214eb216b0c5eed360cdd5999d58350");
+        CHECK(cb != NULL && cb->max_domain_sep_len >= sizeof(long_ds));
+        CHECK(cb != NULL &&
+              cb->derive(out, k, sizeof(k), c, sizeof(c), long_ds, sizeof(long_ds)) ==
+                  PQH_SUCCESS &&
+              memcmp(out, expect, 32) == 0);
     }
     CHECK(PQH_KEM_combiner_identifier(PQH_KEM_combiner_count()) == NULL);
     CHECK(pqh_key_combiner_find("SHA3-256") == NULL && pqh_key_combiner_find(NULL) == NULL);
