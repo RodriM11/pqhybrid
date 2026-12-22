@@ -234,18 +234,6 @@ PQH_INTERNAL EVP_PKEY *pqh_openssl_ec_public(const PQH_OSSL_CURVE *curve, const 
  */
 PQH_INTERNAL EVP_PKEY *pqh_openssl_ec_private(const PQH_OSSL_CURVE *curve, const uint8_t *sk);
 
-/**
- * Computes the public key Q = d * G of a private scalar (SEC 1, section 3.2.1), in constant
- * time in d.
- *
- * @param curve the curve
- * @param sk private scalar d, curve->len bytes, big-endian; must be in [1, n-1]
- * @param[out] pk SEC1 uncompressed public point, 1 + 2 * curve->len bytes
- * @return PQH_SUCCESS, or PQH_ERROR for a scalar out of range or an OpenSSL failure.
- */
-PQH_INTERNAL PQH_STATUS pqh_openssl_ec_public_from_private(const PQH_OSSL_CURVE *curve,
-                                                           const uint8_t *sk, uint8_t *pk);
-
 /* The key operations of an EC component, shared by ECDH and ECDSA, whose key pairs are the same
  * (SEC1 uncompressed public point, fixed-length big-endian private scalar). A component's h
  * points to a PQH_OSSL_EC_COMP, or to a structure whose first member is one (ECDSA adds its
@@ -266,7 +254,7 @@ PQH_INTERNAL PQH_STATUS pqh_openssl_ec_comp_keypair(const void *h, uint8_t *pk, 
 
 /**
  * Component entry: computes the public key of a private scalar, Q = d * G (SEC 1, section
- * 3.2.1; pk_from_sk).
+ * 3.2.1; pk_from_sk), in constant time in d.
  *
  * @param h the component (PQH_OSSL_EC_COMP, or a structure that starts with one)
  * @param[out] pk SEC1 uncompressed public point, 1 + 2 * len bytes

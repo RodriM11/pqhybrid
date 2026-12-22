@@ -349,64 +349,6 @@ EVP_PKEY *pqh_openssl_ec_private(const PQH_OSSL_CURVE *curve, const uint8_t *sk)
     return pkey;
 }
 
-/* Computes Q = d * G (header). */
-PQH_STATUS pqh_openssl_ec_public_from_private(const PQH_OSSL_CURVE *curve, const uint8_t *sk,
-                                              uint8_t *pk) {
-    EC_GROUP *group = NULL;
-    EC_POINT *q = NULL;
-    BIGNUM *d = NULL;
-    BN_CTX *bn = NULL;
-    size_t pk_len = 1 + 2 * curve->len;
-    PQH_STATUS ret = PQH_ERROR;
-
-    if (!scalar_in_range(sk, curve->order, curve->len)) {
-        return PQH_ERROR;
-    }
-    group = EC_GROUP_new_by_curve_name_ex(libctx, NULL, curve->nid);
-    bn = BN_CTX_secure_new_ex(libctx);
-    d = BN_secure_new();
-    if (group == NULL || bn == NULL || d == NULL || BN_bin2bn(sk, (int)curve->len, d) == NULL) {
-        goto end;
-    }
-    BN_set_flags(d, BN_FLG_CONSTTIME);
-    q = EC_POINT_new(group);
-    if (q == NULL || !EC_POINT_mul(group, q, d, NULL, NULL, bn) ||
-        EC_POINT_point2oct(group, q, POINT_CONVERSION_UNCOMPRESSED, pk, pk_len, bn) != pk_len) {
-        goto end;
-    }
-    ret = PQH_SUCCESS;
-end:
-    BN_clear_free(d);
-    EC_POINT_free(q);
-    BN_CTX_free(bn);
-    EC_GROUP_free(group);
-    return ret;
-}
-
-/* Component entry: EC key generation (header). */
-PQH_STATUS pqh_openssl_ec_comp_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
-    const PQH_OSSL_EC_COMP *ec = h;
-
-    pqh_openssl_err_mark();
-    if (pqh_openssl_ec_keygen(ec->curve, pk, sk, NULL) != PQH_SUCCESS) {
-        return PQH_OPENSSL_FAIL("EC key generation");
-    }
-    pqh_openssl_err_pop();
-    return PQH_SUCCESS;
-}
-
-/* Component entry: public key of a private scalar (header). */
-PQH_STATUS pqh_openssl_ec_comp_pk_from_sk(const void *h, uint8_t *pk, const uint8_t *sk) {
-    const PQH_OSSL_EC_COMP *ec = h;
-
-    pqh_openssl_err_mark();
-    if (pqh_openssl_ec_public_from_private(ec->curve, sk, pk) != PQH_SUCCESS) {
-        return PQH_OPENSSL_FAIL("EC public key computation");
-    }
-    pqh_openssl_err_pop();
-    return PQH_SUCCESS;
-}
-
 /* Generates an EC key pair and exports it in pqhybrid's encodings (header). */
 PQH_STATUS pqh_openssl_ec_keygen(const PQH_OSSL_CURVE *curve, uint8_t *pk, uint8_t *sk,
                                  EVP_PKEY **pkey_out) {
@@ -443,6 +385,57 @@ end:
         EVP_PKEY_free(pkey);
     }
     return ret;
+}
+
+/* Component entry: EC key generation (header). */
+PQH_STATUS pqh_openssl_ec_comp_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
+    const PQH_OSSL_EC_COMP *ec = h;
+
+    pqh_openssl_err_mark();
+    if (pqh_openssl_ec_keygen(ec->curve, pk, sk, NULL) != PQH_SUCCESS) {
+        return PQH_OPENSSL_FAIL("EC key generation");
+    }
+    pqh_openssl_err_pop();
+    return PQH_SUCCESS;
+}
+
+/* Component entry: Q = d * G, in constant time in d (header). */
+PQH_STATUS pqh_openssl_ec_comp_pk_from_sk(const void *h, uint8_t *pk, const uint8_t *sk) {
+    const PQH_OSSL_CURVE *curve = ((const PQH_OSSL_EC_COMP *)h)->curve;
+    EC_GROUP *group = NULL;
+    EC_POINT *q = NULL;
+    BIGNUM *d = NULL;
+    BN_CTX *bn = NULL;
+    size_t pk_len = 1 + 2 * curve->len;
+    PQH_STATUS ret = PQH_ERROR;
+
+    pqh_openssl_err_mark();
+    if (!scalar_in_range(sk, curve->order, curve->len)) {
+        return PQH_OPENSSL_FAIL("EC public key computation");
+    }
+    group = EC_GROUP_new_by_curve_name_ex(libctx, NULL, curve->nid);
+    bn = BN_CTX_secure_new_ex(libctx);
+    d = BN_secure_new();
+    if (group == NULL || bn == NULL || d == NULL || BN_bin2bn(sk, (int)curve->len, d) == NULL) {
+        goto end;
+    }
+    BN_set_flags(d, BN_FLG_CONSTTIME);
+    q = EC_POINT_new(group);
+    if (q == NULL || !EC_POINT_mul(group, q, d, NULL, NULL, bn) ||
+        EC_POINT_point2oct(group, q, POINT_CONVERSION_UNCOMPRESSED, pk, pk_len, bn) != pk_len) {
+        goto end;
+    }
+    ret = PQH_SUCCESS;
+end:
+    BN_clear_free(d);
+    EC_POINT_free(q);
+    BN_CTX_free(bn);
+    EC_GROUP_free(group);
+    if (ret != PQH_SUCCESS) {
+        return PQH_OPENSSL_FAIL("EC public key computation");
+    }
+    pqh_openssl_err_pop();
+    return PQH_SUCCESS;
 }
 
 /* Generates a raw-key pair (X25519, X448, Ed25519) and exports both keys (header). */
