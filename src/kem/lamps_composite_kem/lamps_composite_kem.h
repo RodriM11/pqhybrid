@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /* Composite ML-KEM, draft-ietf-lamps-pq-composite-kem-24
- * (docs/constructions/lamps_composite_kem.md). Internal; names follow docs/DESIGN.md, section 6.1.
+ * (docs/constructions/kem/lamps_composite_kem.md). Internal; names follow docs/DESIGN.md,
+ * section 6.1.
  *
  *   pk = mlkemPK || tradPK,  ct = mlkemCT || tradCT
  *   sk = mlkemSeed (d || z, 64 bytes) || tradSK, where tradSK is the raw X25519/X448 private key,

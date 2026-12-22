@@ -6,8 +6,10 @@ Usage:
   python3 scripts/check_constructions.py [--pqh-info <path to pqh_info>] [--fix]
 
 Every construction folder (src/kem/<name>/ or src/sig/<name>/, with a construction.def) must
-have docs/constructions/<name>.md containing every section of docs/constructions/TEMPLATE.md, in
-the template's order, and the generated Algorithms markers. With --pqh-info, the text between the
+have docs/constructions/kem/<name>.md or docs/constructions/sig/<name>.md, matching its type,
+containing every section of docs/constructions/TEMPLATE.md, in the template's order, and the
+generated Algorithms markers. A document in kem/ or sig/ without a construction of that type is
+reported too. With --pqh-info, the text between the
 markers must be what `pqh_info --construction <name>` prints for a build with every algorithm
 enabled; --fix rewrites it instead of failing.
 """
@@ -18,6 +20,7 @@ import re
 import subprocess
 import sys
 
+KINDS = ("kem", "sig")
 BEGIN = "<!-- BEGIN GENERATED ALGORITHMS -->"
 END = "<!-- END GENERATED ALGORITHMS -->"
 
@@ -41,16 +44,16 @@ def constructions(root):
         root: repository root.
 
     Returns:
-        The construction names, sorted.
+        (type, name) pairs, type "kem" or "sig", sorted.
     """
     out = []
-    for kind in ("kem", "sig"):
+    for kind in KINDS:
         base = os.path.join(root, "src", kind)
         if not os.path.isdir(base):
             continue
         for name in sorted(os.listdir(base)):
             if os.path.isfile(os.path.join(base, name, "construction.def")):
-                out.append(name)
+                out.append((kind, name))
     return sorted(out)
 
 
@@ -84,11 +87,20 @@ def check(root, pqh_info, fix):
     problems = []
     with open(os.path.join(root, "docs", "constructions", "TEMPLATE.md"), encoding="utf-8") as f:
         template = sections(f.read())
-    for name in constructions(root):
-        path = os.path.join(root, "docs", "constructions", f"{name}.md")
+    found_constructions = constructions(root)
+    for kind in KINDS:
+        folder = os.path.join(root, "docs", "constructions", kind)
+        if not os.path.isdir(folder):
+            continue
+        for doc in sorted(os.listdir(folder)):
+            if doc.endswith(".md") and (kind, doc[:-3]) not in found_constructions:
+                problems.append(f"docs/constructions/{kind}/{doc}: no construction "
+                                f"src/{kind}/{doc[:-3]}")
+    for kind, name in found_constructions:
+        path = os.path.join(root, "docs", "constructions", kind, f"{name}.md")
         rel = os.path.relpath(path, root)
         if not os.path.isfile(path):
-            problems.append(f"{rel}: missing (construction src/*/{name})")
+            problems.append(f"{rel}: missing (construction src/{kind}/{name})")
             continue
         with open(path, encoding="utf-8") as f:
             text = f.read()

@@ -50,6 +50,7 @@ ctest --test-dir build --output-on-failure
 - After editing `algorithms.yml` or a `.def` file, run `python3 scripts/generate.py` and commit
   the generated files.
 - New code comes with tests; a new construction comes with its document in
-  `docs/constructions/`, following `docs/constructions/TEMPLATE.md`.
+  `docs/constructions/kem/` or `docs/constructions/sig/`, following
+  `docs/constructions/TEMPLATE.md`.
 
 By contributing, you agree that your contributions are licensed under the Apache License 2.0.

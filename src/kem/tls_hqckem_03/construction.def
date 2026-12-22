@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /* draft-preussmattsson-tls-hqckem-03, HQC-KEM Key Agreement for TLS 1.3
- * (docs/constructions/tls_hqckem_03.md). Experimental: HQC-KEM (FIPS 207) is not yet published.
+ * (docs/constructions/kem/tls_hqckem_03.md). Experimental: HQC-KEM (FIPS 207) is not yet published.
  * The shared secret is the raw concatenation of the component secrets, for the TLS 1.3 key
  * schedule (RFC 9954): no combiner. */
 

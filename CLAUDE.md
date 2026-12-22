@@ -66,4 +66,4 @@ before changing code; when a change conflicts with it, propose the change to the
   must not depend on secrets. Every backend maps its errors to log records where they become a
   `PQH_STATUS`.
 - Every new component, primitive, construction and algorithm comes with tests and, for a
-  construction, its document in `docs/constructions/`.
+  construction, its document in `docs/constructions/kem/` or `docs/constructions/sig/`.

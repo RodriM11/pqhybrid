@@ -28,12 +28,12 @@ static void print_markdown(void) {
             if (kem == NULL) {
                 continue;
             }
-            printf(
-                "| %s | [%s](constructions/%s.md) | %s (%s) | %s | %zu | %zu | %zu | %zu | %s |\n",
-                kem->method_name, kem->construction, kem->construction, kem->spec,
-                kem->spec_version, kem->standard ? "yes" : "no", kem->length_public_key,
-                kem->length_secret_key, kem->length_ciphertext, kem->length_shared_secret,
-                kem->raw_shared_secret ? "yes" : "no");
+            printf("| %s | [%s](constructions/kem/%s.md) | %s (%s) | %s | %zu | %zu | %zu | %zu | "
+                   "%s |\n",
+                   kem->method_name, kem->construction, kem->construction, kem->spec,
+                   kem->spec_version, kem->standard ? "yes" : "no", kem->length_public_key,
+                   kem->length_secret_key, kem->length_ciphertext, kem->length_shared_secret,
+                   kem->raw_shared_secret ? "yes" : "no");
             PQH_KEM_free(kem);
         }
         printf("\n");
@@ -51,10 +51,11 @@ static void print_markdown(void) {
             if (sig == NULL) {
                 continue;
             }
-            printf("| %s | [%s](constructions/%s.md) | %s (%s) | %s | %zu | %zu | %zu | %zu |\n",
-                   sig->method_name, sig->construction, sig->construction, sig->spec,
-                   sig->spec_version, sig->standard ? "yes" : "no", sig->length_public_key,
-                   sig->length_secret_key, sig->length_signature, sig->length_ctx_str_max);
+            printf(
+                "| %s | [%s](constructions/sig/%s.md) | %s (%s) | %s | %zu | %zu | %zu | %zu |\n",
+                sig->method_name, sig->construction, sig->construction, sig->spec,
+                sig->spec_version, sig->standard ? "yes" : "no", sig->length_public_key,
+                sig->length_secret_key, sig->length_signature, sig->length_ctx_str_max);
             PQH_SIG_free(sig);
         }
     }

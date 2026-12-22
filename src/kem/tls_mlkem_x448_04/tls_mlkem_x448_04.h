@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /* ML-KEM/X448 hybrid groups for TLS 1.3, draft-preussmattsson-tls-mlkem1024-x448-04
- * (docs/constructions/tls_mlkem_x448_04.md). Internal; names follow docs/DESIGN.md, section 6.1.
+ * (docs/constructions/kem/tls_mlkem_x448_04.md). Internal; names follow docs/DESIGN.md,
+ * section 6.1.
  *
  * Wire order: ML-KEM first, then X448, in the public key (client key share), the ciphertext
  * (server key share) and the shared secret; the secret key (pqhybrid-defined) is the component

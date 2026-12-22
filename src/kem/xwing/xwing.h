@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
-/* X-Wing, draft-connolly-cfrg-xwing-kem-11 (docs/constructions/xwing.md). Internal; names follow
- * docs/DESIGN.md, section 6.1.
+/* X-Wing, draft-connolly-cfrg-xwing-kem-11 (docs/constructions/kem/xwing.md). Internal; names
+ * follow docs/DESIGN.md, section 6.1.
  *
  *   sk = 32-byte seed; SHAKE256(sk, 96) = d || z (ML-KEM-768 seed, 64 bytes) || sk_X (32 bytes)
  *   pk = pk_M (1184) || pk_X (32),  ct = ct_M (1088) || ct_X (32)

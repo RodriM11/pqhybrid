@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /* HQC-KEM groups for TLS 1.3, draft-preussmattsson-tls-hqckem-03
- * (docs/constructions/tls_hqckem_03.md). Internal; names follow docs/DESIGN.md, section 6.1.
+ * (docs/constructions/kem/tls_hqckem_03.md). Internal; names follow docs/DESIGN.md, section 6.1.
  *
  * Wire order: HQC, then ML-KEM, then X25519/X448, as in the group names, in the public key
  * (client key share), the ciphertext (server key share) and the shared secret; the secret key

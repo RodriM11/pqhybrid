@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
-/* RFC 10024 hybrid groups for TLS 1.3 (docs/constructions/rfc10024.md). Internal; the conventions
- * of the names below are those of docs/DESIGN.md, section 6.1.
+/* RFC 10024 hybrid groups for TLS 1.3 (docs/constructions/kem/rfc10024.md). Internal; the
+ * conventions of the names below are those of docs/DESIGN.md, section 6.1.
  *
  * Wire order (RFC 10024, section 4): the ML-KEM part first when the classical part is X25519
  * (X25519MLKEM768), the ECDH part first for the NIST curves (SecP256r1MLKEM768,

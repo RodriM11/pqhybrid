@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
 <!--
-Template for docs/constructions/<construction>.md (docs/DESIGN.md, section 19.1).
+Template for docs/constructions/kem/<construction>.md and docs/constructions/sig/<construction>.md
+(docs/DESIGN.md, section 19.1).
 Keep every section; write "None." where a section does not apply.
 The Algorithms section is filled by `pqh_info --markdown` between the markers.
 -->

@@ -209,10 +209,11 @@ pqhybrid/
 │   ├── DESIGN.md  TODO.md
 │   ├── ALGORITHMS.md                                                 catalogue of constructions and algorithms (generated, §19)
 │   ├── BACKENDS.md                                                   backends available for each role, with what each provides (§19.3)
-│   ├── constructions/
+│   ├── constructions/                                                one document per construction (§19), as in src/
 │   │   ├── TEMPLATE.md
-│   │   ├── lamps_composite_kem.md                                    one document per construction (§19)
-│   │   └── lamps_composite_sig.md  xwing.md  rfc10024.md  tls_mlkem_x448_04.md  tls_hqckem_03.md
+│   │   ├── kem/                                                      lamps_composite_kem.md  xwing.md  rfc10024.md
+│   │   │                                                             tls_mlkem_x448_04.md  tls_hqckem_03.md
+│   │   └── sig/                                                      lamps_composite_sig.md
 │   └── ADDING_AN_ALGORITHM.md  ADDING_A_CONSTRUCTION.md  ADDING_A_BACKEND.md
 ├── .github/workflows/                                                one workflow per concern (§17)
 ├── .github/actions/openssl/                                          OpenSSL >= 3.5 for CI: built and cached (Linux), Homebrew (macOS)
@@ -1230,7 +1231,7 @@ OpenSSL 3.5 and liboqs 0.17.0 are built from source and cached where the runner 
 
 ### 19.1 Construction documents
 
-Every construction has a document `docs/constructions/<construction>.md`, written with the construction and following `docs/constructions/TEMPLATE.md`:
+Every construction has a document `docs/constructions/<type>/<construction>.md` (`kem/` or `sig/`, as its source folder in `src/`), written with the construction and following `docs/constructions/TEMPLATE.md`, which both types share:
 
 | Section | Content |
 |---|---|
@@ -1285,7 +1286,7 @@ CI fails if:
 
 - **Ship an algorithm the construction's spec defines**: add its name to `algorithms.yml`, import vectors if published, run `scripts/generate.py`.
 - **Define a new algorithm for an existing construction**: add a definition to `algorithms.yml` (name, components, per-algorithm parameters), run `scripts/generate.py`.
-- **New construction**: write `<construction>.{h,c}`, `construction.def` (slots, parameters, definition policy, spec table) and `docs/constructions/<construction>.md`; add it to `algorithms.yml`; regenerate.
+- **New construction**: write `<construction>.{h,c}`, `construction.def` (slots, parameters, definition policy, spec table) and `docs/constructions/<type>/<construction>.md`; add it to `algorithms.yml`; regenerate.
 - **New component**: add one line to `components.def` and an implementation entry in the backend file that serves it. In a backend with a uniform API (liboqs) the entry is a few lines; a new family in a backend whose code differs per family (OpenSSL classical) gets a new file.
 - **New backend**: §9.4.
 

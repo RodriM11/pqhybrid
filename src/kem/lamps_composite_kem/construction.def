@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
-/* Composite ML-KEM, draft-ietf-lamps-pq-composite-kem-24 (docs/constructions/lamps_composite_kem.md):
- * ML-KEM with a traditional KEM, combined with SHA3-256 and a per-algorithm label; the ML-KEM
+/* Composite ML-KEM, draft-ietf-lamps-pq-composite-kem-24
+ * (docs/constructions/kem/lamps_composite_kem.md): ML-KEM with a traditional KEM, combined with SHA3-256 and a per-algorithm label; the ML-KEM
  * private key is in seed form. New algorithms may be defined in algorithms.yml, with a label of
  * their own. */
 

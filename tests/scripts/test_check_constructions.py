@@ -34,11 +34,13 @@ class CheckConstructionsTest(unittest.TestCase):
     def setUp(self):
         """Creates a tree with a template, one construction and a fake pqh_info."""
         self.root = tempfile.mkdtemp()
-        os.makedirs(os.path.join(self.root, "docs", "constructions"))
+        os.makedirs(os.path.join(self.root, "docs", "constructions", "kem"))
+        os.makedirs(os.path.join(self.root, "docs", "constructions", "sig"))
         os.makedirs(os.path.join(self.root, "src", "kem", "demo"))
         with open(os.path.join(self.root, "src", "kem", "demo", "construction.def"), "w") as f:
             f.write("/* */\n")
-        self.write("TEMPLATE.md", TEMPLATE)
+        with open(os.path.join(self.root, "docs", "constructions", "TEMPLATE.md"), "w") as f:
+            f.write(TEMPLATE)
         self.info = os.path.join(self.root, "pqh_info")
         with open(self.info, "w") as f:
             f.write("#!/bin/sh\necho \"| $2 | table |\"\n")
@@ -48,19 +50,27 @@ class CheckConstructionsTest(unittest.TestCase):
         """Removes the temporary tree."""
         shutil.rmtree(self.root)
 
-    def write(self, name, text):
-        """Writes a document under docs/constructions.
+    def write(self, name, text, kind="kem"):
+        """Writes a document under docs/constructions/<kind>.
 
         Args:
             name: file name.
             text: content.
+            kind: "kem" or "sig".
         """
-        with open(os.path.join(self.root, "docs", "constructions", name), "w") as f:
+        with open(os.path.join(self.root, "docs", "constructions", kind, name), "w") as f:
             f.write(text)
 
     def test_missing_document(self):
         """A construction without a document is reported."""
         self.assertIn("missing", cc.check(self.root, None, False)[0])
+
+    def test_document_in_wrong_folder(self):
+        """A KEM construction's document under sig/ is reported, as is the missing kem/ one."""
+        self.write("demo.md", TEMPLATE, kind="sig")
+        problems = cc.check(self.root, None, False)
+        self.assertTrue(any("sig/demo.md: no construction src/sig/demo" in p for p in problems))
+        self.assertTrue(any("kem/demo.md: missing" in p for p in problems))
 
     def test_sections_must_match(self):
         """A document must have the template's sections, in order."""
@@ -73,7 +83,7 @@ class CheckConstructionsTest(unittest.TestCase):
         self.assertIn("out of date", cc.check(self.root, self.info, False)[0])
         self.assertEqual(cc.check(self.root, self.info, True), [])
         self.assertEqual(cc.check(self.root, self.info, False), [])
-        with open(os.path.join(self.root, "docs", "constructions", "demo.md")) as f:
+        with open(os.path.join(self.root, "docs", "constructions", "kem", "demo.md")) as f:
             self.assertIn("| demo | table |", f.read())
 
 
