@@ -892,6 +892,8 @@ def gen_variant(alg):
             f"    return pqh_{cname}_encaps(&params, ct, ss, pk);", "}", "",
             "static PQH_STATUS decaps(uint8_t *ss, const uint8_t *ct, const uint8_t *sk) {",
             f"    return pqh_{cname}_decaps(&params, ss, ct, sk);", "}", "",
+            "static void layout(PQH_KEM_VALUE value, PQH_KEM_LAYOUT *out) {",
+            f"    pqh_{cname}_layout(&params, value, out);", "}", "",
             f"PQH_INTERNAL const PQH_KEM pqh_kem_template_{symbol(alg)};",
             f"const PQH_KEM pqh_kem_template_{symbol(alg)} = {{",
             f"    .method_name = {_c_str(alg['name'])},",
@@ -904,7 +906,11 @@ def gen_variant(alg):
             f"    .length_secret_key = PQH_{cu}_SK_LEN({slot_args}),",
             f"    .length_ciphertext = PQH_{cu}_CT_LEN({slot_args}),",
             f"    .length_shared_secret = PQH_{cu}_SS_LEN({slot_args}),",
-            "    .keypair = keypair,", "    .encaps = encaps,", "    .decaps = decaps,", "};"]
+            "    .keypair = keypair,", "    .encaps = encaps,", "    .decaps = decaps,", "};",
+            "",
+            f"PQH_INTERNAL const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_{symbol(alg)};",
+            f"const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_{symbol(alg)} = "
+            f"{{&pqh_kem_template_{symbol(alg)}, layout}};"]
     else:
         out += [
             "static PQH_STATUS keypair(uint8_t *pk, uint8_t *sk) {",
@@ -960,6 +966,18 @@ def gen_table(ctype, algs):
     out += ["    NULL,", "};", "",
             f"const size_t pqh_{lt}_template_count =",
             f"    sizeof(pqh_{lt}_templates) / sizeof(pqh_{lt}_templates[0]) - 1;", ""]
+    if ctype == "KEM":
+        for a in sel:
+            out += [f"#if defined(PQH_ENABLE_{cmake_name(a).upper()})",
+                    f"PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_{symbol(a)};",
+                    "#endif"]
+        if sel:
+            out.append("")
+        out.append("const PQH_KEM_LAYOUT_ENTRY *const pqh_kem_layouts[] = {")
+        for a in sel:
+            out += [f"#if defined(PQH_ENABLE_{cmake_name(a).upper()})",
+                    f"    &pqh_kem_layout_{symbol(a)},", "#endif"]
+        out += ["    NULL,", "};", ""]
     return "\n".join(out)
 
 

@@ -27,15 +27,17 @@ concatenated, ML-KEM-768 first. The secret key is a single seed and the shared s
 hash, so they have no component columns. Each diagram has one column per component, in wire order, and one row per value. Every part shows
 its length and its byte range [first–last] within the value; the total is on the right.
 
+<!-- BEGIN GENERATED LAYOUTS -->
 ```text
 X-Wing
-               ┌─ ML-KEM-768 ────────────┬─ X25519 ─────────────────────────────┐
-public key     │ pk_M  1184 B  [0–1183]  │ pk_X  32 B  [1184–1215]              │ = 1216 B
-ciphertext     │ ct_M  1088 B  [0–1087]  │ ct_X  32 B  [1088–1119]              │ = 1120 B
-secret key     │ seed (expanded into both component keys, below)  32 B  [0–31]  │ = 32 B
-shared secret  │ ss (SHA3-256 combiner, below)  32 B  [0–31]                    │ = 32 B
-               └─────────────────────────┴──────────────────────────────────────┘
+               ┌─ ML-KEM-768 ────────────┬─ X25519 ──────────────────────┐
+public key     │ pk_M  1184 B  [0–1183]  │ pk_X  32 B  [1184–1215]       │ = 1216 B
+ciphertext     │ ct_M  1088 B  [0–1087]  │ ct_X  32 B  [1088–1119]       │ = 1120 B
+shared secret  │ ss (SHA3-256 combiner)  32 B  [0–31]                    │ = 32 B
+secret key     │ seed (expanded into both component keys)  32 B  [0–31]  │ = 32 B
+               └─────────────────────────┴───────────────────────────────┘
 ```
+<!-- END GENERATED LAYOUTS -->
 
 The components are encoded as FIPS 203 for ML-KEM-768 and RFC 7748 for X25519. The Combiner
 section shows how the seed becomes both component keys and how the shared secret is derived.

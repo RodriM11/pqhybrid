@@ -31,6 +31,10 @@ static PQH_STATUS decaps(uint8_t *ss, const uint8_t *ct, const uint8_t *sk) {
     return pqh_lamps_composite_kem_decaps(&params, ss, ct, sk);
 }
 
+static void layout(PQH_KEM_VALUE value, PQH_KEM_LAYOUT *out) {
+    pqh_lamps_composite_kem_layout(&params, value, out);
+}
+
 PQH_INTERNAL const PQH_KEM pqh_kem_template_lamps_composite_kem_mlkem1024_x448_sha3_256;
 const PQH_KEM pqh_kem_template_lamps_composite_kem_mlkem1024_x448_sha3_256 = {
     .method_name = "MLKEM1024-X448-SHA3-256",
@@ -47,5 +51,8 @@ const PQH_KEM pqh_kem_template_lamps_composite_kem_mlkem1024_x448_sha3_256 = {
     .encaps = encaps,
     .decaps = decaps,
 };
+
+PQH_INTERNAL const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_lamps_composite_kem_mlkem1024_x448_sha3_256;
+const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_lamps_composite_kem_mlkem1024_x448_sha3_256 = {&pqh_kem_template_lamps_composite_kem_mlkem1024_x448_sha3_256, layout};
 
 #endif /* PQH_ENABLE_KEM_LAMPS_COMPOSITE_KEM_MLKEM1024_X448_SHA3_256 */

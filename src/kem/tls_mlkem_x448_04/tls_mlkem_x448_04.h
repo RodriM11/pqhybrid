@@ -73,4 +73,14 @@ PQH_INTERNAL PQH_STATUS pqh_tls_mlkem_x448_04_decaps(const PQH_TLS_MLKEM_X448_04
                                                      uint8_t *ss, const uint8_t *ct,
                                                      const uint8_t *sk);
 
+/**
+ * Describes one value of the algorithm (kem_layout.h): ML-KEM, then X448.
+ *
+ * @param p the algorithm's components
+ * @param value the value
+ * @param[out] out its layout
+ */
+PQH_INTERNAL void pqh_tls_mlkem_x448_04_layout(const PQH_TLS_MLKEM_X448_04_PARAMS *p,
+                                               PQH_KEM_VALUE value, PQH_KEM_LAYOUT *out);
+
 #endif /* PQH_TLS_MLKEM_X448_04_H */

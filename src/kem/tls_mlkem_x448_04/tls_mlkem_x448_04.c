@@ -27,3 +27,11 @@ PQH_STATUS pqh_tls_mlkem_x448_04_decaps(const PQH_TLS_MLKEM_X448_04_PARAMS *p, u
 
     return pqh_kem_concat_decaps(comp, 2, ss, ct, sk);
 }
+
+/* Layout (header). */
+void pqh_tls_mlkem_x448_04_layout(const PQH_TLS_MLKEM_X448_04_PARAMS *p, PQH_KEM_VALUE value,
+                                  PQH_KEM_LAYOUT *out) {
+    const PQH_KEM_COMP_ID comp[2] = {p->pq, p->classical};
+
+    pqh_kem_concat_layout(comp, 2, value, out);
+}

@@ -25,15 +25,18 @@ keys).
 
 ## Encodings
 
-Start with one byte-layout diagram per algorithm, in a `text` block: one column per component, in
-wire order, and one row per value (public key, ciphertext or signature, shared secret, secret
-key). Every part shows its content, its length and its byte range [first–last] within the value,
-and each row ends with the total. A value that is not a concatenation (a seed, a combined secret)
-spans all columns. Mark the values that are **pqhybrid-defined**.
+The byte layouts come first, between the generated markers below: one diagram per algorithm,
+drawn by `scripts/check_constructions.py --pqh-info <pqh_info> --fix` from the construction's
+`pqh_<construction>_layout()`. (KEM constructions; signature constructions get them with the
+first of them.) Introduce them with the wire-order rule and which values are
+defined by the spec or **pqhybrid-defined**.
+
+<!-- BEGIN GENERATED LAYOUTS -->
+<!-- END GENERATED LAYOUTS -->
 
 Then: the encoding of each component part, with a reference to its standard; how variable-length
-parts are delimited; any fixed framing, drawn the same way; and a sentence on how the components
-are combined (side by side, or through the combiner).
+parts are delimited; any fixed framing, drawn the same way by hand; and a sentence on how the
+components are combined (side by side, or through the combiner).
 
 ## Combiner
 

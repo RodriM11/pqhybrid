@@ -1,12 +1,17 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
-/* Prints the algorithms enabled in this build, as text or as the Markdown catalogue
- * docs/ALGORITHMS.md (docs/DESIGN.md, section 19.2). Uses only the public API. */
+/* Prints the algorithms enabled in this build: as text; as the Markdown catalogue
+ * docs/ALGORITHMS.md (docs/DESIGN.md, section 19.2); as a construction document's Algorithms
+ * section; or as the byte layouts of a construction's algorithms, one line per part, which
+ * scripts/check_constructions.py draws in the construction documents (section 19.1). Links the
+ * library's internal objects for the layouts (src/kem/kem_layout.h); not installed. */
 
 #include <stdio.h>
 #include <string.h>
 
 #include <pqhybrid/pqhybrid.h>
+
+#include "kem/kem_layout.h"
 
 /* Prints the catalogue of enabled algorithms as docs/ALGORITHMS.md. */
 static void print_markdown(void) {
@@ -111,6 +116,47 @@ static int print_construction(const char *construction) {
     return n > 0 ? 0 : 1;
 }
 
+/**
+ * Prints the byte layouts of a construction's enabled KEM algorithms, one tab-separated line per
+ * part: algorithm, value, 1 if the value is pqhybrid-defined (else 0), component name ("-" for a
+ * part of the whole value), content, length in bytes. Values come in the order public key,
+ * ciphertext, shared secret, secret key; parts in wire order.
+ *
+ * @param construction construction name, e.g. "xwing"
+ * @return 0, or 1 if no enabled KEM algorithm uses the construction.
+ */
+static int print_layouts(const char *construction) {
+    static const char *const value_name[PQH_KEM_VALUE__COUNT] = {"public key", "ciphertext",
+                                                                 "shared secret", "secret key"};
+    int n = 0;
+
+    for (size_t i = 0; pqh_kem_layouts[i] != NULL; i++) {
+        const PQH_KEM *alg = pqh_kem_layouts[i]->algorithm;
+
+        if (strcmp(alg->construction, construction) != 0) {
+            continue;
+        }
+        n++;
+        for (int v = 0; v < PQH_KEM_VALUE__COUNT; v++) {
+            PQH_KEM_LAYOUT layout;
+
+            if (pqh_kem_layout(alg->method_name, (PQH_KEM_VALUE)v, &layout) != PQH_SUCCESS) {
+                return 1;
+            }
+            for (size_t p = 0; p < layout.count; p++) {
+                const PQH_KEM_LAYOUT_PART *part = &layout.part[p];
+                const char *component = part->component == PQH_KEM_LAYOUT_WHOLE
+                                            ? "-"
+                                            : pqh_kem_comp_meta(part->component)->name;
+
+                printf("%s\t%s\t%d\t%s\t%s\t%zu\n", alg->method_name, value_name[v],
+                       layout.pqhybrid_defined, component, part->content, part->length);
+            }
+        }
+    }
+    return n > 0 ? 0 : 1;
+}
+
 /* Prints the version, configuration and enabled algorithms as plain text. */
 static void print_text(void) {
     printf("pqhybrid %s\n", PQH_version());
@@ -127,10 +173,12 @@ static void print_text(void) {
 int main(int argc, char **argv) {
     int markdown = argc == 2 && strcmp(argv[1], "--markdown") == 0;
     int construction = argc == 3 && strcmp(argv[1], "--construction") == 0;
+    int layouts = argc == 3 && strcmp(argv[1], "--layouts") == 0;
     int ret = 0;
 
-    if (!(argc == 1 || markdown || construction)) {
-        fprintf(stderr, "usage: %s [--markdown | --construction <name>]\n", argv[0]);
+    if (!(argc == 1 || markdown || construction || layouts)) {
+        fprintf(stderr, "usage: %s [--markdown | --construction <name> | --layouts <name>]\n",
+                argv[0]);
         return 2;
     }
     if (PQH_init() != PQH_SUCCESS) {
@@ -143,6 +191,11 @@ int main(int argc, char **argv) {
         ret = print_construction(argv[2]);
         if (ret != 0) {
             fprintf(stderr, "no enabled algorithm uses construction '%s'\n", argv[2]);
+        }
+    } else if (layouts) {
+        ret = print_layouts(argv[2]);
+        if (ret != 0) {
+            fprintf(stderr, "no enabled KEM algorithm uses construction '%s'\n", argv[2]);
         }
     } else {
         print_text();

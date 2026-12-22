@@ -79,3 +79,38 @@ PQH_STATUS pqh_kem_concat_decaps(const PQH_KEM_COMP_ID *comp, size_t n, uint8_t 
     }
     return PQH_SUCCESS;
 }
+
+/**
+ * Name of a component's part of a value, by the component's family.
+ *
+ * @param family the component's family
+ * @param value the value
+ * @return A static string.
+ */
+static const char *part_name(PQH_FAMILY family, PQH_KEM_VALUE value) {
+    static const char *const kem[PQH_KEM_VALUE__COUNT] = {"ek", "ct", "ss", "dk"};
+    static const char *const xdh[PQH_KEM_VALUE__COUNT] = {"pk", "ephemeral pk", "ss", "sk"};
+    static const char *const ecdh[PQH_KEM_VALUE__COUNT] = {"point", "ephemeral point",
+                                                           "x-coordinate", "scalar d"};
+
+    switch (family) {
+    case PQH_FAMILY_XDH:
+        return xdh[value];
+    case PQH_FAMILY_ECDH:
+        return ecdh[value];
+    default:
+        return kem[value];
+    }
+}
+
+/* Layout of a concatenation (header). */
+void pqh_kem_concat_layout(const PQH_KEM_COMP_ID *comp, size_t n, PQH_KEM_VALUE value,
+                           PQH_KEM_LAYOUT *out) {
+    out->pqhybrid_defined = value == PQH_KEM_VALUE_SK;
+    for (size_t i = 0; i < n; i++) {
+        const PQH_KEM_COMP_META *m = pqh_kem_comp_meta(comp[i]);
+        const size_t len[PQH_KEM_VALUE__COUNT] = {m->pk_len, m->ct_len, m->ss_len, m->sk_len};
+
+        pqh_kem_layout_add(out, comp[i], part_name(m->family, value), len[value]);
+    }
+}

@@ -24,6 +24,10 @@ static PQH_STATUS decaps(uint8_t *ss, const uint8_t *ct, const uint8_t *sk) {
     return pqh_xwing_decaps(&params, ss, ct, sk);
 }
 
+static void layout(PQH_KEM_VALUE value, PQH_KEM_LAYOUT *out) {
+    pqh_xwing_layout(&params, value, out);
+}
+
 PQH_INTERNAL const PQH_KEM pqh_kem_template_xwing_x_wing;
 const PQH_KEM pqh_kem_template_xwing_x_wing = {
     .method_name = "X-Wing",
@@ -40,5 +44,8 @@ const PQH_KEM pqh_kem_template_xwing_x_wing = {
     .encaps = encaps,
     .decaps = decaps,
 };
+
+PQH_INTERNAL const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_xwing_x_wing;
+const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_xwing_x_wing = {&pqh_kem_template_xwing_x_wing, layout};
 
 #endif /* PQH_ENABLE_KEM_XWING_X_WING */

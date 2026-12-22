@@ -29,47 +29,49 @@ All values are defined by the spec (section 4). The public key, ciphertext and s
 two components' values concatenated, ML-KEM first; the shared secret is a single hash. Each diagram has one column per component, in wire order, and one row per value. Every part shows
 its length and its byte range [first–last] within the value; the total is on the right.
 
+<!-- BEGIN GENERATED LAYOUTS -->
 ```text
 MLKEM768-ECDH-P256-SHA3-256
-               ┌─ ML-KEM-768 ───────────────────┬─ ECDH-P256 ────────────────────────────┐
-public key     │ mlkemPK  1184 B  [0–1183]      │ tradPK  65 B  [1184–1248]              │ = 1249 B
-ciphertext     │ mlkemCT  1088 B  [0–1087]      │ tradCT  65 B  [1088–1152]              │ = 1153 B
-secret key     │ mlkemSeed d ‖ z  64 B  [0–63]  │ tradSK (ECPrivateKey)  51 B  [64–114]  │ = 115 B
-shared secret  │ ss (SHA3-256 combiner, below)  32 B  [0–31]                             │ = 32 B
-               └────────────────────────────────┴────────────────────────────────────────┘
-
-MLKEM768-ECDH-P384-SHA3-256
-               ┌─ ML-KEM-768 ───────────────────┬─ ECDH-P384 ────────────────────────────┐
-public key     │ mlkemPK  1184 B  [0–1183]      │ tradPK  97 B  [1184–1280]              │ = 1281 B
-ciphertext     │ mlkemCT  1088 B  [0–1087]      │ tradCT  97 B  [1088–1184]              │ = 1185 B
-secret key     │ mlkemSeed d ‖ z  64 B  [0–63]  │ tradSK (ECPrivateKey)  64 B  [64–127]  │ = 128 B
-shared secret  │ ss (SHA3-256 combiner, below)  32 B  [0–31]                             │ = 32 B
-               └────────────────────────────────┴────────────────────────────────────────┘
+               ┌─ ML-KEM-768 ────────────────────┬─ ECDH-P256 ────────────────────────────┐
+public key     │ mlkemPK  1184 B  [0–1183]       │ tradPK  65 B  [1184–1248]              │ = 1249 B
+ciphertext     │ mlkemCT  1088 B  [0–1087]       │ tradCT  65 B  [1088–1152]              │ = 1153 B
+shared secret  │ ss (SHA3-256 combiner)  32 B  [0–31]                                     │ = 32 B
+secret key     │ mlkemSeed d || z  64 B  [0–63]  │ tradSK (ECPrivateKey)  51 B  [64–114]  │ = 115 B
+               └─────────────────────────────────┴────────────────────────────────────────┘
 
 MLKEM1024-ECDH-P384-SHA3-256
-               ┌─ ML-KEM-1024 ──────────────────┬─ ECDH-P384 ────────────────────────────┐
-public key     │ mlkemPK  1568 B  [0–1567]      │ tradPK  97 B  [1568–1664]              │ = 1665 B
-ciphertext     │ mlkemCT  1568 B  [0–1567]      │ tradCT  97 B  [1568–1664]              │ = 1665 B
-secret key     │ mlkemSeed d ‖ z  64 B  [0–63]  │ tradSK (ECPrivateKey)  64 B  [64–127]  │ = 128 B
-shared secret  │ ss (SHA3-256 combiner, below)  32 B  [0–31]                             │ = 32 B
-               └────────────────────────────────┴────────────────────────────────────────┘
+               ┌─ ML-KEM-1024 ───────────────────┬─ ECDH-P384 ────────────────────────────┐
+public key     │ mlkemPK  1568 B  [0–1567]       │ tradPK  97 B  [1568–1664]              │ = 1665 B
+ciphertext     │ mlkemCT  1568 B  [0–1567]       │ tradCT  97 B  [1568–1664]              │ = 1665 B
+shared secret  │ ss (SHA3-256 combiner)  32 B  [0–31]                                     │ = 32 B
+secret key     │ mlkemSeed d || z  64 B  [0–63]  │ tradSK (ECPrivateKey)  64 B  [64–127]  │ = 128 B
+               └─────────────────────────────────┴────────────────────────────────────────┘
 
 MLKEM768-X25519-SHA3-256
-               ┌─ ML-KEM-768 ───────────────────┬─ X25519 ───────────────────┐
-public key     │ mlkemPK  1184 B  [0–1183]      │ tradPK  32 B  [1184–1215]  │ = 1216 B
-ciphertext     │ mlkemCT  1088 B  [0–1087]      │ tradCT  32 B  [1088–1119]  │ = 1120 B
-secret key     │ mlkemSeed d ‖ z  64 B  [0–63]  │ tradSK  32 B  [64–95]      │ = 96 B
-shared secret  │ ss (SHA3-256 combiner, below)  32 B  [0–31]                 │ = 32 B
-               └────────────────────────────────┴────────────────────────────┘
+               ┌─ ML-KEM-768 ────────────────────┬─ X25519 ───────────────────┐
+public key     │ mlkemPK  1184 B  [0–1183]       │ tradPK  32 B  [1184–1215]  │ = 1216 B
+ciphertext     │ mlkemCT  1088 B  [0–1087]       │ tradCT  32 B  [1088–1119]  │ = 1120 B
+shared secret  │ ss (SHA3-256 combiner)  32 B  [0–31]                         │ = 32 B
+secret key     │ mlkemSeed d || z  64 B  [0–63]  │ tradSK  32 B  [64–95]      │ = 96 B
+               └─────────────────────────────────┴────────────────────────────┘
+
+MLKEM768-ECDH-P384-SHA3-256
+               ┌─ ML-KEM-768 ────────────────────┬─ ECDH-P384 ────────────────────────────┐
+public key     │ mlkemPK  1184 B  [0–1183]       │ tradPK  97 B  [1184–1280]              │ = 1281 B
+ciphertext     │ mlkemCT  1088 B  [0–1087]       │ tradCT  97 B  [1088–1184]              │ = 1185 B
+shared secret  │ ss (SHA3-256 combiner)  32 B  [0–31]                                     │ = 32 B
+secret key     │ mlkemSeed d || z  64 B  [0–63]  │ tradSK (ECPrivateKey)  64 B  [64–127]  │ = 128 B
+               └─────────────────────────────────┴────────────────────────────────────────┘
 
 MLKEM1024-X448-SHA3-256
-               ┌─ ML-KEM-1024 ──────────────────┬─ X448 ─────────────────────┐
-public key     │ mlkemPK  1568 B  [0–1567]      │ tradPK  56 B  [1568–1623]  │ = 1624 B
-ciphertext     │ mlkemCT  1568 B  [0–1567]      │ tradCT  56 B  [1568–1623]  │ = 1624 B
-secret key     │ mlkemSeed d ‖ z  64 B  [0–63]  │ tradSK  56 B  [64–119]     │ = 120 B
-shared secret  │ ss (SHA3-256 combiner, below)  32 B  [0–31]                 │ = 32 B
-               └────────────────────────────────┴────────────────────────────┘
+               ┌─ ML-KEM-1024 ───────────────────┬─ X448 ─────────────────────┐
+public key     │ mlkemPK  1568 B  [0–1567]       │ tradPK  56 B  [1568–1623]  │ = 1624 B
+ciphertext     │ mlkemCT  1568 B  [0–1567]       │ tradCT  56 B  [1568–1623]  │ = 1624 B
+shared secret  │ ss (SHA3-256 combiner)  32 B  [0–31]                         │ = 32 B
+secret key     │ mlkemSeed d || z  64 B  [0–63]  │ tradSK  56 B  [64–119]     │ = 120 B
+               └─────────────────────────────────┴────────────────────────────┘
 ```
+<!-- END GENERATED LAYOUTS -->
 
 The traditional values are encoded as follows:
 

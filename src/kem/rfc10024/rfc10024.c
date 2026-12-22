@@ -42,3 +42,11 @@ PQH_STATUS pqh_rfc10024_decaps(const PQH_RFC10024_PARAMS *p, uint8_t *ss, const 
     wire_order(p, comp);
     return pqh_kem_concat_decaps(comp, 2, ss, ct, sk);
 }
+
+/* Layout (header). */
+void pqh_rfc10024_layout(const PQH_RFC10024_PARAMS *p, PQH_KEM_VALUE value, PQH_KEM_LAYOUT *out) {
+    PQH_KEM_COMP_ID comp[2];
+
+    wire_order(p, comp);
+    pqh_kem_concat_layout(comp, 2, value, out);
+}

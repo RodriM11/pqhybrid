@@ -77,4 +77,14 @@ PQH_INTERNAL PQH_STATUS pqh_tls_hqckem_03_encaps(const PQH_TLS_HQCKEM_03_PARAMS 
 PQH_INTERNAL PQH_STATUS pqh_tls_hqckem_03_decaps(const PQH_TLS_HQCKEM_03_PARAMS *p, uint8_t *ss,
                                                  const uint8_t *ct, const uint8_t *sk);
 
+/**
+ * Describes one value of the algorithm (kem_layout.h): the concatenation, in the wire order.
+ *
+ * @param p the algorithm's components
+ * @param value the value
+ * @param[out] out its layout
+ */
+PQH_INTERNAL void pqh_tls_hqckem_03_layout(const PQH_TLS_HQCKEM_03_PARAMS *p, PQH_KEM_VALUE value,
+                                           PQH_KEM_LAYOUT *out);
+
 #endif /* PQH_TLS_HQCKEM_03_H */

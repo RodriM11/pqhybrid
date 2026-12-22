@@ -72,4 +72,14 @@ PQH_INTERNAL PQH_STATUS pqh_rfc10024_encaps(const PQH_RFC10024_PARAMS *p, uint8_
 PQH_INTERNAL PQH_STATUS pqh_rfc10024_decaps(const PQH_RFC10024_PARAMS *p, uint8_t *ss,
                                             const uint8_t *ct, const uint8_t *sk);
 
+/**
+ * Describes one value of the algorithm (kem_layout.h): the concatenation, in the wire order.
+ *
+ * @param p the algorithm's components
+ * @param value the value
+ * @param[out] out its layout
+ */
+PQH_INTERNAL void pqh_rfc10024_layout(const PQH_RFC10024_PARAMS *p, PQH_KEM_VALUE value,
+                                      PQH_KEM_LAYOUT *out);
+
 #endif /* PQH_RFC10024_H */

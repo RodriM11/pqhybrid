@@ -14,7 +14,10 @@
  *     of a concatenated secret (or the whole combined secret), or fails;
  *   - an ML-KEM encapsulation key failing the FIPS 203 modulus check is rejected;
  *   - LAMPS composite KEM with ECDH: a private key whose ECPrivateKey framing differs is
- *     rejected.
+ *     rejected;
+ *   - the construction's description of each value (kem_layout.h, drawn in the construction
+ *     documents) agrees with the table: the per-component parts are the table's components, in
+ *     its wire order, with the components' lengths, and every value's parts add up to its size.
  *
  * An enabled algorithm missing from the table fails the test, so that the table follows
  * algorithms.yml. */
@@ -26,6 +29,7 @@
 
 #include "../common/test.h"
 #include "common/component_kem/component_kem.h"
+#include "kem/kem_layout.h"
 
 #define MAX 32768
 
@@ -130,7 +134,7 @@ static const EXPECTED *find(const char *name) {
  *
  * @param e the expected properties
  */
-static void check_layout(const EXPECTED *e) {
+static void check_wire_order(const EXPECTED *e) {
     size_t o_sk = 0, o_ct = 0, o_ss = 0;
 
     for (size_t i = 0; i < e->n; i++) {
@@ -143,6 +147,59 @@ static void check_layout(const EXPECTED *e) {
         o_ss += m->ss_len;
     }
     CHECK(o_sk == e->sk_len && o_ct == e->ct_len && o_ss == e->ss_len);
+}
+
+/**
+ * Checks the construction's description of every value against the expected properties.
+ *
+ * @param name algorithm name
+ * @param e the expected properties
+ */
+static void check_description(const char *name, const EXPECTED *e) {
+    const size_t total[PQH_KEM_VALUE__COUNT] = {e->pk_len, e->ct_len, e->ss_len, e->sk_len};
+
+    for (int v = 0; v < PQH_KEM_VALUE__COUNT; v++) {
+        PQH_KEM_LAYOUT layout;
+        size_t sum = 0, next = 0;
+
+        CHECK_EQ_INT(pqh_kem_layout(name, (PQH_KEM_VALUE)v, &layout), PQH_SUCCESS);
+        CHECK(layout.count >= 1);
+        for (size_t i = 0; i < layout.count; i++) {
+            const PQH_KEM_LAYOUT_PART *part_i = &layout.part[i];
+
+            CHECK(part_i->content != NULL && part_i->length > 0);
+            sum += part_i->length;
+            if (part_i->component == PQH_KEM_LAYOUT_WHOLE) {
+                CHECK(layout.count == 1); /* a whole-value part is the only one */
+                continue;
+            }
+            /* the components of the parts, in the table's wire order */
+            CHECK(next < e->n && part_i->component == e->comp[next]);
+            next++;
+        }
+        CHECK(sum == total[v]);
+        /* public key and ciphertext are always per component, with the components' sizes */
+        if (v == PQH_KEM_VALUE_PK || v == PQH_KEM_VALUE_CT || e->concat) {
+            CHECK(layout.count == e->n);
+            for (size_t i = 0; i < layout.count && i < e->n; i++) {
+                const PQH_KEM_COMP_META *m = pqh_kem_comp_meta(e->comp[i]);
+                const size_t len[PQH_KEM_VALUE__COUNT] = {m->pk_len, m->ct_len, m->ss_len,
+                                                          m->sk_len};
+                if (v != PQH_KEM_VALUE_SK || e->concat) {
+                    CHECK(layout.part[i].length == len[v]);
+                }
+            }
+        }
+        /* only the concatenations' secret keys are pqhybrid-defined */
+        CHECK(layout.pqhybrid_defined == (e->concat && v == PQH_KEM_VALUE_SK));
+    }
+    {
+        PQH_KEM_LAYOUT layout;
+        CHECK_EQ_INT(pqh_kem_layout("no such algorithm", PQH_KEM_VALUE_PK, &layout),
+                     PQH_ERR_UNSUPPORTED);
+        CHECK_EQ_INT(pqh_kem_layout(name, PQH_KEM_VALUE__COUNT, &layout), PQH_ERR_INVALID_ARG);
+        CHECK_EQ_INT(pqh_kem_layout(name, PQH_KEM_VALUE_PK, NULL), PQH_ERR_INVALID_ARG);
+    }
 }
 
 /**
@@ -238,8 +295,9 @@ static void test_alg(const char *name) {
     CHECK_EQ_INT(PQH_KEM_decaps(kem, ss2, ct, sk), PQH_SUCCESS);
     CHECK(memcmp(ss, ss2, e->ss_len) == 0);
     if (e->concat) {
-        check_layout(e);
+        check_wire_order(e);
     }
+    check_description(name, e);
     check_tamper(kem, e);
     check_mlkem_ek(kem, e);
     if (strcmp(kem->construction, "lamps_composite_kem") == 0 &&

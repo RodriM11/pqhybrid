@@ -36,8 +36,9 @@ name, HQC, then ML-KEM, then X25519/X448, in every value; an empty optional slot
 The public key and ciphertext are the client's and server's TLS `key_exchange` values and the
 shared secret is the TLS input, as the draft defines; the secret key (*) is
 **pqhybrid-defined**. Each diagram has one column per component, in wire order, and one row per value. Every part shows
-its length and its byte range [first–last] within the value; the total is on the right. The six shipped hybrids:
+its length and its byte range [first–last] within the value; the total is on the right. The shipped algorithms:
 
+<!-- BEGIN GENERATED LAYOUTS -->
 ```text
 HQCKEM192X25519
                ┌─ HQC-3 ───────────────┬─ X25519 ─────────────────────────┐
@@ -46,7 +47,6 @@ ciphertext     │ ct  8978 B  [0–8977]  │ ephemeral pk  32 B  [8978–9009]
 shared secret  │ ss  32 B  [0–31]      │ ss  32 B  [32–63]                │ = 64 B
 secret key *   │ dk  32 B  [0–31]      │ sk  32 B  [32–63]                │ = 64 B
                └───────────────────────┴──────────────────────────────────┘
-* pqhybrid-defined
 
 HQCKEM256X448
                ┌─ HQC-5 ─────────────────┬─ X448 ─────────────────────────────┐
@@ -55,7 +55,6 @@ ciphertext     │ ct  14421 B  [0–14420]  │ ephemeral pk  56 B  [14421–14
 shared secret  │ ss  32 B  [0–31]        │ ss  56 B  [32–87]                  │ = 88 B
 secret key *   │ dk  32 B  [0–31]        │ sk  56 B  [32–87]                  │ = 88 B
                └─────────────────────────┴────────────────────────────────────┘
-* pqhybrid-defined
 
 HQCKEM192MLKEM768
                ┌─ HQC-3 ───────────────┬─ ML-KEM-768 ──────────────┐
@@ -64,7 +63,6 @@ ciphertext     │ ct  8978 B  [0–8977]  │ ct  1088 B  [8978–10065]  │ =
 shared secret  │ ss  32 B  [0–31]      │ ss  32 B  [32–63]         │ = 64 B
 secret key *   │ dk  32 B  [0–31]      │ dk  2400 B  [32–2431]     │ = 2432 B
                └───────────────────────┴───────────────────────────┘
-* pqhybrid-defined
 
 HQCKEM256MLKEM1024
                ┌─ HQC-5 ─────────────────┬─ ML-KEM-1024 ──────────────┐
@@ -73,7 +71,6 @@ ciphertext     │ ct  14421 B  [0–14420]  │ ct  1568 B  [14421–15988]  �
 shared secret  │ ss  32 B  [0–31]        │ ss  32 B  [32–63]          │ = 64 B
 secret key *   │ dk  32 B  [0–31]        │ dk  3168 B  [32–3199]      │ = 3200 B
                └─────────────────────────┴────────────────────────────┘
-* pqhybrid-defined
 
 HQCKEM192MLKEM768X25519
                ┌─ HQC-3 ───────────────┬─ ML-KEM-768 ──────────────┬─ X25519 ───────────────────────────┐
@@ -82,7 +79,6 @@ ciphertext     │ ct  8978 B  [0–8977]  │ ct  1088 B  [8978–10065]  │ e
 shared secret  │ ss  32 B  [0–31]      │ ss  32 B  [32–63]         │ ss  32 B  [64–95]                  │ = 96 B
 secret key *   │ dk  32 B  [0–31]      │ dk  2400 B  [32–2431]     │ sk  32 B  [2432–2463]              │ = 2464 B
                └───────────────────────┴───────────────────────────┴────────────────────────────────────┘
-* pqhybrid-defined
 
 HQCKEM256MLKEM1024X448
                ┌─ HQC-5 ─────────────────┬─ ML-KEM-1024 ──────────────┬─ X448 ─────────────────────────────┐
@@ -93,6 +89,7 @@ secret key *   │ dk  32 B  [0–31]        │ dk  3168 B  [32–3199]      �
                └─────────────────────────┴────────────────────────────┴────────────────────────────────────┘
 * pqhybrid-defined
 ```
+<!-- END GENERATED LAYOUTS -->
 
 The standalone groups (HQCKEM128, HQCKEM192, HQCKEM256) have the single HQC column.
 

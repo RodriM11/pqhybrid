@@ -158,7 +158,8 @@ pqhybrid/
 │   │           └── openssl/  hkdf_openssl.c  kmac_openssl.c
 │   ├── kem/
 │   │   ├── kem.c                                                     PQH_KEM_* implementation
-│   │   ├── kem_table.c                                               generated: templates of the enabled algorithms
+│   │   ├── kem_table.c                                               generated: templates and layouts of the enabled algorithms
+│   │   ├── kem_layout.{h,c}                                          byte layouts of the algorithms (§19.1)
 │   │   ├── lamps_composite_kem/                                      draft-ietf-lamps-pq-composite-kem-24
 │   │   │   ├── construction.def                                      slots, parameters, spec algorithm table (§12.2)
 │   │   │   ├── lamps_composite_kem.{h,c}
@@ -420,6 +421,7 @@ There is no generic construction interface: each construction's parameter type h
 | Size rules | `PQH_<CONSTRUCTION>_PK_LEN`, `_SK_LEN`, `_CT_LEN`, `_SS_LEN` or `_SIG_LEN`, taking the component IDs of the slots in declaration order (`NONE` for an empty optional slot) |
 | Slot checks | `PQH_<CONSTRUCTION>_CHECK`, same arguments, expanding to `_Static_assert`s |
 | Context strings | `PQH_<CONSTRUCTION>_CTX_STR_MAX` (signatures; 0 if unsupported) |
+| Byte layout | `pqh_<construction>_layout(params, value, layout)` (KEMs): the parts of each value in wire order, each with its component, content and length (`src/kem/kem_layout.h`). The construction documents draw it (§19.1), and `test_kem_algs` checks it against the specs' tables. Signature constructions add the same with the first of them |
 
 The construction's own `CMakeLists.txt` adds its sources; it is included only when one of its algorithms is enabled.
 
@@ -1064,7 +1066,7 @@ The generator writes code for every algorithm listed in `algorithms.yml`; CMake 
 
 - `src/common/components/comp_ids.{h,c}`, `component_kem_table.c`, `component_sig_table.c`
 - `src/{kem,sig}/<construction>/<variant>/variant.c`; variant files of algorithms no longer listed are removed (`--check` reports them)
-- `src/kem/kem_table.c` and `src/sig/sig_table.c`, the template tables; public headers have no generated content
+- `src/kem/kem_table.c` and `src/sig/sig_table.c`, the template tables (`kem_table.c` also lists each KEM's layout function, generated in its `variant.c`); public headers have no generated content
 - `cmake/alg_support_generated.cmake`: the list of algorithms (CMake names `KEM_<construction>_<variant>`, `SIG_…`, giving the options `PQH_ENABLE_KEM_<…>`), and per algorithm its construction, source and components
 - test registration lists
 
@@ -1238,7 +1240,7 @@ Every construction has a document `docs/constructions/<type>/<construction>.md` 
 | Specification | Document and pinned version, status (RFC, WG draft, individual draft), link |
 | Overview | What the construction combines and for which use (e.g. TLS 1.3 key share, X.509 composite keys) |
 | Slots | Components it combines, with type, role and required capabilities |
-| Encodings | For each value (public key, secret key, ciphertext or signature, shared secret): a byte-layout table with offset, length and content of each part; the encoding of each component part with a reference to its standard; how variable-length parts are delimited; the wire-order rule; whether each encoding is spec-defined or **pqhybrid-defined** |
+| Encodings | A byte-layout diagram per algorithm (generated, below): one column per component in wire order, one row per value, each part with its content, length and byte range, and each row's total, with the **pqhybrid-defined** values marked. Then, hand-written: the encoding of each component part with a reference to its standard; how variable-length parts are delimited; any fixed framing; the wire-order rule; how the components are combined |
 | Input validation | Checks performed on each input (lengths, point validation, all-zero shared secrets, …) and the behaviour on failure (error, implicit rejection) |
 | Encoding capacities | External formats the encodings correspond to (e.g. TLS key shares, the payload of X.509 SubjectPublicKeyInfo), which are supported in this version, and which are not (DER/PEM, seed/expanded conversion) |
 | Combiner | Exact derivation of the shared secret or message representative (formula) |
@@ -1249,7 +1251,7 @@ Every construction has a document `docs/constructions/<type>/<construction>.md` 
 | Testing | Vector sources, negative tests, experimental status |
 | Algorithms | Generated table of the algorithms shipped by this build of the source tree: name, components, sizes, standard or defined |
 
-The **Algorithms** section sits between generated-content markers and is filled by `pqh_info --markdown`; everything else is hand-written.
+Two parts sit between generated-content markers: the **Algorithms** section, filled from `pqh_info --construction <name>`, and the byte-layout diagrams in **Encodings**, which `scripts/check_constructions.py` draws from `pqh_info --layouts <name>`, the parts each construction reports through `pqh_<construction>_layout()` (§6.1). A new algorithm in `algorithms.yml` therefore gets its row and its diagram by running the check with `--fix`. Everything else is hand-written.
 
 ### 19.2 Catalogue
 
@@ -1278,7 +1280,7 @@ The **Algorithms** section sits between generated-content markers and is filled 
 
 CI fails if:
 
-- a construction folder has no construction document, or the document lacks a section of the template (`scripts/check_constructions.py`, which also checks and with `--fix` rewrites the generated Algorithms sections from `pqh_info --construction <name>`);
+- a construction folder has no construction document, or the document lacks a section of the template (`scripts/check_constructions.py`, which also checks and with `--fix` rewrites the generated parts: the Algorithms sections, from `pqh_info --construction <name>`, and the KEM byte-layout diagrams, from `pqh_info --layouts <name>`);
 - the generated sections of construction documents, `docs/ALGORITHMS.md` or `docs/BACKENDS.md` differ from what the current tree produces;
 - a backend has no notes section in `docs/BACKENDS.md`.
 

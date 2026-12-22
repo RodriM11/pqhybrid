@@ -49,3 +49,12 @@ PQH_STATUS pqh_tls_hqckem_03_decaps(const PQH_TLS_HQCKEM_03_PARAMS *p, uint8_t *
 
     return pqh_kem_concat_decaps(comp, n, ss, ct, sk);
 }
+
+/* Layout (header). */
+void pqh_tls_hqckem_03_layout(const PQH_TLS_HQCKEM_03_PARAMS *p, PQH_KEM_VALUE value,
+                              PQH_KEM_LAYOUT *out) {
+    PQH_KEM_COMP_ID comp[PQH_KEM_CONCAT_MAX];
+    size_t n = wire_order(p, comp);
+
+    pqh_kem_concat_layout(comp, n, value, out);
+}

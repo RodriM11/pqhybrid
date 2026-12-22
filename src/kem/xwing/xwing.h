@@ -73,4 +73,15 @@ PQH_INTERNAL PQH_STATUS pqh_xwing_encaps(const PQH_XWING_PARAMS *p, uint8_t *ct,
 PQH_INTERNAL PQH_STATUS pqh_xwing_decaps(const PQH_XWING_PARAMS *p, uint8_t *ss, const uint8_t *ct,
                                          const uint8_t *sk);
 
+/**
+ * Describes one value of the algorithm (kem_layout.h): the public key and ciphertext per component;
+ * the seed and the shared secret whole.
+ *
+ * @param p the algorithm's components
+ * @param value the value
+ * @param[out] out its layout
+ */
+PQH_INTERNAL void pqh_xwing_layout(const PQH_XWING_PARAMS *p, PQH_KEM_VALUE value,
+                                   PQH_KEM_LAYOUT *out);
+
 #endif /* PQH_XWING_H */

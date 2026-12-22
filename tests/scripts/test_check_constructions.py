@@ -19,6 +19,11 @@ TEMPLATE = """# T
 
 ## Specification
 
+## Encodings
+
+<!-- BEGIN GENERATED LAYOUTS -->
+<!-- END GENERATED LAYOUTS -->
+
 ## Testing
 
 ## Algorithms
@@ -26,6 +31,25 @@ TEMPLATE = """# T
 <!-- BEGIN GENERATED ALGORITHMS -->
 <!-- END GENERATED ALGORITHMS -->
 """
+
+
+# What the fake pqh_info prints for --layouts: a two-component algorithm whose secret key is
+# pqhybrid-defined, and whose shared secret is a single combined part.
+LAYOUT = ("DEMO\tpublic key\t0\tA\tek\t10\n"
+          "DEMO\tpublic key\t0\tB\tpk\t2\n"
+          "DEMO\tshared secret\t0\t-\tss\t4\n"
+          "DEMO\tsecret key\t1\tA\tdk\t3\n"
+          "DEMO\tsecret key\t1\tB\tsk\t2\n")
+
+DIAGRAM = """```text
+DEMO
+               ┌─ A ──────────────┬─ B ───────────────┐
+public key     │ ek  10 B  [0–9]  │ pk  2 B  [10–11]  │ = 12 B
+shared secret  │ ss  4 B  [0–3]                       │ = 4 B
+secret key *   │ dk  3 B  [0–2]   │ sk  2 B  [3–4]    │ = 5 B
+               └──────────────────┴───────────────────┘
+* pqhybrid-defined
+```"""
 
 
 class CheckConstructionsTest(unittest.TestCase):
@@ -43,7 +67,10 @@ class CheckConstructionsTest(unittest.TestCase):
             f.write(TEMPLATE)
         self.info = os.path.join(self.root, "pqh_info")
         with open(self.info, "w") as f:
-            f.write("#!/bin/sh\necho \"| $2 | table |\"\n")
+            f.write("#!/bin/sh\n"
+                    "if [ \"$1\" = --layouts ]; then printf '%s' \"$LAYOUT\"; "
+                    "else echo \"| $2 | table |\"; fi\n")
+        os.environ["LAYOUT"] = LAYOUT
         os.chmod(self.info, os.stat(self.info).st_mode | stat.S_IEXEC)
 
     def tearDown(self):
@@ -84,7 +111,20 @@ class CheckConstructionsTest(unittest.TestCase):
         self.assertEqual(cc.check(self.root, self.info, True), [])
         self.assertEqual(cc.check(self.root, self.info, False), [])
         with open(os.path.join(self.root, "docs", "constructions", "kem", "demo.md")) as f:
-            self.assertIn("| demo | table |", f.read())
+            text = f.read()
+        self.assertIn("| demo | table |", text)
+        self.assertIn("DEMO\n", text)
+
+    def test_layout_markers_required_for_kem(self):
+        """A KEM construction's document must have the layout markers."""
+        self.write("demo.md", TEMPLATE.replace("<!-- BEGIN GENERATED LAYOUTS -->\n", ""))
+        self.assertIn("byte layouts markers", cc.check(self.root, None, False)[0])
+
+    def test_layout_diagram(self):
+        """One column per component, one row per value, ranges and totals; a whole part spans
+        the columns; pqhybrid-defined values are marked."""
+        self.assertEqual(cc.layouts_section(LAYOUT), DIAGRAM)
+        self.assertEqual(cc.layouts_section(None), cc.NO_ALGORITHM)
 
 
 if __name__ == "__main__":

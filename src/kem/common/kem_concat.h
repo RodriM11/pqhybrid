@@ -9,6 +9,7 @@
 #define PQH_KEM_CONCAT_H
 
 #include "../../common/component_kem/component_kem.h"
+#include "../kem_layout.h"
 
 /* Largest number of components of a concatenation KEM (tls_hqckem_03 has three). */
 #define PQH_KEM_CONCAT_MAX 3
@@ -55,5 +56,18 @@ PQH_INTERNAL PQH_STATUS pqh_kem_concat_encaps(const PQH_KEM_COMP_ID *comp, size_
  */
 PQH_INTERNAL PQH_STATUS pqh_kem_concat_decaps(const PQH_KEM_COMP_ID *comp, size_t n, uint8_t *ss,
                                               const uint8_t *ct, const uint8_t *sk);
+
+/**
+ * Describes one value of a concatenation KEM: one part per component, in wire order, named after
+ * the component's family (ML-KEM and HQC: ek, ct, ss, dk; XDH: pk, ephemeral pk, ss, sk; ECDH:
+ * point, ephemeral point, x-coordinate, scalar d). The secret key is marked pqhybrid-defined.
+ *
+ * @param comp the components, in wire order
+ * @param n number of components, at most PQH_KEM_CONCAT_MAX
+ * @param value the value
+ * @param[out] out its layout
+ */
+PQH_INTERNAL void pqh_kem_concat_layout(const PQH_KEM_COMP_ID *comp, size_t n, PQH_KEM_VALUE value,
+                                        PQH_KEM_LAYOUT *out);
 
 #endif /* PQH_KEM_CONCAT_H */

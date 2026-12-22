@@ -24,6 +24,10 @@ static PQH_STATUS decaps(uint8_t *ss, const uint8_t *ct, const uint8_t *sk) {
     return pqh_tls_mlkem_x448_04_decaps(&params, ss, ct, sk);
 }
 
+static void layout(PQH_KEM_VALUE value, PQH_KEM_LAYOUT *out) {
+    pqh_tls_mlkem_x448_04_layout(&params, value, out);
+}
+
 PQH_INTERNAL const PQH_KEM pqh_kem_template_tls_mlkem_x448_04_mlkem1024x448;
 const PQH_KEM pqh_kem_template_tls_mlkem_x448_04_mlkem1024x448 = {
     .method_name = "MLKEM1024X448",
@@ -40,5 +44,8 @@ const PQH_KEM pqh_kem_template_tls_mlkem_x448_04_mlkem1024x448 = {
     .encaps = encaps,
     .decaps = decaps,
 };
+
+PQH_INTERNAL const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_tls_mlkem_x448_04_mlkem1024x448;
+const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_tls_mlkem_x448_04_mlkem1024x448 = {&pqh_kem_template_tls_mlkem_x448_04_mlkem1024x448, layout};
 
 #endif /* PQH_ENABLE_KEM_TLS_MLKEM_X448_04_MLKEM1024X448 */

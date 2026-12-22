@@ -234,3 +234,29 @@ PQH_STATUS pqh_lamps_composite_kem_decaps(const PQH_LAMPS_COMPOSITE_KEM_PARAMS *
     }
     return ret;
 }
+
+/* Layout (header). */
+void pqh_lamps_composite_kem_layout(const PQH_LAMPS_COMPOSITE_KEM_PARAMS *p, PQH_KEM_VALUE value,
+                                    PQH_KEM_LAYOUT *out) {
+    const PQH_KEM_COMP_META *m = pqh_kem_comp_meta(p->pq), *t = pqh_kem_comp_meta(p->classical);
+
+    switch (value) {
+    case PQH_KEM_VALUE_PK:
+        pqh_kem_layout_add(out, p->pq, "mlkemPK", m->pk_len);
+        pqh_kem_layout_add(out, p->classical, "tradPK", t->pk_len);
+        break;
+    case PQH_KEM_VALUE_CT:
+        pqh_kem_layout_add(out, p->pq, "mlkemCT", m->ct_len);
+        pqh_kem_layout_add(out, p->classical, "tradCT", t->ct_len);
+        break;
+    case PQH_KEM_VALUE_SS:
+        pqh_kem_layout_add(out, PQH_KEM_LAYOUT_WHOLE, "ss (SHA3-256 combiner)", 32);
+        break;
+    default:
+        pqh_kem_layout_add(out, p->pq, "mlkemSeed d || z", PQH_LAMPS_COMPOSITE_KEM_SEED_LEN);
+        pqh_kem_layout_add(out, p->classical,
+                           ec_private_der(p->classical) ? "tradSK (ECPrivateKey)" : "tradSK",
+                           trad_sk_len(p->classical));
+        break;
+    }
+}

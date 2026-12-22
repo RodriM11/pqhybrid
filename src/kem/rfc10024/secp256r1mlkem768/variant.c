@@ -24,6 +24,10 @@ static PQH_STATUS decaps(uint8_t *ss, const uint8_t *ct, const uint8_t *sk) {
     return pqh_rfc10024_decaps(&params, ss, ct, sk);
 }
 
+static void layout(PQH_KEM_VALUE value, PQH_KEM_LAYOUT *out) {
+    pqh_rfc10024_layout(&params, value, out);
+}
+
 PQH_INTERNAL const PQH_KEM pqh_kem_template_rfc10024_secp256r1mlkem768;
 const PQH_KEM pqh_kem_template_rfc10024_secp256r1mlkem768 = {
     .method_name = "SecP256r1MLKEM768",
@@ -40,5 +44,8 @@ const PQH_KEM pqh_kem_template_rfc10024_secp256r1mlkem768 = {
     .encaps = encaps,
     .decaps = decaps,
 };
+
+PQH_INTERNAL const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc10024_secp256r1mlkem768;
+const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc10024_secp256r1mlkem768 = {&pqh_kem_template_rfc10024_secp256r1mlkem768, layout};
 
 #endif /* PQH_ENABLE_KEM_RFC10024_SECP256R1MLKEM768 */

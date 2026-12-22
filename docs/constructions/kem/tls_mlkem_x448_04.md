@@ -29,6 +29,7 @@ first, then X448, in every value. The public key and ciphertext are the client's
 key (*) is **pqhybrid-defined**. Each diagram has one column per component, in wire order, and one row per value. Every part shows
 its length and its byte range [first–last] within the value; the total is on the right.
 
+<!-- BEGIN GENERATED LAYOUTS -->
 ```text
 MLKEM1024X448
                ┌─ ML-KEM-1024 ─────────┬─ X448 ───────────────────────────┐
@@ -37,7 +38,6 @@ ciphertext     │ ct  1568 B  [0–1567]  │ ephemeral pk  56 B  [1568–1623]
 shared secret  │ ss  32 B  [0–31]      │ ss  56 B  [32–87]                │ = 88 B
 secret key *   │ dk  3168 B  [0–3167]  │ sk  56 B  [3168–3223]            │ = 3224 B
                └───────────────────────┴──────────────────────────────────┘
-* pqhybrid-defined
 
 MLKEM768X448
                ┌─ ML-KEM-768 ──────────┬─ X448 ───────────────────────────┐
@@ -48,6 +48,7 @@ secret key *   │ dk  2400 B  [0–2399]  │ sk  56 B  [2400–2455]          
                └───────────────────────┴──────────────────────────────────┘
 * pqhybrid-defined
 ```
+<!-- END GENERATED LAYOUTS -->
 
 The components are not mixed: encapsulation runs each component on its column of the public key
 and writes its ciphertext and shared secret into the same column, and decapsulation does the same

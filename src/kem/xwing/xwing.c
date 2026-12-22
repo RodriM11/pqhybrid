@@ -135,3 +135,26 @@ PQH_STATUS pqh_xwing_decaps(const PQH_XWING_PARAMS *p, uint8_t *ss, const uint8_
     }
     return ret;
 }
+
+/* Layout (header). */
+void pqh_xwing_layout(const PQH_XWING_PARAMS *p, PQH_KEM_VALUE value, PQH_KEM_LAYOUT *out) {
+    const PQH_KEM_COMP_META *m = pqh_kem_comp_meta(p->pq), *x = pqh_kem_comp_meta(p->classical);
+
+    switch (value) {
+    case PQH_KEM_VALUE_PK:
+        pqh_kem_layout_add(out, p->pq, "pk_M", m->pk_len);
+        pqh_kem_layout_add(out, p->classical, "pk_X", x->pk_len);
+        break;
+    case PQH_KEM_VALUE_CT:
+        pqh_kem_layout_add(out, p->pq, "ct_M", m->ct_len);
+        pqh_kem_layout_add(out, p->classical, "ct_X", x->ct_len);
+        break;
+    case PQH_KEM_VALUE_SS:
+        pqh_kem_layout_add(out, PQH_KEM_LAYOUT_WHOLE, "ss (SHA3-256 combiner)", 32);
+        break;
+    default:
+        pqh_kem_layout_add(out, PQH_KEM_LAYOUT_WHOLE, "seed (expanded into both component keys)",
+                           PQH_XWING_SEED_LEN);
+        break;
+    }
+}
