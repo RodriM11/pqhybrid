@@ -23,8 +23,13 @@ foreach(_h IN LISTS _headers)
     string(APPEND _src "#include \"${_h}\"\n")
 endforeach()
 string(APPEND _src "#define PQH_MAX2(a, b) ((a) > (b) ? (a) : (b))\n")
+# Each maximum is a chain of enumerators, M_<name>_<i> = max(M_<name>_<i-1>, size of algorithm
+# i), so that each step names its result: nesting PQH_MAX2 directly would duplicate its
+# arguments at every level, and the expression would grow exponentially with the number of
+# algorithms.
 foreach(_m IN LISTS _pqh_max_names)
-    set(_expr_${_m} "0")
+    set(_step_${_m} 0)
+    set(_enum_${_m} "M_${_m}_0 = 0")
 endforeach()
 foreach(_alg IN LISTS PQH_ENABLED_ALGORITHMS)
     string(REGEX MATCH "^(KEM|SIG)_" _type "${_alg}")
@@ -35,8 +40,16 @@ foreach(_alg IN LISTS PQH_ENABLED_ALGORITHMS)
         set(_kinds PK SK SIG)
     endif()
     foreach(_k IN LISTS _kinds)
-        set(_expr_${_type}_${_k} "PQH_MAX2(${_expr_${_type}_${_k}}, ${PQH_ALG_${_k}_LEN_${_alg}})")
+        set(_m ${_type}_${_k})
+        math(EXPR _next "${_step_${_m}} + 1")
+        string(APPEND _enum_${_m}
+               ",\n    M_${_m}_${_next} = PQH_MAX2(M_${_m}_${_step_${_m}}, ${PQH_ALG_${_k}_LEN_${_alg}})")
+        set(_step_${_m} ${_next})
     endforeach()
+endforeach()
+foreach(_m IN LISTS _pqh_max_names)
+    string(APPEND _src "enum {\n    ${_enum_${_m}}\n};\n")
+    set(_expr_${_m} "M_${_m}_${_step_${_m}}")
 endforeach()
 # Each value as 8 decimal digits in a constant string.
 string(APPEND _src "#define PQH_D(v, p) (char)('0' + ((v) / p) % 10)\n")
