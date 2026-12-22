@@ -236,41 +236,9 @@ void pqh_openssl_reject(const char *function, const char *what) {
 
 /* --- keys ---------------------------------------------------------------------------------- */
 
-/* Orders n of the NIST curves (FIPS 186-5 / SP 800-186), big-endian. */
-static const uint8_t order_p256[32] = {
-    0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-    0xbc, 0xe6, 0xfa, 0xad, 0xa7, 0x17, 0x9e, 0x84, 0xf3, 0xb9, 0xca, 0xc2, 0xfc, 0x63, 0x25, 0x51,
-};
-
-static const uint8_t order_p384[48] = {
-    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xc7, 0x63, 0x4d, 0x81, 0xf4, 0x37, 0x2d, 0xdf,
-    0x58, 0x1a, 0x0d, 0xb2, 0x48, 0xb0, 0xa7, 0x7a, 0xec, 0xec, 0x19, 0x6a, 0xcc, 0xc5, 0x29, 0x73,
-};
-
-const PQH_OSSL_CURVE pqh_openssl_curve_p256 = {"P-256", NID_X9_62_prime256v1, 32, order_p256};
-const PQH_OSSL_CURVE pqh_openssl_curve_p384 = {"P-384", NID_secp384r1, 48, order_p384};
-
-/**
- * Whether 0 < d < n, in constant time in d: one pass computes the borrow of d - n and the OR of
- * d's bytes.
- *
- * @param d big-endian scalar (secret)
- * @param n big-endian group order
- * @param len length of both
- * @return 1 if d is in [1, n-1], 0 otherwise.
- */
-static int scalar_in_range(const uint8_t *d, const uint8_t *n, size_t len) {
-    unsigned int borrow = 0, nonzero = 0;
-
-    for (size_t i = len; i-- > 0;) {
-        unsigned int diff = (unsigned int)d[i] - (unsigned int)n[i] - borrow;
-        borrow = (diff >> 8) & 1u;
-        nonzero |= d[i];
-    }
-    /* borrow = 1 exactly when d < n */
-    return (int)(borrow & (((nonzero | (0u - nonzero)) >> 8) & 1u));
-}
+const PQH_OSSL_CURVE pqh_openssl_curve_p256 = {"P-256", NID_X9_62_prime256v1, 32,
+                                               pqh_ec_order_p256};
+const PQH_OSSL_CURVE pqh_openssl_curve_p384 = {"P-384", NID_secp384r1, 48, pqh_ec_order_p384};
 
 /**
  * Copies a big-endian integer into native byte order, the representation of OSSL_PARAM
@@ -339,7 +307,7 @@ EVP_PKEY *pqh_openssl_ec_private(const PQH_OSSL_CURVE *curve, const uint8_t *sk)
     OSSL_PARAM p;
     EVP_PKEY *pkey;
 
-    if (!scalar_in_range(sk, curve->order, curve->len)) {
+    if (!pqh_ec_scalar_in_range(sk, curve->order, curve->len)) {
         return NULL;
     }
     be_to_native(native, sk, curve->len);
@@ -410,7 +378,7 @@ PQH_STATUS pqh_openssl_ec_comp_pk_from_sk(const void *h, uint8_t *pk, const uint
     PQH_STATUS ret = PQH_ERROR;
 
     pqh_openssl_err_mark();
-    if (!scalar_in_range(sk, curve->order, curve->len)) {
+    if (!pqh_ec_scalar_in_range(sk, curve->order, curve->len)) {
         return PQH_OPENSSL_FAIL("EC public key computation");
     }
     group = EC_GROUP_new_by_curve_name_ex(libctx, NULL, curve->nid);
