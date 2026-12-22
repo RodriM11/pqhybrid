@@ -21,8 +21,8 @@ Each role is served by exactly one backend, selected at configure time; the back
 | ECDH-P256 | — | yes (PK_FROM_SK) |
 | ECDH-P384 | — | yes (PK_FROM_SK) |
 | Ed25519 | — | yes (PK_FROM_SK) |
-| ECDSA-P256-SHA256 | — | yes |
-| ECDSA-P384-SHA384 | — | yes |
+| ECDSA-P256-SHA256 | — | yes (PK_FROM_SK) |
+| ECDSA-P384-SHA384 | — | yes (PK_FROM_SK) |
 
 ## PQ role
 
@@ -148,7 +148,8 @@ Minimum version: 3.5.0.
   a rejected peer key is logged at DEBUG, an unusable own key at ERROR. ML-DSA signing is
   hedged.
 - **Public key of a private key** (`PK_FROM_SK`). X25519, X448 and Ed25519: the raw private key
-  is imported and OpenSSL returns its public key. ECDH: Q = d·G with `EC_POINT_mul()` and a
+  is imported and OpenSSL returns its public key. ECDH and ECDSA, which share one
+  implementation of their EC key operations: Q = d·G with `EC_POINT_mul()` and a
   constant-time scalar, since importing an EC private key with `EVP_PKEY_fromdata()` does not
   compute the public key.
 - **Validation.** EC public keys and ciphertexts must be uncompressed SEC1 points on the curve;

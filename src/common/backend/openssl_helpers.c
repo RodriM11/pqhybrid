@@ -383,6 +383,30 @@ end:
     return ret;
 }
 
+/* Component entry: EC key generation (header). */
+PQH_STATUS pqh_openssl_ec_comp_keypair(const void *h, uint8_t *pk, uint8_t *sk) {
+    const PQH_OSSL_EC_COMP *ec = h;
+
+    pqh_openssl_err_mark();
+    if (pqh_openssl_ec_keygen(ec->curve, pk, sk, NULL) != PQH_SUCCESS) {
+        return PQH_OPENSSL_FAIL("EC key generation");
+    }
+    pqh_openssl_err_pop();
+    return PQH_SUCCESS;
+}
+
+/* Component entry: public key of a private scalar (header). */
+PQH_STATUS pqh_openssl_ec_comp_pk_from_sk(const void *h, uint8_t *pk, const uint8_t *sk) {
+    const PQH_OSSL_EC_COMP *ec = h;
+
+    pqh_openssl_err_mark();
+    if (pqh_openssl_ec_public_from_private(ec->curve, sk, pk) != PQH_SUCCESS) {
+        return PQH_OPENSSL_FAIL("EC public key computation");
+    }
+    pqh_openssl_err_pop();
+    return PQH_SUCCESS;
+}
+
 /* Generates an EC key pair and exports it in pqhybrid's encodings (header). */
 PQH_STATUS pqh_openssl_ec_keygen(const PQH_OSSL_CURVE *curve, uint8_t *pk, uint8_t *sk,
                                  EVP_PKEY **pkey_out) {

@@ -66,10 +66,11 @@ PQH_SIG_COMPONENT(SLH_DSA_SHAKE_192F,  "SLH-DSA-SHAKE-192f",  PQ,   SLHDSA, 48, 
 PQH_SIG_COMPONENT(SLH_DSA_SHAKE_256S,  "SLH-DSA-SHAKE-256s",  PQ,   SLHDSA, 64, 128, 29792,  29792,  96, SEED_KEYGEN | CTX_STR)
 PQH_SIG_COMPONENT(SLH_DSA_SHAKE_256F,  "SLH-DSA-SHAKE-256f",  PQ,   SLHDSA, 64, 128, 49856,  49856,  96, SEED_KEYGEN | CTX_STR)
 
-/* Classical signatures. Ed25519 (RFC 8032, pure): raw public key and private key, raw signature;
- * the public key is computable from the private key (PK_FROM_SK, RFC 8032, section 5.1.5). ECDSA: SEC1 uncompressed public key, fixed-length big-endian private
- * scalar, DER signature (8 bytes minimum: one-byte r and s). */
+/* Classical signatures. Ed25519 (RFC 8032, pure): raw public key and private key, raw signature.
+ * ECDSA: the EC key pairs of ECDH (SEC1 uncompressed public key, fixed-length big-endian private
+ * scalar), DER signature (8 bytes minimum: one-byte r and s). Both compute the public key of a
+ * private key (PK_FROM_SK: RFC 8032, section 5.1.5; Q = d * G, SEC 1, section 3.2.1). */
 /*                ID                 name                 role       family pk  sk  sig_min sig_max seed flags */
 PQH_SIG_COMPONENT(ED25519,           "Ed25519",           CLASSICAL, EDDSA, 32, 32, 64,     64,     0,   PK_FROM_SK)
-PQH_SIG_COMPONENT(ECDSA_P256_SHA256, "ECDSA-P256-SHA256", CLASSICAL, ECDSA, 65, 32, 8,      72,     0,   VARLEN_SIG)
-PQH_SIG_COMPONENT(ECDSA_P384_SHA384, "ECDSA-P384-SHA384", CLASSICAL, ECDSA, 97, 48, 8,      104,    0,   VARLEN_SIG)
+PQH_SIG_COMPONENT(ECDSA_P256_SHA256, "ECDSA-P256-SHA256", CLASSICAL, ECDSA, 65, 32, 8,      72,     0,   VARLEN_SIG | PK_FROM_SK)
+PQH_SIG_COMPONENT(ECDSA_P384_SHA384, "ECDSA-P384-SHA384", CLASSICAL, ECDSA, 97, 48, 8,      104,    0,   VARLEN_SIG | PK_FROM_SK)
