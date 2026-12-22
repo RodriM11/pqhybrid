@@ -68,7 +68,7 @@ PQH_STATUS pqh_random_scalar_select(PQH_KEM_COMP_ID id, pqh_random_scalar_source
         }
         /* XDH: every block is a valid private key. ECDH: 1 <= block < n. */
         if (order == NULL || pqh_ec_scalar_in_range(sk, order, len)) {
-            ret = pqh_comp_kem_pk_from_sk(id, pk, sk);
+            ret = pk != NULL ? pqh_comp_kem_pk_from_sk(id, pk, sk) : PQH_SUCCESS;
             break;
         }
     }

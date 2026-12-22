@@ -57,7 +57,7 @@ static PQH_STATUS expand(const PQH_CFRG_HYBRID_KEMS_12_PARAMS *p, const uint8_t 
  *
  * @param p the algorithm's components and parameters
  * @param[out] sk private key, the classical component's sk_len bytes; cleansed on failure
- * @param[out] pk public key, the classical component's pk_len bytes
+ * @param[out] pk public key, the classical component's pk_len bytes; NULL to draw only sk
  * @return PQH_SUCCESS, or PQH_ERROR if the randomness source or RandomScalar fails.
  */
 static PQH_STATUS random_group_key(const PQH_CFRG_HYBRID_KEMS_12_PARAMS *p, uint8_t *sk,
@@ -184,13 +184,13 @@ PQH_STATUS pqh_cfrg_hybrid_kems_12_encaps(const PQH_CFRG_HYBRID_KEMS_12_PARAMS *
         sk_e[PQH_CFRG_HYBRID_KEMS_12_T_SK_MAX];
     PQH_STATUS ret = pqh_comp_kem_encaps(p->pq, ct, ss_pq, pk);
 
-    /* prepareEncapsG: sk_E = RandomScalar(random(Nseed)), ct_T = g^sk_E, ss_T from ek_T^sk_E. The
-     * component's decapsulation computes ss_T, validating ek_T as it would a ciphertext. */
+    /* prepareEncapsG: sk_E = RandomScalar(random(Nseed)), then the classical component's
+     * encapsulation with sk_E as its randomness: ct_T = g^sk_E, ss_T from ek_T^sk_E. */
     if (ret == PQH_SUCCESS) {
-        ret = random_group_key(p, sk_e, ct + m->ct_len);
+        ret = random_group_key(p, sk_e, NULL);
     }
     if (ret == PQH_SUCCESS) {
-        ret = pqh_comp_kem_decaps(p->classical, ss_t, pk + m->pk_len, sk_e);
+        ret = pqh_comp_kem_encaps_derand(p->classical, ct + m->ct_len, ss_t, pk + m->pk_len, sk_e);
     }
     if (ret == PQH_SUCCESS) {
         ret = combine(p, ss, ss_pq, ss_t, ct, pk, pk + m->pk_len);

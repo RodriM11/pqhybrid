@@ -77,6 +77,8 @@ typedef struct {
     _Static_assert((PQH_COMP_FAMILY_##classical == PQH_FAMILY_XDH ||                               \
                     PQH_COMP_FAMILY_##classical == PQH_FAMILY_ECDH) &&                             \
                        (PQH_COMP_FLAGS_##classical & PQH_COMP_F_PK_FROM_SK) &&                     \
+                       (PQH_COMP_FLAGS_##classical & PQH_COMP_F_ENCAPS_DERAND) &&                  \
+                       PQH_COMP_COINS_LEN_##classical == PQH_COMP_SK_LEN_##classical &&            \
                        PQH_COMP_SS_LEN_##classical >= 32 &&                                        \
                        PQH_COMP_PK_LEN_##classical <= PQH_CFRG_HYBRID_KEMS_12_T_PK_MAX &&          \
                        PQH_COMP_SK_LEN_##classical <= PQH_CFRG_HYBRID_KEMS_12_T_SK_MAX,            \
@@ -116,8 +118,8 @@ PQH_INTERNAL PQH_STATUS pqh_cfrg_hybrid_kems_12_derive_key_pair(
 
 /**
  * Encapsulates (Encaps): the PQ component's encapsulation, and for the group an ephemeral
- * sk_E = RandomScalar(random(32)) with ct_T = sk_E·G and ss_T = sk_E·ek_T (prepareEncapsG); then
- * the combiner.
+ * sk_E = RandomScalar(random(32)), and the classical component's encaps_derand with sk_E as its
+ * coins: ct_T = sk_E·G and ss_T = sk_E·ek_T (prepareEncapsG); then the combiner.
  *
  * @param p the algorithm's components and parameters
  * @param[out] ct ciphertext, PQH_CFRG_HYBRID_KEMS_12_CT_LEN bytes

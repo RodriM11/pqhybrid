@@ -9,8 +9,8 @@
  *   ECDH: the private key is the first Nsk-byte block of the stream, read big-endian, in
  *         [1, n-1] (P-256: 32 bytes, P-384: 48), at most PQH_RANDOM_SCALAR_MAX_BLOCKS blocks.
  *
- * The public key is computed from the private key by the component (pk_from_sk). Internal; not
- * installed. */
+ * The public key, when asked for, is computed from the private key by the component (pk_from_sk).
+ * Internal; not installed. */
 
 #ifndef PQH_RANDOM_SCALAR_H
 #define PQH_RANDOM_SCALAR_H
@@ -32,7 +32,7 @@ typedef PQH_STATUS (*pqh_random_scalar_source)(void *state, uint8_t *out, size_t
  * @param id the component: X25519, X448, ECDH-P256 or ECDH-P384
  * @param seed seed, PQH_RANDOM_SCALAR_SEED_LEN bytes
  * @param[out] sk private key, the component's sk_len bytes; cleansed on failure
- * @param[out] pk public key, the component's pk_len bytes
+ * @param[out] pk public key, the component's pk_len bytes; NULL to compute only sk
  * @return PQH_SUCCESS; PQH_ERR_UNSUPPORTED for another component; PQH_ERROR if no valid ECDH
  *         scalar is found within PQH_RANDOM_SCALAR_MAX_BLOCKS blocks, or if SHAKE256 or the
  *         component fails.
@@ -49,7 +49,7 @@ PQH_INTERNAL PQH_STATUS pqh_random_scalar(PQH_KEM_COMP_ID id, const uint8_t *see
  * @param source the source of blocks
  * @param state its state
  * @param[out] sk private key, the component's sk_len bytes; cleansed on failure
- * @param[out] pk public key, the component's pk_len bytes
+ * @param[out] pk public key, the component's pk_len bytes; NULL to compute only sk
  * @return As pqh_random_scalar().
  */
 PQH_INTERNAL PQH_STATUS pqh_random_scalar_select(PQH_KEM_COMP_ID id,

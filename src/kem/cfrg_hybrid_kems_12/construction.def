@@ -11,7 +11,7 @@ PQH_CONSTRUCTION(cfrg_hybrid_kems_12, KEM, "draft-irtf-cfrg-hybrid-kems", "12", 
 
 /*       name       type role       family required flags  presence */
 PQH_SLOT(pq,        KEM, PQ,        ANY,   0,              REQUIRED)
-PQH_SLOT(classical, KEM, CLASSICAL, ANY,   PK_FROM_SK,     REQUIRED)
+PQH_SLOT(classical, KEM, CLASSICAL, ANY,   PK_FROM_SK | ENCAPS_DERAND, REQUIRED)
 
 /*        name        type    values or attributes */
 PQH_PARAM(label,      BYTES,  SUFFIX_FREE)
