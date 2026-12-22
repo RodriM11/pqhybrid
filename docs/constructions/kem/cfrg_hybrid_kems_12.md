@@ -177,8 +177,27 @@ x-coordinate.
 
 ## Combiner
 
-With the seed format, the seed is expanded into both component keys (expandDecapsKeyG, section
-5.1.1). PRG is SHAKE256, and RandomScalar is defined by pqhybrid (see Deviations):
+### PRG and KDF
+
+The draft fixes neither (sections 4.3 and 4.4). pqhybrid uses SHA-3 for both, as X-Wing does:
+
+- **PRG: SHAKE256**, with 96 bytes of output (PRG.Nout = KEM_PQ.Nseed + Group_T.Nseed = 64 + 32).
+  The draft requires a secure pseudorandom generator and names XOFs such as SHAKE256 (sections 4.3
+  and 6.1.6).
+- **KDF: SHA3-256**, with 32 bytes of output (KDF.Nout = KEM_H.Nss = min(32, Group_T.Nss) = 32).
+  The draft requires a KDF indifferentiable from a random oracle and collision resistant (section
+  6.1.5). Sponge-based SHA-3 is indifferentiable, to 256 bits for SHA3-256 (capacity 512 bits).
+  Every input has a fixed length within an algorithm except the label, which comes last, so the
+  labels being suffix-free keeps the inputs of different algorithms apart (section 6.5.1).
+- **Security level.** The draft says the KDF SHOULD be at least as strong as the strongest
+  component (section 6.1.5). SHA3-256 gives 256-bit preimage resistance, enough for the level-5
+  algorithms. Its collision resistance, like that of any 32-byte output, is 128 bits, which bounds
+  the binding properties of every algorithm here at 128 bits. A higher bound would need a longer
+  shared secret than the draft's Nss.
+
+### Key generation
+
+Seed format: the seed is expanded into both component keys (expandDecapsKeyG, section 5.1.1):
 
 ```text
 seed (64 B) ─► SHAKE256(seed, 96) ─┬─ [0–63]   seed_PQ ─► KEM_PQ.DeriveKeyPair(seed_PQ) ─► ek_PQ, dk_PQ
@@ -186,7 +205,11 @@ seed (64 B) ─► SHAKE256(seed, 96) ─┬─ [0–63]   seed_PQ ─► KEM_PQ
                                                           ek_T = pk_from_sk(dk_T)
 ```
 
-RandomScalar(seed_T) reads Nsk-byte blocks from
+Expanded format: the PQ key pair comes from the PQ component's key generation (HQC has no
+derivation from a given seed, see Encodings), and the group key pair from
+RandomScalar(random(32)), as in the seed format but with a fresh seed_T.
+
+RandomScalar(seed_T) is defined by pqhybrid (see Deviations). It reads Nsk-byte blocks from
 SHAKE256("pqhybrid:RandomScalar:" ‖ component name ‖ seed_T), where the component name is
 `X25519`, `X448`, `ECDH-P256` or `ECDH-P384`, and Nsk is 32, 56, 32 or 48:
 
@@ -195,15 +218,19 @@ SHAKE256("pqhybrid:RandomScalar:" ‖ component name ‖ seed_T), where the comp
   blocks out of range the derivation fails (`PQH_ERROR`). For both curves that happens with
   probability below 2^-8000.
 
-Encapsulation and decapsulation (sections 5.3 and 5.5):
+### Encapsulation and decapsulation
+
+As in sections 5.1.1 (prepareEncapsG), 5.3 and 5.5:
 
 ```text
 encapsulation:  (ss_PQ, ct_PQ) = KEM_PQ.Encaps(ek_PQ)
-                ct_T = e·G,  ss_T = e·ek_T          e: fresh ephemeral private key
+                sk_E = RandomScalar(random(32)),  ct_T = sk_E·G,  ss_T = sk_E·ek_T
 decapsulation:  ss_PQ = KEM_PQ.Decaps(dk_PQ, ct_PQ)
                 ss_T = dk_T·ct_T
 ```
 
+ss_T is computed by the classical component's decapsulation with sk_E as the private key and
+ek_T as the peer value, so ek_T is validated as a ciphertext would be (see Input validation).
 The shared secret is SHA3-256 over the combiner's inputs, in this order:
 
 ```text
@@ -216,10 +243,6 @@ ek_PQ    PQ encapsulation key            ✓              –
 ek_T     group public key                ✓              ✓
 label    "pqhybrid:cfrg-hybrid-kems-12:" ‖ algorithm name
 ```
-
-The ephemeral key comes from the classical component's own key generation (OpenSSL), not from
-RandomScalar over a random seed (section 5.1.1, prepareEncapsG). Both give a uniformly random
-private key, so the ciphertexts are distributed the same.
 
 ## Per-algorithm parameters
 
@@ -237,7 +260,7 @@ ECDH-P384, in that order), `label`, `combiner` and `key_format`. `scripts/genera
 label that is a suffix of another algorithm's label of the construction, or that has one as a
 suffix (section 6.5.1), and a `combiner` or `key_format` the PQ component's flags do not allow.
 Defined algorithms have `standard = 0`. A new group needs a RandomScalar definition in
-`src/kem/common/random_scalar.c` first.
+`src/kem/cfrg_hybrid_kems_12/random_scalar.c` first.
 
 ## Input validation
 

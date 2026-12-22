@@ -123,7 +123,8 @@ pqhybrid/
 │   │   │   └── rand_openssl.c                                        OpenSSL DRBG (pqhybrid library context)
 │   │   ├── components/
 │   │   │   ├── components.def                                        component catalogue (hand-written, §7.1)
-│   │   │   └── comp_ids.{h,c}                                        component IDs and metadata (generated from components.def)
+│   │   │   ├── comp_ids.{h,c}                                        component IDs and metadata (generated from components.def)
+│   │   │   └── ec_scalar.{h,c}                                       P-256/P-384 group orders and private-scalar range check
 │   │   ├── backend/
 │   │   │   ├── openssl.def                                           what the OpenSSL backend provides, per role (§9.2)
 │   │   │   ├── openssl_helpers.{h,c}                                 library context, prefetched algorithms, EVP_PKEY <-> bytes
@@ -170,6 +171,11 @@ pqhybrid/
 │   │   │   ├── construction.def
 │   │   │   ├── xwing.{h,c}
 │   │   │   └── x_wing/
+│   │   ├── cfrg_hybrid_kems_12/                                      draft-irtf-cfrg-hybrid-kems-12
+│   │   │   ├── construction.def
+│   │   │   ├── cfrg_hybrid_kems_12.{h,c}
+│   │   │   ├── random_scalar.{h,c}                                   RandomScalar of the construction's groups
+│   │   │   └── mlkem768_x25519_ug/  …
 │   │   ├── common/
 │   │   │   └── kem_concat.{h,c}                                      concatenation helper shared by the TLS constructions
 │   │   ├── key_combiners/                                            optional KDF combiners for raw-secret algorithms (§6.4)
