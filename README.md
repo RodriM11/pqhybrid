@@ -14,7 +14,8 @@ composite, X-Wing, the TLS hybrid groups, …).
 
 **Status:** early development. The component layer, the OpenSSL and liboqs backends and the
 hybrid KEMs are in place: LAMPS composite ML-KEM, X-Wing, RFC 10024, ML-KEM/X448 and HQC-KEM for
-TLS 1.3, with key combiners for the raw-secret ones (see [docs/ALGORITHMS.md](docs/ALGORITHMS.md)).
+TLS 1.3, with key combiners for the raw-secret ones, and the generic CFRG hybrid KEMs (UG and CG)
+over ML-KEM or HQC with X25519, X448, P-256 or P-384 (see [docs/ALGORITHMS.md](docs/ALGORITHMS.md)).
 Hybrid signatures are next (see [docs/DESIGN.md](docs/DESIGN.md), section 21.2).
 
 ## Documentation

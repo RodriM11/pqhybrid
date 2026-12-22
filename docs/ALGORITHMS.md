@@ -26,6 +26,22 @@ Hybrid algorithms shipped by pqhybrid 0.1.0. Sizes are in bytes.
 | HQCKEM256MLKEM1024 | [tls_hqckem_03](constructions/kem/tls_hqckem_03.md) | draft-preussmattsson-tls-hqckem (03) | yes | 8805 | 3200 | 15989 | 64 | yes |
 | HQCKEM192MLKEM768X25519 | [tls_hqckem_03](constructions/kem/tls_hqckem_03.md) | draft-preussmattsson-tls-hqckem (03) | yes | 5730 | 2464 | 10098 | 96 | yes |
 | HQCKEM256MLKEM1024X448 | [tls_hqckem_03](constructions/kem/tls_hqckem_03.md) | draft-preussmattsson-tls-hqckem (03) | yes | 8861 | 3256 | 16045 | 120 | yes |
+| MLKEM768-X25519-UG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 1216 | 64 | 1120 | 32 | no |
+| MLKEM768-P256-UG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 1249 | 64 | 1153 | 32 | no |
+| HQC3-X25519-UG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 4546 | 4610 | 9010 | 32 | no |
+| HQC3-P256-UG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 4579 | 4643 | 9043 | 32 | no |
+| MLKEM1024-X448-UG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 1624 | 64 | 1624 | 32 | no |
+| MLKEM1024-P384-UG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 1665 | 64 | 1665 | 32 | no |
+| HQC5-X448-UG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 7293 | 7381 | 14477 | 32 | no |
+| HQC5-P384-UG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 7334 | 7414 | 14518 | 32 | no |
+| MLKEM768-X25519-CG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 1216 | 64 | 1120 | 32 | no |
+| MLKEM768-P256-CG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 1249 | 64 | 1153 | 32 | no |
+| HQC3-X25519-CG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 4546 | 4610 | 9010 | 32 | no |
+| HQC3-P256-CG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 4579 | 4643 | 9043 | 32 | no |
+| MLKEM1024-X448-CG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 1624 | 64 | 1624 | 32 | no |
+| MLKEM1024-P384-CG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 1665 | 64 | 1665 | 32 | no |
+| HQC5-X448-CG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 7293 | 7381 | 14477 | 32 | no |
+| HQC5-P384-CG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 7334 | 7414 | 14518 | 32 | no |
 
 ## Signatures
 
