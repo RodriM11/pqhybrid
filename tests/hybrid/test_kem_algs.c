@@ -40,6 +40,7 @@ typedef struct {
     int concat;              /* 1: shared secret = component secrets concatenated */
     size_t n;                /* number of components */
     PQH_KEM_COMP_ID comp[3]; /* components in wire order */
+    int sk_pqhybrid;         /* 1: secret key pqhybrid-defined (besides the concatenations') */
 } EXPECTED;
 
 /* Sizes from draft-ietf-lamps-pq-composite-kem-24 (section 7 and appendix A: secret key = 64-byte
@@ -53,7 +54,8 @@ static const EXPECTED expected_combined[] = {
      32,
      0,
      2,
-     {PQH_COMP_ML_KEM_768, PQH_COMP_ECDH_P256}},
+     {PQH_COMP_ML_KEM_768, PQH_COMP_ECDH_P256},
+     0},
     {"MLKEM1024-ECDH-P384-SHA3-256",
      1665,
      128,
@@ -61,8 +63,17 @@ static const EXPECTED expected_combined[] = {
      32,
      0,
      2,
-     {PQH_COMP_ML_KEM_1024, PQH_COMP_ECDH_P384}},
-    {"MLKEM768-X25519-SHA3-256", 1216, 96, 1120, 32, 0, 2, {PQH_COMP_ML_KEM_768, PQH_COMP_X25519}},
+     {PQH_COMP_ML_KEM_1024, PQH_COMP_ECDH_P384},
+     0},
+    {"MLKEM768-X25519-SHA3-256",
+     1216,
+     96,
+     1120,
+     32,
+     0,
+     2,
+     {PQH_COMP_ML_KEM_768, PQH_COMP_X25519},
+     0},
     {"MLKEM768-ECDH-P384-SHA3-256",
      1281,
      128,
@@ -70,24 +81,41 @@ static const EXPECTED expected_combined[] = {
      32,
      0,
      2,
-     {PQH_COMP_ML_KEM_768, PQH_COMP_ECDH_P384}},
-    {"MLKEM1024-X448-SHA3-256", 1624, 120, 1624, 32, 0, 2, {PQH_COMP_ML_KEM_1024, PQH_COMP_X448}},
-    {"X-Wing", 1216, 32, 1120, 32, 0, 2, {PQH_COMP_ML_KEM_768, PQH_COMP_X25519}},
+     {PQH_COMP_ML_KEM_768, PQH_COMP_ECDH_P384},
+     0},
+    {"MLKEM1024-X448-SHA3-256",
+     1624,
+     120,
+     1624,
+     32,
+     0,
+     2,
+     {PQH_COMP_ML_KEM_1024, PQH_COMP_X448},
+     0},
+    {"X-Wing", 1216, 32, 1120, 32, 0, 2, {PQH_COMP_ML_KEM_768, PQH_COMP_X25519}, 0},
 };
 
 /* Sizes from RFC 10024 (section 4), draft-preussmattsson-tls-mlkem1024-x448-04 (section 3) and
  * draft-preussmattsson-tls-hqckem-03 (section 3). Secret keys are pqhybrid-defined: the
  * components' secret keys, ML-KEM expanded (FIPS 203: 2400 / 3168 bytes). */
 static const EXPECTED expected[] = {
-    {"X25519MLKEM768", 1216, 2432, 1120, 64, 1, 2, {PQH_COMP_ML_KEM_768, PQH_COMP_X25519}},
-    {"SecP256r1MLKEM768", 1249, 2432, 1153, 64, 1, 2, {PQH_COMP_ECDH_P256, PQH_COMP_ML_KEM_768}},
-    {"SecP384r1MLKEM1024", 1665, 3216, 1665, 80, 1, 2, {PQH_COMP_ECDH_P384, PQH_COMP_ML_KEM_1024}},
-    {"MLKEM1024X448", 1624, 3224, 1624, 88, 1, 2, {PQH_COMP_ML_KEM_1024, PQH_COMP_X448}},
-    {"MLKEM768X448", 1240, 2456, 1144, 88, 1, 2, {PQH_COMP_ML_KEM_768, PQH_COMP_X448}},
-    {"HQCKEM192X25519", 4546, 64, 9010, 64, 1, 2, {PQH_COMP_HQC_3, PQH_COMP_X25519}},
-    {"HQCKEM256X448", 7293, 88, 14477, 88, 1, 2, {PQH_COMP_HQC_5, PQH_COMP_X448}},
-    {"HQCKEM192MLKEM768", 5698, 2432, 10066, 64, 1, 2, {PQH_COMP_HQC_3, PQH_COMP_ML_KEM_768}},
-    {"HQCKEM256MLKEM1024", 8805, 3200, 15989, 64, 1, 2, {PQH_COMP_HQC_5, PQH_COMP_ML_KEM_1024}},
+    {"X25519MLKEM768", 1216, 2432, 1120, 64, 1, 2, {PQH_COMP_ML_KEM_768, PQH_COMP_X25519}, 0},
+    {"SecP256r1MLKEM768", 1249, 2432, 1153, 64, 1, 2, {PQH_COMP_ECDH_P256, PQH_COMP_ML_KEM_768}, 0},
+    {"SecP384r1MLKEM1024",
+     1665,
+     3216,
+     1665,
+     80,
+     1,
+     2,
+     {PQH_COMP_ECDH_P384, PQH_COMP_ML_KEM_1024},
+     0},
+    {"MLKEM1024X448", 1624, 3224, 1624, 88, 1, 2, {PQH_COMP_ML_KEM_1024, PQH_COMP_X448}, 0},
+    {"MLKEM768X448", 1240, 2456, 1144, 88, 1, 2, {PQH_COMP_ML_KEM_768, PQH_COMP_X448}, 0},
+    {"HQCKEM192X25519", 4546, 64, 9010, 64, 1, 2, {PQH_COMP_HQC_3, PQH_COMP_X25519}, 0},
+    {"HQCKEM256X448", 7293, 88, 14477, 88, 1, 2, {PQH_COMP_HQC_5, PQH_COMP_X448}, 0},
+    {"HQCKEM192MLKEM768", 5698, 2432, 10066, 64, 1, 2, {PQH_COMP_HQC_3, PQH_COMP_ML_KEM_768}, 0},
+    {"HQCKEM256MLKEM1024", 8805, 3200, 15989, 64, 1, 2, {PQH_COMP_HQC_5, PQH_COMP_ML_KEM_1024}, 0},
     {"HQCKEM192MLKEM768X25519",
      5730,
      2464,
@@ -95,7 +123,8 @@ static const EXPECTED expected[] = {
      96,
      1,
      3,
-     {PQH_COMP_HQC_3, PQH_COMP_ML_KEM_768, PQH_COMP_X25519}},
+     {PQH_COMP_HQC_3, PQH_COMP_ML_KEM_768, PQH_COMP_X25519},
+     0},
     {"HQCKEM256MLKEM1024X448",
      8861,
      3256,
@@ -103,7 +132,34 @@ static const EXPECTED expected[] = {
      120,
      1,
      3,
-     {PQH_COMP_HQC_5, PQH_COMP_ML_KEM_1024, PQH_COMP_X448}},
+     {PQH_COMP_HQC_5, PQH_COMP_ML_KEM_1024, PQH_COMP_X448},
+     0},
+};
+
+/* Sizes from draft-irtf-cfrg-hybrid-kems-12, section 5: ek and ct are the components' values
+ * concatenated, PQ first; the shared secret is 32 bytes (KDF output, min of the components'); the
+ * seed decapsulation key is max(KEM_PQ.Nseed = 64, Group_T.Nseed = 32) = 64 bytes; the
+ * alternative decapsulation key (section 5.2, used for HQC) is dk_PQ || ek_PQ || dk_T || ek_T,
+ * pqhybrid-defined. Component sizes: FIPS 203, HQC as in liboqs 0.17.0, RFC 7748, SEC 1. */
+#define CFRG(name, pk_len, sk_len, ct_len, pq, t, expanded)                                        \
+    { name, pk_len, sk_len, ct_len, 32, 0, 2, {pq, t}, expanded }
+static const EXPECTED expected_cfrg[] = {
+    CFRG("MLKEM768-X25519-UG", 1216, 64, 1120, PQH_COMP_ML_KEM_768, PQH_COMP_X25519, 0),
+    CFRG("MLKEM768-P256-UG", 1249, 64, 1153, PQH_COMP_ML_KEM_768, PQH_COMP_ECDH_P256, 0),
+    CFRG("HQC3-X25519-UG", 4546, 4610, 9010, PQH_COMP_HQC_3, PQH_COMP_X25519, 1),
+    CFRG("HQC3-P256-UG", 4579, 4643, 9043, PQH_COMP_HQC_3, PQH_COMP_ECDH_P256, 1),
+    CFRG("MLKEM1024-X448-UG", 1624, 64, 1624, PQH_COMP_ML_KEM_1024, PQH_COMP_X448, 0),
+    CFRG("MLKEM1024-P384-UG", 1665, 64, 1665, PQH_COMP_ML_KEM_1024, PQH_COMP_ECDH_P384, 0),
+    CFRG("HQC5-X448-UG", 7293, 7381, 14477, PQH_COMP_HQC_5, PQH_COMP_X448, 1),
+    CFRG("HQC5-P384-UG", 7334, 7414, 14518, PQH_COMP_HQC_5, PQH_COMP_ECDH_P384, 1),
+    CFRG("MLKEM768-X25519-CG", 1216, 64, 1120, PQH_COMP_ML_KEM_768, PQH_COMP_X25519, 0),
+    CFRG("MLKEM768-P256-CG", 1249, 64, 1153, PQH_COMP_ML_KEM_768, PQH_COMP_ECDH_P256, 0),
+    CFRG("HQC3-X25519-CG", 4546, 4610, 9010, PQH_COMP_HQC_3, PQH_COMP_X25519, 1),
+    CFRG("HQC3-P256-CG", 4579, 4643, 9043, PQH_COMP_HQC_3, PQH_COMP_ECDH_P256, 1),
+    CFRG("MLKEM1024-X448-CG", 1624, 64, 1624, PQH_COMP_ML_KEM_1024, PQH_COMP_X448, 0),
+    CFRG("MLKEM1024-P384-CG", 1665, 64, 1665, PQH_COMP_ML_KEM_1024, PQH_COMP_ECDH_P384, 0),
+    CFRG("HQC5-X448-CG", 7293, 7381, 14477, PQH_COMP_HQC_5, PQH_COMP_X448, 1),
+    CFRG("HQC5-P384-CG", 7334, 7414, 14518, PQH_COMP_HQC_5, PQH_COMP_ECDH_P384, 1),
 };
 
 static uint8_t pk[MAX], sk[MAX], ct[MAX], ss[256], ss2[256], pk2[MAX], sk2[MAX], part[256];
@@ -118,6 +174,11 @@ static const EXPECTED *find(const char *name) {
     for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); i++) {
         if (strcmp(expected[i].name, name) == 0) {
             return &expected[i];
+        }
+    }
+    for (size_t i = 0; i < sizeof(expected_cfrg) / sizeof(expected_cfrg[0]); i++) {
+        if (strcmp(expected_cfrg[i].name, name) == 0) {
+            return &expected_cfrg[i];
         }
     }
     for (size_t i = 0; i < sizeof(expected_combined) / sizeof(expected_combined[0]); i++) {
@@ -190,8 +251,8 @@ static void check_description(const char *name, const EXPECTED *e) {
                 }
             }
         }
-        /* only the concatenations' secret keys are pqhybrid-defined */
-        CHECK(layout.pqhybrid_defined == (e->concat && v == PQH_KEM_VALUE_SK));
+        /* only secret keys can be pqhybrid-defined: the concatenations' and those marked */
+        CHECK(layout.pqhybrid_defined == ((e->concat || e->sk_pqhybrid) && v == PQH_KEM_VALUE_SK));
     }
     {
         PQH_KEM_LAYOUT layout;

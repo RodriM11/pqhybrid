@@ -40,4 +40,88 @@ kem:
     - HQCKEM192MLKEM768X25519
     - HQCKEM256MLKEM1024X448
 
+  # Generic hybrids of draft-irtf-cfrg-hybrid-kems-12 (UG: universal combiner, CG: C2PRI combiner),
+  # pqhybrid-defined; the draft registers no algorithm.
+  cfrg_hybrid_kems_12:
+    - name: MLKEM768-X25519-UG
+      components: [ML_KEM_768, X25519]
+      label: "pqhybrid:cfrg-hybrid-kems-12:MLKEM768-X25519-UG"
+      combiner: UNIVERSAL
+      key_format: SEED
+    - name: MLKEM768-P256-UG
+      components: [ML_KEM_768, ECDH_P256]
+      label: "pqhybrid:cfrg-hybrid-kems-12:MLKEM768-P256-UG"
+      combiner: UNIVERSAL
+      key_format: SEED
+    - name: HQC3-X25519-UG
+      components: [HQC_3, X25519]
+      label: "pqhybrid:cfrg-hybrid-kems-12:HQC3-X25519-UG"
+      combiner: UNIVERSAL
+      key_format: EXPANDED
+    - name: HQC3-P256-UG
+      components: [HQC_3, ECDH_P256]
+      label: "pqhybrid:cfrg-hybrid-kems-12:HQC3-P256-UG"
+      combiner: UNIVERSAL
+      key_format: EXPANDED
+    - name: MLKEM1024-X448-UG
+      components: [ML_KEM_1024, X448]
+      label: "pqhybrid:cfrg-hybrid-kems-12:MLKEM1024-X448-UG"
+      combiner: UNIVERSAL
+      key_format: SEED
+    - name: MLKEM1024-P384-UG
+      components: [ML_KEM_1024, ECDH_P384]
+      label: "pqhybrid:cfrg-hybrid-kems-12:MLKEM1024-P384-UG"
+      combiner: UNIVERSAL
+      key_format: SEED
+    - name: HQC5-X448-UG
+      components: [HQC_5, X448]
+      label: "pqhybrid:cfrg-hybrid-kems-12:HQC5-X448-UG"
+      combiner: UNIVERSAL
+      key_format: EXPANDED
+    - name: HQC5-P384-UG
+      components: [HQC_5, ECDH_P384]
+      label: "pqhybrid:cfrg-hybrid-kems-12:HQC5-P384-UG"
+      combiner: UNIVERSAL
+      key_format: EXPANDED
+    - name: MLKEM768-X25519-CG
+      components: [ML_KEM_768, X25519]
+      label: "pqhybrid:cfrg-hybrid-kems-12:MLKEM768-X25519-CG"
+      combiner: C2PRI
+      key_format: SEED
+    - name: MLKEM768-P256-CG
+      components: [ML_KEM_768, ECDH_P256]
+      label: "pqhybrid:cfrg-hybrid-kems-12:MLKEM768-P256-CG"
+      combiner: C2PRI
+      key_format: SEED
+    - name: HQC3-X25519-CG
+      components: [HQC_3, X25519]
+      label: "pqhybrid:cfrg-hybrid-kems-12:HQC3-X25519-CG"
+      combiner: C2PRI
+      key_format: EXPANDED
+    - name: HQC3-P256-CG
+      components: [HQC_3, ECDH_P256]
+      label: "pqhybrid:cfrg-hybrid-kems-12:HQC3-P256-CG"
+      combiner: C2PRI
+      key_format: EXPANDED
+    - name: MLKEM1024-X448-CG
+      components: [ML_KEM_1024, X448]
+      label: "pqhybrid:cfrg-hybrid-kems-12:MLKEM1024-X448-CG"
+      combiner: C2PRI
+      key_format: SEED
+    - name: MLKEM1024-P384-CG
+      components: [ML_KEM_1024, ECDH_P384]
+      label: "pqhybrid:cfrg-hybrid-kems-12:MLKEM1024-P384-CG"
+      combiner: C2PRI
+      key_format: SEED
+    - name: HQC5-X448-CG
+      components: [HQC_5, X448]
+      label: "pqhybrid:cfrg-hybrid-kems-12:HQC5-X448-CG"
+      combiner: C2PRI
+      key_format: EXPANDED
+    - name: HQC5-P384-CG
+      components: [HQC_5, ECDH_P384]
+      label: "pqhybrid:cfrg-hybrid-kems-12:HQC5-P384-CG"
+      combiner: C2PRI
+      key_format: EXPANDED
+
 sig: {}
