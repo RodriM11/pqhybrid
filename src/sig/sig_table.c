@@ -9,3 +9,7 @@ const PQH_SIG *const pqh_sig_templates[] = {
 
 const size_t pqh_sig_template_count =
     sizeof(pqh_sig_templates) / sizeof(pqh_sig_templates[0]) - 1;
+
+const PQH_SIG_LAYOUT_ENTRY *const pqh_sig_layouts[] = {
+    NULL,
+};

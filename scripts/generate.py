@@ -1074,6 +1074,8 @@ def gen_variant(alg):
             "                         const uint8_t *pk) {",
             f"    return pqh_{cname}_verify(&params, m, mlen, sig, sig_len, ctx, ctxlen, pk);",
             "}", "",
+            "static void layout(PQH_SIG_VALUE value, PQH_LAYOUT *out) {",
+            f"    pqh_{cname}_layout(&params, value, out);", "}", "",
             f"PQH_INTERNAL const PQH_SIG pqh_sig_template_{symbol(alg)};",
             f"const PQH_SIG pqh_sig_template_{symbol(alg)} = {{",
             f"    .method_name = {_c_str(alg['name'])},",
@@ -1085,13 +1087,18 @@ def gen_variant(alg):
             f"    .length_secret_key = PQH_{cu}_SK_LEN({slot_args}),",
             f"    .length_signature = PQH_{cu}_SIG_LEN({slot_args}),",
             f"    .length_ctx_str_max = PQH_{cu}_CTX_STR_MAX,",
-            "    .keypair = keypair,", "    .sign = sign,", "    .verify = verify,", "};"]
+            "    .keypair = keypair,", "    .sign = sign,", "    .verify = verify,", "};",
+            "",
+            f"PQH_INTERNAL const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_{symbol(alg)};",
+            f"const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_{symbol(alg)} = "
+            f"{{&pqh_sig_template_{symbol(alg)}, layout}};"]
     out += ["", f"#endif /* {enable} */", ""]
     return "\n".join(out)
 
 
 def gen_table(ctype, algs):
-    """Generates kem_table.c or sig_table.c: the NULL-terminated table of algorithm templates.
+    """Generates kem_table.c or sig_table.c: the NULL-terminated tables of algorithm templates
+    and of their layouts.
 
     Args:
         ctype: KEM or SIG.
@@ -1116,18 +1123,17 @@ def gen_table(ctype, algs):
     out += ["    NULL,", "};", "",
             f"const size_t pqh_{lt}_template_count =",
             f"    sizeof(pqh_{lt}_templates) / sizeof(pqh_{lt}_templates[0]) - 1;", ""]
-    if ctype == "KEM":
-        for a in sel:
-            out += [f"#if defined(PQH_ENABLE_{cmake_name(a).upper()})",
-                    f"PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_{symbol(a)};",
-                    "#endif"]
-        if sel:
-            out.append("")
-        out.append("const PQH_KEM_LAYOUT_ENTRY *const pqh_kem_layouts[] = {")
-        for a in sel:
-            out += [f"#if defined(PQH_ENABLE_{cmake_name(a).upper()})",
-                    f"    &pqh_kem_layout_{symbol(a)},", "#endif"]
-        out += ["    NULL,", "};", ""]
+    for a in sel:
+        out += [f"#if defined(PQH_ENABLE_{cmake_name(a).upper()})",
+                f"PQH_INTERNAL extern const PQH_{ctype}_LAYOUT_ENTRY pqh_{lt}_layout_{symbol(a)};",
+                "#endif"]
+    if sel:
+        out.append("")
+    out.append(f"const PQH_{ctype}_LAYOUT_ENTRY *const pqh_{lt}_layouts[] = {{")
+    for a in sel:
+        out += [f"#if defined(PQH_ENABLE_{cmake_name(a).upper()})",
+                f"    &pqh_{lt}_layout_{symbol(a)},", "#endif"]
+    out += ["    NULL,", "};", ""]
     return "\n".join(out)
 
 

@@ -4,7 +4,8 @@
  * docs/ALGORITHMS.md (docs/DESIGN.md, section 19.2); as a construction document's Algorithms
  * section; or as the byte layouts of a construction's algorithms, one line per part, which
  * scripts/check_constructions.py draws in the construction documents (section 19.1). Links the
- * library's internal objects for the layouts (src/kem/kem_layout.h); not installed. */
+ * library's internal objects for the layouts (src/kem/kem_layout.h, src/sig/sig_layout.h); not
+ * installed. */
 
 #include <stdio.h>
 #include <string.h>
@@ -12,6 +13,7 @@
 #include <pqhybrid/pqhybrid.h>
 
 #include "kem/kem_layout.h"
+#include "sig/sig_layout.h"
 
 /* Prints the catalogue of enabled algorithms as docs/ALGORITHMS.md. */
 static void print_markdown(void) {
@@ -117,17 +119,41 @@ static int print_construction(const char *construction) {
 }
 
 /**
- * Prints the byte layouts of a construction's enabled KEM algorithms, one tab-separated line per
- * part: algorithm, value, 1 if the value is pqhybrid-defined (else 0), component name ("-" for a
- * part of the whole value), content, length in bytes. Values come in the order public key,
- * ciphertext, shared secret, secret key; parts in wire order.
+ * Prints one part of a layout: algorithm, value, 1 if the value is pqhybrid-defined (else 0),
+ * component name ("-" for a part of the whole value), content, length in bytes ("min-max" for a
+ * variable-length part), tab-separated.
+ *
+ * @param alg algorithm name
+ * @param value value name
+ * @param layout the value's layout
+ * @param part the part
+ * @param component the part's component name, or NULL for a part of the whole value
+ */
+static void print_part(const char *alg, const char *value, const PQH_LAYOUT *layout,
+                       const PQH_LAYOUT_PART *part, const char *component) {
+    printf("%s\t%s\t%d\t%s\t%s\t", alg, value, layout->pqhybrid_defined,
+           component != NULL ? component : "-", part->content);
+    if (part->min_length == part->length) {
+        printf("%zu\n", part->length);
+    } else {
+        printf("%zu-%zu\n", part->min_length, part->length);
+    }
+}
+
+/**
+ * Prints the byte layouts of a construction's enabled algorithms, KEM or signature, one line per
+ * part (print_part()). KEM values come in the order public key, ciphertext, shared secret, secret
+ * key; signature values public key, secret key, signature; parts in wire order.
  *
  * @param construction construction name, e.g. "xwing"
- * @return 0, or 1 if no enabled KEM algorithm uses the construction.
+ * @return 0, or 1 if no enabled algorithm uses the construction.
  */
 static int print_layouts(const char *construction) {
-    static const char *const value_name[PQH_KEM_VALUE__COUNT] = {"public key", "ciphertext",
-                                                                 "shared secret", "secret key"};
+    static const char *const kem_value[PQH_KEM_VALUE__COUNT] = {"public key", "ciphertext",
+                                                                "shared secret", "secret key"};
+    static const char *const sig_value[PQH_SIG_VALUE__COUNT] = {"public key", "secret key",
+                                                                "signature"};
+    PQH_LAYOUT layout;
     int n = 0;
 
     for (size_t i = 0; pqh_kem_layouts[i] != NULL; i++) {
@@ -138,19 +164,35 @@ static int print_layouts(const char *construction) {
         }
         n++;
         for (int v = 0; v < PQH_KEM_VALUE__COUNT; v++) {
-            PQH_KEM_LAYOUT layout;
-
             if (pqh_kem_layout(alg->method_name, (PQH_KEM_VALUE)v, &layout) != PQH_SUCCESS) {
                 return 1;
             }
             for (size_t p = 0; p < layout.count; p++) {
-                const PQH_KEM_LAYOUT_PART *part = &layout.part[p];
-                const char *component = part->component == PQH_KEM_LAYOUT_WHOLE
-                                            ? "-"
-                                            : pqh_kem_comp_meta(part->component)->name;
+                unsigned int c = layout.part[p].component;
 
-                printf("%s\t%s\t%d\t%s\t%s\t%zu\n", alg->method_name, value_name[v],
-                       layout.pqhybrid_defined, component, part->content, part->length);
+                print_part(alg->method_name, kem_value[v], &layout, &layout.part[p],
+                           c == PQH_KEM_LAYOUT_WHOLE ? NULL
+                                                     : pqh_kem_comp_meta((PQH_KEM_COMP_ID)c)->name);
+            }
+        }
+    }
+    for (size_t i = 0; pqh_sig_layouts[i] != NULL; i++) {
+        const PQH_SIG *alg = pqh_sig_layouts[i]->algorithm;
+
+        if (strcmp(alg->construction, construction) != 0) {
+            continue;
+        }
+        n++;
+        for (int v = 0; v < PQH_SIG_VALUE__COUNT; v++) {
+            if (pqh_sig_layout(alg->method_name, (PQH_SIG_VALUE)v, &layout) != PQH_SUCCESS) {
+                return 1;
+            }
+            for (size_t p = 0; p < layout.count; p++) {
+                unsigned int c = layout.part[p].component;
+
+                print_part(alg->method_name, sig_value[v], &layout, &layout.part[p],
+                           c == PQH_SIG_LAYOUT_WHOLE ? NULL
+                                                     : pqh_sig_comp_meta((PQH_SIG_COMP_ID)c)->name);
             }
         }
     }
