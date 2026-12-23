@@ -20,7 +20,8 @@ No single build enables every algorithm (each PQ backend lacks some, docs/DESIGN
 so --pqh-info is given once per build, and what the builds print is merged algorithm by
 algorithm: each algorithm comes from the first build that has it, and a build printing it
 differently from an earlier one is reported. With --pqh-info, the generated parts must be up to
-date; --fix rewrites them instead of failing.
+date; --fix rewrites them instead of failing. scripts/update_docs.py builds one pqh_info per PQ
+backend and runs this script with them.
 """
 
 import argparse
@@ -387,7 +388,7 @@ def check(root, pqh_infos, fix):
             replaced = replace_between(new, markers, content)
             if replaced != new and not fix:
                 problems.append(f"{rel}: generated {what} out of date "
-                                f"(run with --pqh-info <pqh_info> ... --fix)")
+                                f"(run python3 scripts/update_docs.py)")
             new = replaced
         if fix and new != text:
             with open(path, "w", encoding="utf-8") as f:
@@ -425,7 +426,7 @@ def check_catalogue(root, pqh_infos, fix):
             f.write(want)
         print("updated: docs/ALGORITHMS.md")
         return []
-    return ["docs/ALGORITHMS.md: out of date (run with --pqh-info <pqh_info> ... --fix)"]
+    return ["docs/ALGORITHMS.md: out of date (run python3 scripts/update_docs.py)"]
 
 
 def main(argv=None):

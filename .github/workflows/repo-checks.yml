@@ -66,17 +66,8 @@ jobs:
         uses: ./.github/actions/openssl
       - name: liboqs
         uses: ./.github/actions/liboqs
-      # No single build enables every algorithm (each PQ backend lacks some): pqh_info is built
-      # once per PQ backend, and the generated documents are merged from both.
-      - name: Build pqh_info
-        run: |
-          cmake -S . -B build -G Ninja -DPQH_BUILD_TESTS=OFF
-          cmake --build build --target pqh_info
-          cmake -S . -B build-openssl -G Ninja -DPQH_BUILD_TESTS=OFF -DPQH_PQ_BACKEND=openssl
-          cmake --build build-openssl --target pqh_info
       # Every construction has a document with the template's sections, and its generated parts
-      # and docs/ALGORITHMS.md are current (docs/DESIGN.md, section 19.4).
+      # and docs/ALGORITHMS.md are current (docs/DESIGN.md, section 19.4). No single build
+      # enables every algorithm: the script builds pqh_info once per PQ backend and merges them.
       - name: Check construction documents and the catalogue
-        run: >-
-          python3 scripts/check_constructions.py --pqh-info build/tools/pqh_info
-          --pqh-info build-openssl/tools/pqh_info
+        run: python3 scripts/update_docs.py --check -- -G Ninja

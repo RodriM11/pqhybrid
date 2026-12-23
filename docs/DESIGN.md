@@ -217,6 +217,8 @@ pqhybrid/
 │   ├── check_spdx.sh                                                 SPDX header in every file
 │   ├── check_commits.sh                                              DCO sign-off and Conventional Commits
 │   ├── check_docs.py                                                 every function documented, with parameters and result (§18)
+│   ├── check_constructions.py                                        construction documents and docs/ALGORITHMS.md, merged across builds (§19)
+│   ├── update_docs.py                                                builds pqh_info once per PQ backend and runs check_constructions.py (§19.2)
 │   └── vectors/                                                      importers for upstream test vectors (wycheproof.py, …)
 ├── docs/
 │   ├── DESIGN.md  TODO.md
@@ -1302,11 +1304,11 @@ Every construction has a document `docs/constructions/<type>/<construction>.md` 
 | Testing | Vector sources, negative tests, experimental status |
 | Algorithms | Generated table of the algorithms the source tree ships (merged across the builds, §19.2): name, components, sizes, standard or defined |
 
-Two parts sit between generated-content markers, both merged across one build per PQ backend (§19.2): the **Algorithms** section, filled from `pqh_info --construction <name>`, and the byte-layout diagrams in **Encodings**, which `scripts/check_constructions.py` draws from `pqh_info --layouts <name>`, the parts each construction reports through `pqh_<construction>_layout()` (§6.1). A new algorithm in `algorithms.yml` therefore gets its row and its diagram by running the check with `--fix`. Everything else is hand-written.
+Two parts sit between generated-content markers, both merged across one build per PQ backend (§19.2): the **Algorithms** section, filled from `pqh_info --construction <name>`, and the byte-layout diagrams in **Encodings**, which `scripts/check_constructions.py` draws from `pqh_info --layouts <name>`, the parts each construction reports through `pqh_<construction>_layout()` (§6.1). A new algorithm in `algorithms.yml` therefore gets its row and its diagram by running `scripts/update_docs.py`. Everything else is hand-written.
 
 ### 19.2 Catalogue
 
-`docs/ALGORITHMS.md` is generated entirely, from `pqh_info --markdown` (`tools/pqh_info.c`), so that every size comes from the compiled constants. No single build enables every algorithm, since each PQ backend lacks some (§9.1: HQC, NTRU-HPS and FrodoKEM only through liboqs; seed key generation for ML-DSA, which RFC 10073 needs, only through OpenSSL), so `scripts/check_constructions.py` runs the `pqh_info` of one build per PQ backend and merges what they print, algorithm by algorithm: each algorithm comes from the first build that has it, and two builds printing one differently are an error. The construction documents' generated parts are merged the same way (§19.1). It lists:
+`docs/ALGORITHMS.md` is generated entirely, from `pqh_info --markdown` (`tools/pqh_info.c`), so that every size comes from the compiled constants. No single build enables every algorithm, since each PQ backend lacks some (§9.1: HQC, NTRU-HPS and FrodoKEM only through liboqs; seed key generation for ML-DSA, which RFC 10073 needs, only through OpenSSL), so `scripts/update_docs.py` builds `pqh_info` once per PQ backend (the values CMake offers for `PQH_PQ_BACKEND`, so a new backend is included without changing the script), and `scripts/check_constructions.py` merges what they print, algorithm by algorithm: each algorithm comes from the first build that has it, and two builds printing one differently are an error. The construction documents' generated parts are merged the same way (§19.1). It lists:
 
 - every construction available: name, specification and pinned version, status, KEM or signature, link to its construction document;
 - per construction, every algorithm shipped: name, components, public key / secret key / ciphertext or signature / shared secret sizes, standard or defined, experimental flag;
@@ -1331,7 +1333,7 @@ Two parts sit between generated-content markers, both merged across one build pe
 
 CI fails if:
 
-- a construction folder has no construction document, or the document lacks a section of the template (`scripts/check_constructions.py`, which also checks and with `--fix` rewrites the generated parts: the Algorithms sections, from `pqh_info --construction <name>`, the byte-layout diagrams, from `pqh_info --layouts <name>`, and `docs/ALGORITHMS.md`, from `pqh_info --markdown`, each merged across one build per PQ backend);
+- a construction folder has no construction document, or the document lacks a section of the template (`scripts/check_constructions.py`, which also checks and with `--fix` rewrites the generated parts: the Algorithms sections, from `pqh_info --construction <name>`, the byte-layout diagrams, from `pqh_info --layouts <name>`, and `docs/ALGORITHMS.md`, from `pqh_info --markdown`, each merged across one build per PQ backend; `scripts/update_docs.py --check` runs it on those builds);
 - the generated sections of construction documents, `docs/ALGORITHMS.md` or `docs/BACKENDS.md` differ from what the current tree produces;
 - a backend has no notes section in `docs/BACKENDS.md`.
 
