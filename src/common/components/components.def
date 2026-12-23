@@ -89,7 +89,8 @@ PQH_SIG_COMPONENT(SLH_DSA_SHAKE_256S,  "SLH-DSA-SHAKE-256s",  PQ,   SLHDSA, 64, 
 PQH_SIG_COMPONENT(SLH_DSA_SHAKE_256F,  "SLH-DSA-SHAKE-256f",  PQ,   SLHDSA, 64, 128, 49856,  49856,  96, SEED_KEYGEN | CTX_STR)
 
 /* PQ signatures outside NIST's standards (docs/DESIGN.md, section 7.1): candidates of round 3 of
- * NIST's additional signatures process, at categories 3 and 5, one parameter set each. Public
+ * NIST's additional signatures process; of the parameter sets each defines, pqhybrid uses one at
+ * category 3 and one at category 5. Public
  * key, secret key and signature as in liboqs 0.17.0, which implements the submissions and
  * reproduces their known answers; every signature has the same length. None takes a context
  * string or has seed key generation in liboqs 0.17.0. UOV is the compressed-key variant

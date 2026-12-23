@@ -113,7 +113,8 @@ PQH_LIBOQS_SIG(SLH_DSA_SHAKE_256F, slh_dsa_shake_256f, slh_dsa_pure_shake_256f,
 #endif
 
 /* Round 3 candidates of NIST's additional signatures process (MAYO, SNOVA, UOV, QR-UOV, SQIsign,
- * FAEST, MQOM, SDitH), one parameter set each at categories 3 and 5: keys and signatures as
+ * FAEST, MQOM, SDitH), of which pqhybrid uses one parameter set per scheme at categories 3 and 5
+ * (most define several): keys and signatures as
  * liboqs implements them, no context string (the component layer rejects a non-empty one), no
  * seed key generation. */
 #if (defined(PQH_INTEROP_PQ) || defined(PQH_COMP_ENABLED_MAYO_3)) && defined(OQS_ENABLE_SIG_mayo_3)
