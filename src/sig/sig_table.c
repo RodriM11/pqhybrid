@@ -3,13 +3,87 @@
 
 #include "sig_internal.h"
 
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA44_ED25519_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_rfc10073_mldsa44_ed25519_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA44_ECDSA_P256_SHA256)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_rfc10073_mldsa44_ecdsa_p256_sha256;
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA65_ECDSA_P256_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_rfc10073_mldsa65_ecdsa_p256_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA65_ECDSA_P384_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_rfc10073_mldsa65_ecdsa_p384_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA65_ED25519_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_rfc10073_mldsa65_ed25519_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA87_ECDSA_P384_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_rfc10073_mldsa87_ecdsa_p384_sha512;
+#endif
+
 const PQH_SIG *const pqh_sig_templates[] = {
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA44_ED25519_SHA512)
+    &pqh_sig_template_rfc10073_mldsa44_ed25519_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA44_ECDSA_P256_SHA256)
+    &pqh_sig_template_rfc10073_mldsa44_ecdsa_p256_sha256,
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA65_ECDSA_P256_SHA512)
+    &pqh_sig_template_rfc10073_mldsa65_ecdsa_p256_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA65_ECDSA_P384_SHA512)
+    &pqh_sig_template_rfc10073_mldsa65_ecdsa_p384_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA65_ED25519_SHA512)
+    &pqh_sig_template_rfc10073_mldsa65_ed25519_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA87_ECDSA_P384_SHA512)
+    &pqh_sig_template_rfc10073_mldsa87_ecdsa_p384_sha512,
+#endif
     NULL,
 };
 
 const size_t pqh_sig_template_count =
     sizeof(pqh_sig_templates) / sizeof(pqh_sig_templates[0]) - 1;
 
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA44_ED25519_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_rfc10073_mldsa44_ed25519_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA44_ECDSA_P256_SHA256)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_rfc10073_mldsa44_ecdsa_p256_sha256;
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA65_ECDSA_P256_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_rfc10073_mldsa65_ecdsa_p256_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA65_ECDSA_P384_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_rfc10073_mldsa65_ecdsa_p384_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA65_ED25519_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_rfc10073_mldsa65_ed25519_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA87_ECDSA_P384_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_rfc10073_mldsa87_ecdsa_p384_sha512;
+#endif
+
 const PQH_SIG_LAYOUT_ENTRY *const pqh_sig_layouts[] = {
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA44_ED25519_SHA512)
+    &pqh_sig_layout_rfc10073_mldsa44_ed25519_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA44_ECDSA_P256_SHA256)
+    &pqh_sig_layout_rfc10073_mldsa44_ecdsa_p256_sha256,
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA65_ECDSA_P256_SHA512)
+    &pqh_sig_layout_rfc10073_mldsa65_ecdsa_p256_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA65_ECDSA_P384_SHA512)
+    &pqh_sig_layout_rfc10073_mldsa65_ecdsa_p384_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA65_ED25519_SHA512)
+    &pqh_sig_layout_rfc10073_mldsa65_ed25519_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_RFC10073_MLDSA87_ECDSA_P384_SHA512)
+    &pqh_sig_layout_rfc10073_mldsa87_ecdsa_p384_sha512,
+#endif
     NULL,
 };

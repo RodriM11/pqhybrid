@@ -162,4 +162,12 @@ kem:
     - name: SecP384r1MLKEM1024FrodoKEM1344AES
       components: [ECDH_P384, ML_KEM_1024, FRODOKEM_1344_AES]
 
-sig: {}
+sig:
+  # RFC 10073: the composite ML-DSA algorithms whose components pqhybrid has.
+  rfc10073:
+    - MLDSA44-Ed25519-SHA512
+    - MLDSA44-ECDSA-P256-SHA256
+    - MLDSA65-ECDSA-P256-SHA512
+    - MLDSA65-ECDSA-P384-SHA512
+    - MLDSA65-Ed25519-SHA512
+    - MLDSA87-ECDSA-P384-SHA512
