@@ -53,6 +53,22 @@ Each role is served by exactly one backend, selected at configure time; the back
 | SLH-DSA-SHAKE-192f | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
 | SLH-DSA-SHAKE-256s | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
 | SLH-DSA-SHAKE-256f | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
+| MAYO-3 | yes | — |
+| MAYO-5 | yes | — |
+| SNOVA_III_K | yes | — |
+| SNOVA_V_K | yes | — |
+| OV-III-pkc-skc | yes | — |
+| OV-V-pkc-skc | yes | — |
+| QRUOV-3q31L10-shake | yes | — |
+| QRUOV-5q31L10-shake | yes | — |
+| SQIsign-p500-27 | yes | — |
+| SQIsign-p664-17 | yes | — |
+| FAEST-EM-192S | yes | — |
+| FAEST-EM-256S | yes | — |
+| mqom3_cat3_gf2_shorter_ct | yes | — |
+| mqom3_cat5_gf2_shorter_ct | yes | — |
+| SDitH3-L3-gf2-short | yes | — |
+| SDitH3-L5-gf2-short | yes | — |
 
 ## Symmetric role
 

@@ -28,8 +28,9 @@
 #include "common/component_kem/component_kem.h"
 #include "common/component_sig/component_sig.h"
 
-#define SKIP    77
-#define MAX_LEN 65536
+#define SKIP 77
+/* Largest decoded field: OV-V-pkc-skc's 446992-byte public key. */
+#define MAX_LEN (512 * 1024)
 
 static uint8_t a[MAX_LEN], b[MAX_LEN], c[MAX_LEN], got[MAX_LEN];
 

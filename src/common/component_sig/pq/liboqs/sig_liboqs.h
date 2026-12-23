@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /* Signature components through liboqs >= 0.17.0 (docs/DESIGN.md, sections 7.2 and 7.4): the
- * operations shared by ML-DSA (sig_mldsa_liboqs.c) and SLH-DSA (sig_slhdsa_liboqs.c). liboqs's
- * per-algorithm functions are called directly, with context strings
- * (OQS_SIG_*_sign_with_ctx_str); liboqs 0.17.0 has no seed key generation for either. Internal;
- * compiled when liboqs is the PQ backend or for the interop tests (PQH_BUILD_PQ_LIBOQS). */
+ * operations shared by every liboqs signature and the macro defining a component's entry, both
+ * used by sig_liboqs.c. liboqs's per-algorithm functions are called directly, with context
+ * strings (OQS_SIG_*_sign_with_ctx_str); liboqs 0.17.0 has no seed key generation for any of
+ * them. Internal; compiled when liboqs is the PQ backend or for the interop tests
+ * (PQH_BUILD_PQ_LIBOQS). */
 
 #ifndef PQH_SIG_LIBOQS_H
 #define PQH_SIG_LIBOQS_H
@@ -60,7 +61,7 @@ typedef struct {
 PQH_INTERNAL PQH_STATUS pqh_liboqs_sig_keypair(const void *h, uint8_t *pk, uint8_t *sk);
 
 /**
- * Signs a message under a context string.
+ * Signs a message under a context string; an empty context is given to liboqs as NULL.
  *
  * @param h liboqs's functions (LIBOQS_SIG)
  * @param[out] sig signature
