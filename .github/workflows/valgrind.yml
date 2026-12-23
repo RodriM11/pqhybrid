@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# Run every unit test under Valgrind memcheck.
+# Run the tests under Valgrind memcheck: every test but the component ones, and those of one
+# representative component per backend implementation file (scripts/run_valgrind.py).
 
 name: Valgrind
 
@@ -50,42 +51,14 @@ jobs:
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPQH_WERROR=ON -DPQH_LOGGING=${{ matrix.logging }}
       - name: Build
         run: cmake --build build
-      - name: Run unit tests under Valgrind
-        # Quick mode (tests/common/test.h): leaves out the SLH-DSA "s" parameter sets and samples
-        # fewer signature bytes; the same code paths run with the "f" sets.
-        env:
-          PQH_TEST_QUICK: "1"
-        run: |
-          vg="valgrind --quiet --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite"
-          run() { rc=0; $vg "$@" || rc=$?; [ "$rc" -eq 0 ] || [ "$rc" -eq 77 ]; }
-          for t in build/tests/test_*; do
-            if [ "$(basename "$t")" = test_component_vectors ]; then
-              for f in tests/vectors/components/*/*.rsp; do
-                run "$t" "$f"
-              done
-            elif [ "$(basename "$t")" = test_kem_vectors ]; then
-              for f in tests/vectors/kem/*/*.rsp; do
-                run "$t" "$f"
-              done
-            elif [ "$(basename "$t")" = test_sig_vectors ]; then
-              for f in tests/vectors/sig/*/*.rsp; do
-                run "$t" "$f"
-              done
-            else
-              run "$t"
-            fi
-          done
-      # The RFC 10073 signatures exist only with the OpenSSL PQ backend (docs/DESIGN.md, section
-      # 7.3.2): their tests run on a second build in this job.
+      # Quick mode (tests/common/test.h) leaves out the slow components of the remaining tests.
+      - name: Run the tests under Valgrind
+        run: python3 scripts/run_valgrind.py --build-dir build
+      # The RFC 10073 signatures and the OpenSSL PQ implementations exist only with the OpenSSL
+      # PQ backend (docs/DESIGN.md, section 7.3.2): the same selection runs on a second build.
       - name: Build with the OpenSSL PQ backend
         run: |
           cmake -S . -B build-openssl -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPQH_WERROR=ON -DPQH_LOGGING=${{ matrix.logging }} -DPQH_PQ_BACKEND=openssl
-          cmake --build build-openssl --target test_sig_algs test_sig_vectors
-      - name: Run the signature tests under Valgrind
-        run: |
-          vg="valgrind --quiet --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite"
-          $vg build-openssl/tests/test_sig_algs
-          for f in tests/vectors/sig/*/*.rsp; do
-            rc=0; $vg build-openssl/tests/test_sig_vectors "$f" || rc=$?
-            [ "$rc" -eq 0 ] || [ "$rc" -eq 77 ]
-          done
+          cmake --build build-openssl
+      - name: Run the tests under Valgrind (OpenSSL PQ backend)
+        run: python3 scripts/run_valgrind.py --build-dir build-openssl
