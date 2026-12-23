@@ -45,19 +45,57 @@ foreach(_src IN LISTS PQH_INTERNAL_TESTS)
     target_link_libraries(${_t} PRIVATE pqhybrid_obj pqh_compile_options)
     target_include_directories(${_t} PRIVATE ${PROJECT_SOURCE_DIR}/src)
     if(NOT _t STREQUAL "test_component_vectors" AND NOT _t STREQUAL "test_comp_sig" AND
-       NOT _t STREQUAL "test_kem_vectors" AND NOT _t STREQUAL "test_sig_vectors")
+       NOT _t STREQUAL "test_comp_kem" AND NOT _t STREQUAL "test_kem_vectors" AND
+       NOT _t STREQUAL "test_sig_vectors")
         add_test(NAME ${_t} COMMAND ${_t})
         set_tests_properties(${_t} PROPERTIES SKIP_RETURN_CODE 77)
     endif()
 endforeach()
 
-# Signature conformance: one test per component in the build, since some (SLH-DSA) are slow.
+# Component tests carry the label `component` (docs/DESIGN.md, section 17): a component behaves
+# the same whatever pqhybrid's build options, so one CI job per PQ backend runs them in full and
+# the others leave them out (ctest -LE component). Those of the components below also carry
+# `representative`: one component per backend implementation file, the ones Valgrind runs
+# (scripts/run_valgrind.py), since the others go through the same pqhybrid code.
+set(PQH_REPRESENTATIVE_COMPONENTS
+    ML_KEM_768        # kem_liboqs.c, kem_mlkem_openssl.c
+    X25519            # kem_xdh_openssl.c
+    ECDH_P256         # kem_ecdh_openssl.c
+    ML_DSA_65         # sig_mldsa_liboqs.c, sig_mldsa_openssl.c
+    SLH_DSA_SHA2_128F # sig_slhdsa_liboqs.c, sig_slhdsa_openssl.c
+    ED25519           # sig_eddsa_openssl.c
+    ECDSA_P256_SHA256 # sig_ecdsa_openssl.c
+)
+set(_pqh_representative_names "")
+foreach(_comp IN LISTS PQH_REPRESENTATIVE_COMPONENTS)
+    list(APPEND _pqh_representative_names "${PQH_COMP_NAME_${_comp}}")
+endforeach()
+
+# Labels a component test, adding `representative` for a representative component's.
+#   test: test name
+#   name: the component's name, as in components.def
+function(pqh_component_test test name)
+    set(_labels component)
+    if(name IN_LIST _pqh_representative_names)
+        list(APPEND _labels representative)
+    endif()
+    set_tests_properties(${test} PROPERTIES LABELS "${_labels}" SKIP_RETURN_CODE 77)
+endfunction()
+
+# Component conformance: one test per component in the build, since some (SLH-DSA) are slow.
 foreach(_comp IN LISTS PQH_ENABLED_COMPONENTS)
     if(PQH_COMP_TYPE_${_comp} STREQUAL "SIG")
         add_test(NAME comp_sig_${_comp} COMMAND test_comp_sig "${PQH_COMP_NAME_${_comp}}")
-        set_tests_properties(comp_sig_${_comp} PROPERTIES SKIP_RETURN_CODE 77)
+        pqh_component_test(comp_sig_${_comp} "${PQH_COMP_NAME_${_comp}}")
+    else()
+        add_test(NAME comp_kem_${_comp} COMMAND test_comp_kem "${PQH_COMP_NAME_${_comp}}")
+        pqh_component_test(comp_kem_${_comp} "${PQH_COMP_NAME_${_comp}}")
     endif()
 endforeach()
+# Classical known answers (Valgrind runs them: they are a few operations) and the cross-backend
+# test.
+set_tests_properties(test_classical_kat PROPERTIES LABELS "component;representative")
+set_tests_properties(test_interop_pq PROPERTIES LABELS "component")
 
 # One test per imported vector file (Wycheproof, NIST ACVP, NIST KAT); a component not in the
 # build, or an operation its backend lacks, is skipped.
@@ -66,7 +104,10 @@ foreach(_source IN ITEMS wycheproof acvp nist_kat)
     foreach(_file IN LISTS _pqh_vector_files)
         get_filename_component(_name ${_file} NAME_WE)
         add_test(NAME ${_source}_${_name} COMMAND test_component_vectors ${_file})
-        set_tests_properties(${_source}_${_name} PROPERTIES SKIP_RETURN_CODE 77)
+        # the component a file is for, from its `component = <name>` line
+        file(STRINGS ${_file} _component REGEX "^component = " LIMIT_COUNT 1)
+        string(REGEX REPLACE "^component = " "" _component "${_component}")
+        pqh_component_test(${_source}_${_name} "${_component}")
     endforeach()
 endforeach()
 

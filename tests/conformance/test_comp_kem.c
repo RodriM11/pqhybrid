@@ -5,8 +5,12 @@
  * generation exactly when SEED_KEYGEN is set and implemented, the public key of a private key
  * exactly when PK_FROM_SK is set and implemented, derandomised encapsulation exactly when
  * ENCAPS_DERAND is set and implemented, tampered ciphertexts, argument checks and the behaviour
- * before PQH_init(). */
+ * before PQH_init().
+ *
+ * Usage: test_comp_kem [component name]: every KEM component in the build, or the one named
+ * (skipped, exit 77, if it is not in the build). */
 
+#include <stdio.h>
 #include <string.h>
 
 #include <pqhybrid/pqhybrid.h>
@@ -145,8 +149,35 @@ static void test_component(PQH_KEM_COMP_ID id) {
     CHECK_EQ_INT(pqh_comp_kem_decaps(id, ss, ct, NULL), PQH_ERR_INVALID_ARG);
 }
 
-int main(void) {
+/**
+ * Finds a KEM component by name.
+ *
+ * @param name component name, as in components.def
+ * @param[out] id its identifier, set when found
+ * @return 1 if found, 0 otherwise.
+ */
+static int find_component(const char *name, PQH_KEM_COMP_ID *id) {
+    for (int i = 0; i < (int)PQH_KEM_COMP__COUNT; i++) {
+        if (strcmp(pqh_kem_comp_meta((PQH_KEM_COMP_ID)i)->name, name) == 0) {
+            *id = (PQH_KEM_COMP_ID)i;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int main(int argc, char **argv) {
     int tested = 0;
+    PQH_KEM_COMP_ID only = PQH_KEM_COMP__COUNT;
+
+    if (argc > 2 || (argc == 2 && !find_component(argv[1], &only))) {
+        fprintf(stderr, "usage: test_comp_kem [component name]\n");
+        return 2;
+    }
+    if (only != PQH_KEM_COMP__COUNT && !pqh_comp_kem_available(only)) {
+        printf("%s not in this build: skipped\n", argv[1]);
+        return 77;
+    }
 
     for (int i = 0; i < (int)PQH_KEM_COMP__COUNT; i++) {
         if (pqh_comp_kem_available((PQH_KEM_COMP_ID)i)) {
@@ -158,7 +189,8 @@ int main(void) {
 
     CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
     for (int i = 0; i < (int)PQH_KEM_COMP__COUNT; i++) {
-        if (pqh_comp_kem_available((PQH_KEM_COMP_ID)i)) {
+        if (pqh_comp_kem_available((PQH_KEM_COMP_ID)i) &&
+            (only == PQH_KEM_COMP__COUNT || only == (PQH_KEM_COMP_ID)i)) {
             test_component((PQH_KEM_COMP_ID)i);
             tested++;
         }
