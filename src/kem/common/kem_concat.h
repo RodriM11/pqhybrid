@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /* Concatenation KEM (docs/DESIGN.md, section 6.3), shared by the TLS constructions that follow
- * RFC 9954 (rfc10024, tls_mlkem_x448_04, tls_hqckem_03): public keys, secret keys, ciphertexts and
- * shared secrets are the components' values concatenated in the wire order the calling
- * construction gives. Internal. */
+ * RFC 9954 (rfc10024, tls_mlkem_x448_04, tls_hqckem_03, and rfc9954 for pqhybrid-defined
+ * combinations): public keys, secret keys, ciphertexts and shared secrets are the components'
+ * values concatenated in the wire order the calling construction gives. Internal. */
 
 #ifndef PQH_KEM_CONCAT_H
 #define PQH_KEM_CONCAT_H
@@ -51,7 +51,7 @@ PQH_INTERNAL PQH_STATUS pqh_kem_concat_encaps(const PQH_KEM_COMP_ID *comp, size_
  * @param ct ciphertext, as produced by pqh_kem_concat_encaps()
  * @param sk secret key, as produced by pqh_kem_concat_keypair()
  * @return PQH_SUCCESS, or the first component failure (PQH_ERROR for a ciphertext a component
- *         rejects, e.g. an invalid EC point or an all-zero X25519/X448 secret; ML-KEM and HQC
+ *         rejects, e.g. an invalid EC point or an all-zero X25519/X448 secret; the PQ KEMs
  *         reject implicitly and do not fail).
  */
 PQH_INTERNAL PQH_STATUS pqh_kem_concat_decaps(const PQH_KEM_COMP_ID *comp, size_t n, uint8_t *ss,

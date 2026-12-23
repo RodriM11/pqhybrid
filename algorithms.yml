@@ -124,4 +124,41 @@ kem:
       combiner: C2PRI
       key_format: EXPANDED
 
+  # Generic concatenation hybrids of RFC 9954, pqhybrid-defined (no IANA code points): an
+  # experimental PQ KEM with an EC group, with ML-KEM, or with both; wire order ML-KEM, the
+  # other PQ KEM, the EC group, as in the names.
+  rfc9954:
+    - name: NTRUHPS2048677X25519
+      components: [NTRU_HPS2048677, X25519]
+    - name: NTRUHPS2048677SecP256r1
+      components: [NTRU_HPS2048677, ECDH_P256]
+    - name: FrodoKEM976AESX25519
+      components: [FRODOKEM_976_AES, X25519]
+    - name: FrodoKEM976AESSecP256r1
+      components: [FRODOKEM_976_AES, ECDH_P256]
+    - name: NTRUHPS4096821X448
+      components: [NTRU_HPS4096821, X448]
+    - name: NTRUHPS4096821SecP384r1
+      components: [NTRU_HPS4096821, ECDH_P384]
+    - name: FrodoKEM1344AESX448
+      components: [FRODOKEM_1344_AES, X448]
+    - name: FrodoKEM1344AESSecP384r1
+      components: [FRODOKEM_1344_AES, ECDH_P384]
+    - name: MLKEM768NTRUHPS2048677
+      components: [ML_KEM_768, NTRU_HPS2048677]
+    - name: MLKEM768FrodoKEM976AES
+      components: [ML_KEM_768, FRODOKEM_976_AES]
+    - name: MLKEM1024NTRUHPS4096821
+      components: [ML_KEM_1024, NTRU_HPS4096821]
+    - name: MLKEM1024FrodoKEM1344AES
+      components: [ML_KEM_1024, FRODOKEM_1344_AES]
+    - name: MLKEM768NTRUHPS2048677SecP256r1
+      components: [ML_KEM_768, NTRU_HPS2048677, ECDH_P256]
+    - name: MLKEM768FrodoKEM976AESSecP256r1
+      components: [ML_KEM_768, FRODOKEM_976_AES, ECDH_P256]
+    - name: MLKEM1024NTRUHPS4096821SecP384r1
+      components: [ML_KEM_1024, NTRU_HPS4096821, ECDH_P384]
+    - name: MLKEM1024FrodoKEM1344AESSecP384r1
+      components: [ML_KEM_1024, FRODOKEM_1344_AES, ECDH_P384]
+
 sig: {}
