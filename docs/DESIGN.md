@@ -217,6 +217,7 @@ pqhybrid/
 │   ├── check_spdx.sh                                                 SPDX header in every file
 │   ├── check_commits.sh                                              DCO sign-off and Conventional Commits
 │   ├── check_docs.py                                                 every function documented, with parameters and result (§18)
+│   ├── run_valgrind.py                                               the Valgrind selection of a build's tests (§15.4)
 │   ├── check_constructions.py                                        construction documents and docs/ALGORITHMS.md, merged across builds (§19)
 │   ├── update_docs.py                                                builds pqh_info once per PQ backend and runs check_constructions.py (§19.2)
 │   └── vectors/                                                      importers for upstream test vectors (wycheproof.py, …)
@@ -1196,7 +1197,7 @@ tests/
 |---|---|---|
 | Symmetric | Known-answer tests; HKDF output-length limits; invalid arguments | FIPS 180-4 / 202 examples, RFC 4231, RFC 5869, SP 800-185 |
 | Classical components | Sizes, round trip, known answers, invalid points/keys/signatures | RFC 7748, RFC 8032, Wycheproof |
-| PQ components | Sizes, round trip, tampered inputs (implicit rejection for ML-KEM, HQC, NTRU-HPS and FrodoKEM); NTRU-HPS and FrodoKEM decapsulation against their submissions' known answers; ML-KEM key generation from seed, decapsulation including implicit rejection, encapsulation- and decapsulation-key checks; ML-DSA and SLH-DSA key generation from seed (backends with `SEED_KEYGEN`) and verification of pure ML-DSA and SLH-DSA with contexts. Their signature generation is hedged and has no known-answer test. Signature tampering flips every byte of a signature up to 1024 bytes, and the first and last 256 bytes and 512 spread over the rest for longer (SLH-DSA) signatures. HQC has no published vectors yet: round trips and tampering only | NIST ACVP vectors (ACVP-Server `gen-val/json-files`); NTRU-HPS and FrodoKEM NIST KAT files (§15.3) |
+| PQ components | Sizes, round trip, tampered inputs (implicit rejection for ML-KEM, HQC, NTRU-HPS and FrodoKEM); NTRU-HPS and FrodoKEM decapsulation against their submissions' known answers; ML-KEM key generation from seed, decapsulation including implicit rejection, encapsulation- and decapsulation-key checks; ML-DSA and SLH-DSA key generation from seed (backends with `SEED_KEYGEN`) and verification of pure ML-DSA and SLH-DSA with contexts. Their signature generation is hedged and has no known-answer test. Signature tampering flips every byte of a signature up to 64 bytes, and the first and last 16 bytes and 32 spread over the rest for longer ones: the components' own test suites check their signatures in depth, and this shows that the whole signature reaches them. HQC has no published vectors yet: round trips and tampering only | NIST ACVP vectors (ACVP-Server `gen-val/json-files`); NTRU-HPS and FrodoKEM NIST KAT files (§15.3) |
 | Hybrid variants | Published decapsulation/verification vectors (decapsulation gives the vector's secret; the vector's public key matches its secret key); sizes and, for concatenations, wire order checked against the specs' tables by running each component on its slices; round trips; tampering each component's part of ct separately (decaps must give the spec's rejection behaviour) and of sig/pk (verify must fail); the ML-KEM encapsulation key check; truncated/extended signatures; non-empty context handling | Vectors published with the pinned spec versions: X-Wing (appendix C), composite ML-KEM (appendix G); RFC 10024 and the TLS drafts publish none. draft-irtf-cfrg-hybrid-kems publishes none for its generic frameworks: its ML-KEM algorithms have vectors computed independently from the draft's definitions (§15.3), and all of them, HQC included, are checked against their combiner computed from the components' outputs |
 | Regression KATs | Deterministic-mode keygen/encaps/decaps and keygen/sign/verify per variant; SHA-256 of the outputs compared with a committed value per (variant, backend configuration) | Generated in-tree |
 | Interop | ML-KEM, ML-DSA and SLH-DSA through liboqs and OpenSSL in one binary: identical ML-KEM keys from one seed; ciphertexts from one decapsulated by the other, also with implicit rejection; signatures from one verified by the other, with and without context | — |
@@ -1216,7 +1217,8 @@ Where a spec publishes no vectors for an instance pqhybrid defines, a script com
 ### 15.4 Tooling
 
 - AddressSanitizer + UndefinedBehaviorSanitizer builds.
-- Valgrind memcheck, in quick mode (`PQH_TEST_QUICK`): the SLH-DSA small ("s") parameter sets, whose signing takes up to seconds natively, are left out, and fewer signature bytes are tampered; the fast ("f") sets run the same code.
+- Component tests carry the CTest label `component` (`tests/CMakeLists.txt`): the conformance test of each component, its vector files, the classical known answers and the PQ interop test. A component behaves the same whatever pqhybrid's build options, so one Linux job per PQ backend runs them, the sanitizer jobs run them, and the other jobs leave them out (`ctest -LE component`). Every job runs every other test, the hybrid tests included.
+- Valgrind memcheck (`scripts/run_valgrind.py`, on a liboqs and an OpenSSL PQ build): every test without the label `component`, and the component tests labelled `representative`, those of one component per backend implementation file (ML-KEM-768, X25519, ECDH P-256, ML-DSA-65, SLH-DSA-SHA2-128f, Ed25519, ECDSA P-256), since the other components go through the same pqhybrid code. In quick mode (`PQH_TEST_QUICK`), the tests that loop over components leave out the slow ones (the SLH-DSA small ("s") parameter sets).
 - Constant-time checking of pqhybrid's own code (constructions, combiners) with Valgrind, secrets marked as undefined, in the style of liboqs; suppressions for backend internals.
 - Coverage (gcov/lcov) reported per PR.
 - Fuzzing deferred.
@@ -1250,11 +1252,11 @@ A pull request push runs 15 jobs, and 18 when it changes the build system, the b
 
 | Workflow | When | Content |
 |---|---|---|
-| `linux.yml` | PRs, main | 9 combinations on Ubuntu 24.04 x86-64 and arm64: gcc and clang; static and shared; `PQH_THREADS=c11`; `PQH_LOGGING` on and off; error marks off; `PQH_PQ_BACKEND=openssl` with each compiler; PQ interop; install and `find_package()` consumer |
+| `linux.yml` | PRs, main | 9 combinations on Ubuntu 24.04 x86-64 and arm64: gcc and clang; static and shared; `PQH_THREADS=c11`; `PQH_LOGGING` on and off; error marks off; `PQH_PQ_BACKEND=openssl` with each compiler; PQ interop; install and `find_package()` consumer. The component tests run in one job per PQ backend (§15.4) |
 | `versions.yml` | PRs changing `CMakeLists.txt`, `cmake/`, `src/common/backend/` or the actions; main; weekly; on demand | rejection of OpenSSL 3.0 and liboqs 0.16.0 (configure and compile time); liboqs main (informational: `continue-on-error`) |
 | `macos.yml` | main; weekly; on demand | macOS arm64; clang; static with `PQH_LOGGING`, shared without; install and consumer |
 | `sanitizers.yml` | PRs, main | ASan + UBSan: logging on with liboqs, logging off with OpenSSL as PQ backend |
-| `valgrind.yml` | PRs (logging on), main (on and off) | Valgrind memcheck of every unit test and vector file, in quick mode (§15.4) |
+| `valgrind.yml` | PRs (logging on), main (on and off) | Valgrind memcheck of every test but the component ones, and of one representative component per backend implementation file, on a liboqs and an OpenSSL PQ build, in quick mode (§15.4) |
 | `repo-checks.yml` | PRs, main | one job for clang-format 18, SPDX headers, function descriptions (`scripts/check_docs.py`) and generated files; one for `docs/ALGORITHMS.md` and the construction documents (§19.4) |
 | `commits.yml` | PRs | DCO sign-off and Conventional Commits, for every commit and the PR title |
 
