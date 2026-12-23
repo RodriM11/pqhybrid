@@ -15,9 +15,6 @@
 /* liboqs's functions for one signature algorithm. */
 typedef struct {
     const char *name;
-    /* 1 if the algorithm takes context strings (CTX_STR). liboqs's _with_ctx_str functions of
-     * the others accept an empty context only as NULL. */
-    int ctx_str;
     OQS_STATUS (*keypair)(uint8_t *pk, uint8_t *sk);
     /* clang-format 18 mislays multi-line function-pointer members */
     /* clang-format off */
@@ -41,7 +38,6 @@ typedef struct {
     PQH_LIBOQS_SIG_SIZES(id, oqs)                                                                  \
     static const LIBOQS_SIG oqs_##oqs = {                                                          \
         text,                                                                                      \
-        (PQH_COMP_FLAGS_##id & PQH_COMP_F_CTX_STR) != 0,                                           \
         OQS_SIG_##oqs##_keypair,                                                                   \
         OQS_SIG_##oqs##_sign_with_ctx_str,                                                         \
         OQS_SIG_##oqs##_verify_with_ctx_str,                                                       \
@@ -64,8 +60,7 @@ typedef struct {
 PQH_INTERNAL PQH_STATUS pqh_liboqs_sig_keypair(const void *h, uint8_t *pk, uint8_t *sk);
 
 /**
- * Signs a message under a context string. For an algorithm without contexts, liboqs is given
- * NULL as the (empty) context.
+ * Signs a message under a context string; an empty context is given to liboqs as NULL.
  *
  * @param h liboqs's functions (LIBOQS_SIG)
  * @param[out] sig signature
