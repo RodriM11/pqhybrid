@@ -102,26 +102,26 @@ PQH_INTERNAL extern const PQH_KEM pqh_kem_template_cfrg_hybrid_kems_12_hqc5_x448
 #if defined(PQH_ENABLE_KEM_CFRG_HYBRID_KEMS_12_HQC5_P384_CG)
 PQH_INTERNAL extern const PQH_KEM pqh_kem_template_cfrg_hybrid_kems_12_hqc5_p384_cg;
 #endif
-#if defined(PQH_ENABLE_KEM_RFC9954_NTRUHPS2048677X25519)
-PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc9954_ntruhps2048677x25519;
+#if defined(PQH_ENABLE_KEM_RFC9954_X25519NTRUHPS2048677)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc9954_x25519ntruhps2048677;
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP256R1NTRUHPS2048677)
 PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc9954_secp256r1ntruhps2048677;
 #endif
-#if defined(PQH_ENABLE_KEM_RFC9954_FRODOKEM976AESX25519)
-PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc9954_frodokem976aesx25519;
+#if defined(PQH_ENABLE_KEM_RFC9954_X25519FRODOKEM976AES)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc9954_x25519frodokem976aes;
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP256R1FRODOKEM976AES)
 PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc9954_secp256r1frodokem976aes;
 #endif
-#if defined(PQH_ENABLE_KEM_RFC9954_NTRUHPS4096821X448)
-PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc9954_ntruhps4096821x448;
+#if defined(PQH_ENABLE_KEM_RFC9954_X448NTRUHPS4096821)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc9954_x448ntruhps4096821;
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1NTRUHPS4096821)
 PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc9954_secp384r1ntruhps4096821;
 #endif
-#if defined(PQH_ENABLE_KEM_RFC9954_FRODOKEM1344AESX448)
-PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc9954_frodokem1344aesx448;
+#if defined(PQH_ENABLE_KEM_RFC9954_X448FRODOKEM1344AES)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc9954_x448frodokem1344aes;
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1FRODOKEM1344AES)
 PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc9954_secp384r1frodokem1344aes;
@@ -251,26 +251,26 @@ const PQH_KEM *const pqh_kem_templates[] = {
 #if defined(PQH_ENABLE_KEM_CFRG_HYBRID_KEMS_12_HQC5_P384_CG)
     &pqh_kem_template_cfrg_hybrid_kems_12_hqc5_p384_cg,
 #endif
-#if defined(PQH_ENABLE_KEM_RFC9954_NTRUHPS2048677X25519)
-    &pqh_kem_template_rfc9954_ntruhps2048677x25519,
+#if defined(PQH_ENABLE_KEM_RFC9954_X25519NTRUHPS2048677)
+    &pqh_kem_template_rfc9954_x25519ntruhps2048677,
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP256R1NTRUHPS2048677)
     &pqh_kem_template_rfc9954_secp256r1ntruhps2048677,
 #endif
-#if defined(PQH_ENABLE_KEM_RFC9954_FRODOKEM976AESX25519)
-    &pqh_kem_template_rfc9954_frodokem976aesx25519,
+#if defined(PQH_ENABLE_KEM_RFC9954_X25519FRODOKEM976AES)
+    &pqh_kem_template_rfc9954_x25519frodokem976aes,
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP256R1FRODOKEM976AES)
     &pqh_kem_template_rfc9954_secp256r1frodokem976aes,
 #endif
-#if defined(PQH_ENABLE_KEM_RFC9954_NTRUHPS4096821X448)
-    &pqh_kem_template_rfc9954_ntruhps4096821x448,
+#if defined(PQH_ENABLE_KEM_RFC9954_X448NTRUHPS4096821)
+    &pqh_kem_template_rfc9954_x448ntruhps4096821,
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1NTRUHPS4096821)
     &pqh_kem_template_rfc9954_secp384r1ntruhps4096821,
 #endif
-#if defined(PQH_ENABLE_KEM_RFC9954_FRODOKEM1344AESX448)
-    &pqh_kem_template_rfc9954_frodokem1344aesx448,
+#if defined(PQH_ENABLE_KEM_RFC9954_X448FRODOKEM1344AES)
+    &pqh_kem_template_rfc9954_x448frodokem1344aes,
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1FRODOKEM1344AES)
     &pqh_kem_template_rfc9954_secp384r1frodokem1344aes,
@@ -404,26 +404,26 @@ PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_cfrg_hybrid_kems_1
 #if defined(PQH_ENABLE_KEM_CFRG_HYBRID_KEMS_12_HQC5_P384_CG)
 PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_cfrg_hybrid_kems_12_hqc5_p384_cg;
 #endif
-#if defined(PQH_ENABLE_KEM_RFC9954_NTRUHPS2048677X25519)
-PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_ntruhps2048677x25519;
+#if defined(PQH_ENABLE_KEM_RFC9954_X25519NTRUHPS2048677)
+PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_x25519ntruhps2048677;
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP256R1NTRUHPS2048677)
 PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_secp256r1ntruhps2048677;
 #endif
-#if defined(PQH_ENABLE_KEM_RFC9954_FRODOKEM976AESX25519)
-PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_frodokem976aesx25519;
+#if defined(PQH_ENABLE_KEM_RFC9954_X25519FRODOKEM976AES)
+PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_x25519frodokem976aes;
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP256R1FRODOKEM976AES)
 PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_secp256r1frodokem976aes;
 #endif
-#if defined(PQH_ENABLE_KEM_RFC9954_NTRUHPS4096821X448)
-PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_ntruhps4096821x448;
+#if defined(PQH_ENABLE_KEM_RFC9954_X448NTRUHPS4096821)
+PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_x448ntruhps4096821;
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1NTRUHPS4096821)
 PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_secp384r1ntruhps4096821;
 #endif
-#if defined(PQH_ENABLE_KEM_RFC9954_FRODOKEM1344AESX448)
-PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_frodokem1344aesx448;
+#if defined(PQH_ENABLE_KEM_RFC9954_X448FRODOKEM1344AES)
+PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_x448frodokem1344aes;
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1FRODOKEM1344AES)
 PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_secp384r1frodokem1344aes;
@@ -553,26 +553,26 @@ const PQH_KEM_LAYOUT_ENTRY *const pqh_kem_layouts[] = {
 #if defined(PQH_ENABLE_KEM_CFRG_HYBRID_KEMS_12_HQC5_P384_CG)
     &pqh_kem_layout_cfrg_hybrid_kems_12_hqc5_p384_cg,
 #endif
-#if defined(PQH_ENABLE_KEM_RFC9954_NTRUHPS2048677X25519)
-    &pqh_kem_layout_rfc9954_ntruhps2048677x25519,
+#if defined(PQH_ENABLE_KEM_RFC9954_X25519NTRUHPS2048677)
+    &pqh_kem_layout_rfc9954_x25519ntruhps2048677,
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP256R1NTRUHPS2048677)
     &pqh_kem_layout_rfc9954_secp256r1ntruhps2048677,
 #endif
-#if defined(PQH_ENABLE_KEM_RFC9954_FRODOKEM976AESX25519)
-    &pqh_kem_layout_rfc9954_frodokem976aesx25519,
+#if defined(PQH_ENABLE_KEM_RFC9954_X25519FRODOKEM976AES)
+    &pqh_kem_layout_rfc9954_x25519frodokem976aes,
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP256R1FRODOKEM976AES)
     &pqh_kem_layout_rfc9954_secp256r1frodokem976aes,
 #endif
-#if defined(PQH_ENABLE_KEM_RFC9954_NTRUHPS4096821X448)
-    &pqh_kem_layout_rfc9954_ntruhps4096821x448,
+#if defined(PQH_ENABLE_KEM_RFC9954_X448NTRUHPS4096821)
+    &pqh_kem_layout_rfc9954_x448ntruhps4096821,
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1NTRUHPS4096821)
     &pqh_kem_layout_rfc9954_secp384r1ntruhps4096821,
 #endif
-#if defined(PQH_ENABLE_KEM_RFC9954_FRODOKEM1344AESX448)
-    &pqh_kem_layout_rfc9954_frodokem1344aesx448,
+#if defined(PQH_ENABLE_KEM_RFC9954_X448FRODOKEM1344AES)
+    &pqh_kem_layout_rfc9954_x448frodokem1344aes,
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1FRODOKEM1344AES)
     &pqh_kem_layout_rfc9954_secp384r1frodokem1344aes,
