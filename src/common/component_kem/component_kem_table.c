@@ -30,6 +30,18 @@ PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_hqc_3;
 #if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_HQC_5)
 PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_hqc_5;
 #endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_NTRU_HPS2048677)
+PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_ntru_hps2048677;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_NTRU_HPS4096821)
+PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_ntru_hps4096821;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_FRODOKEM_976_AES)
+PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_frodokem_976_aes;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_FRODOKEM_1344_AES)
+PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_liboqs_frodokem_1344_aes;
+#endif
 #if defined(PQH_CLASSICAL_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_X25519)
 PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_classical_openssl_x25519;
 #endif
@@ -68,6 +80,18 @@ const PQH_COMP_KEM_IMPL *const pqh_comp_kem_table[PQH_KEM_COMP__COUNT + 1] = {
 #endif
 #if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_HQC_5)
     [PQH_COMP_HQC_5] = &pqh_pq_liboqs_hqc_5,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_NTRU_HPS2048677)
+    [PQH_COMP_NTRU_HPS2048677] = &pqh_pq_liboqs_ntru_hps2048677,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_NTRU_HPS4096821)
+    [PQH_COMP_NTRU_HPS4096821] = &pqh_pq_liboqs_ntru_hps4096821,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_FRODOKEM_976_AES)
+    [PQH_COMP_FRODOKEM_976_AES] = &pqh_pq_liboqs_frodokem_976_aes,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_FRODOKEM_1344_AES)
+    [PQH_COMP_FRODOKEM_1344_AES] = &pqh_pq_liboqs_frodokem_1344_aes,
 #endif
 #if defined(PQH_CLASSICAL_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_X25519)
     [PQH_COMP_X25519] = &pqh_classical_openssl_x25519,
