@@ -76,6 +76,19 @@ foreach(_file IN LISTS _pqh_kem_vector_files)
     set_tests_properties(kem_vectors_${_name} PROPERTIES SKIP_RETURN_CODE 77)
 endforeach()
 
+# The cfrg_hybrid_kems_12 construction, when an algorithm of it is in the build.
+foreach(_alg IN LISTS PQH_ENABLED_ALGORITHMS)
+    if(PQH_ALG_CONSTRUCTION_${_alg} STREQUAL "kem/cfrg_hybrid_kems_12" AND
+       NOT TARGET test_cfrg_hybrid_kems_12)
+        add_executable(test_cfrg_hybrid_kems_12 hybrid/test_cfrg_hybrid_kems_12.c)
+        target_link_libraries(test_cfrg_hybrid_kems_12 PRIVATE pqhybrid_obj pqh_compile_options)
+        target_include_directories(test_cfrg_hybrid_kems_12 PRIVATE ${PROJECT_SOURCE_DIR}/src)
+        target_compile_definitions(test_cfrg_hybrid_kems_12 PRIVATE
+            PQH_RANDOM_SCALAR_VECTORS="${CMAKE_CURRENT_SOURCE_DIR}/vectors/random_scalar/random_scalar.rsp")
+        add_test(NAME test_cfrg_hybrid_kems_12 COMMAND test_cfrg_hybrid_kems_12)
+    endif()
+endforeach()
+
 # Configure-time logic run in CMake script mode.
 add_test(NAME cmake_backend_flags
          COMMAND ${CMAKE_COMMAND} -DPQH_SOURCE_DIR=${PROJECT_SOURCE_DIR}

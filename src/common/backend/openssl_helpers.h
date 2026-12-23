@@ -40,6 +40,7 @@
 #include <openssl/err.h>
 #include <openssl/evp.h>
 
+#include "../components/ec_scalar.h"
 #include "../internal.h"
 
 /* --- library context and prefetched objects --------------------------------------------- */

@@ -14,12 +14,15 @@
 /* A backend's implementation of one KEM component. `h` carries the backend's data for the
  * component and is passed to every function. keypair_from_seed is NULL when the backend does
  * not implement it (section 7.3.2). Functions may assume valid, non-NULL arguments of the
- * component's sizes; the dispatch below checks them and cleanses secret outputs on failure. */
+ * component's sizes, and output buffers that overlap no input; the dispatch below checks the
+ * arguments and cleanses secret outputs on failure. */
 typedef struct {
     PQH_STATUS (*keypair)(const void *h, uint8_t *pk, uint8_t *sk);
     PQH_STATUS (*keypair_from_seed)(const void *h, uint8_t *pk, uint8_t *sk, const uint8_t *seed);
     PQH_STATUS (*pk_from_sk)(const void *h, uint8_t *pk, const uint8_t *sk);
     PQH_STATUS (*encaps)(const void *h, uint8_t *ct, uint8_t *ss, const uint8_t *pk);
+    PQH_STATUS(*encaps_derand)
+    (const void *h, uint8_t *ct, uint8_t *ss, const uint8_t *pk, const uint8_t *coins);
     PQH_STATUS (*decaps)(const void *h, uint8_t *ss, const uint8_t *ct, const uint8_t *sk);
     const void *h;
 } PQH_COMP_KEM_IMPL;
@@ -86,6 +89,25 @@ PQH_INTERNAL PQH_STATUS pqh_comp_kem_pk_from_sk(PQH_KEM_COMP_ID id, uint8_t *pk,
  */
 PQH_INTERNAL PQH_STATUS pqh_comp_kem_encaps(PQH_KEM_COMP_ID id, uint8_t *ct, uint8_t *ss,
                                             const uint8_t *pk);
+
+/**
+ * Encapsulates to a component public key with the given randomness instead of drawing it
+ * (ENCAPS_DERAND): the same coins and pk always give the same ct and ss. For XDH and ECDH the
+ * coins are the ephemeral private key, in the component's private-key encoding: ct is its public
+ * key and ss the DH output with pk.
+ *
+ * @param id component identifier
+ * @param[out] ct ciphertext, ct_len bytes
+ * @param[out] ss shared secret, ss_len bytes; cleansed on failure
+ * @param pk public key, pk_len bytes
+ * @param coins randomness, coins_len bytes of the component's metadata
+ * @return PQH_SUCCESS; PQH_ERR_UNSUPPORTED for a component not in this build or whose backend
+ * does not implement it; PQH_ERR_INVALID_ARG for a NULL buffer; PQH_ERR_NOT_INIT before
+ * PQH_init(); PQH_ERROR if the backend fails or rejects pk or the coins (e.g. an ECDH scalar
+ * outside [1, n-1]).
+ */
+PQH_INTERNAL PQH_STATUS pqh_comp_kem_encaps_derand(PQH_KEM_COMP_ID id, uint8_t *ct, uint8_t *ss,
+                                                   const uint8_t *pk, const uint8_t *coins);
 
 /**
  * Decapsulates a component ciphertext.

@@ -1,0 +1,24 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* Generic hybrid KEMs of draft-irtf-cfrg-hybrid-kems-12 (docs/constructions/kem/
+ * cfrg_hybrid_kems_12.md): a PQ KEM and a classical component used as a nominal group (XDH or
+ * ECDH), in the UG framework (universal combiner) or the CG framework (C2PRI combiner), with the
+ * draft's seed decapsulation key or its alternative, expanded one. The draft registers no
+ * algorithm, so every algorithm is defined in algorithms.yml. */
+
+/*               name                 type spec                            version flags */
+PQH_CONSTRUCTION(cfrg_hybrid_kems_12, KEM, "draft-irtf-cfrg-hybrid-kems", "12",   DEFINITIONS_ALLOWED)
+
+/*       name       type role       family required flags  presence */
+PQH_SLOT(pq,        KEM, PQ,        ANY,   0,              REQUIRED)
+PQH_SLOT(classical, KEM, CLASSICAL, ANY,   PK_FROM_SK | ENCAPS_DERAND, REQUIRED)
+
+/*        name        type    values or attributes */
+PQH_PARAM(label,      BYTES,  SUFFIX_FREE)
+PQH_PARAM(combiner,   CHOICE, UNIVERSAL|C2PRI)
+PQH_PARAM(key_format, CHOICE, SEED|EXPANDED)
+
+/* The seed key format derives the PQ key pair from a seed (SEED_KEYGEN); the C2PRI combiner
+ * relies on the PQ KEM's C2PRI property. */
+PQH_PARAM_REQUIRES(key_format, SEED,  pq, SEED_KEYGEN)
+PQH_PARAM_REQUIRES(combiner,   C2PRI, pq, C2PRI)
