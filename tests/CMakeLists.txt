@@ -57,9 +57,9 @@ foreach(_comp IN LISTS PQH_ENABLED_COMPONENTS)
     endif()
 endforeach()
 
-# One test per imported vector file (Wycheproof, NIST ACVP); a component not in the build, or an
-# operation its backend lacks, is skipped.
-foreach(_source IN ITEMS wycheproof acvp)
+# One test per imported vector file (Wycheproof, NIST ACVP, NIST KAT); a component not in the
+# build, or an operation its backend lacks, is skipped.
+foreach(_source IN ITEMS wycheproof acvp nist_kat)
     file(GLOB _pqh_vector_files "${CMAKE_CURRENT_SOURCE_DIR}/vectors/components/${_source}/*.rsp")
     foreach(_file IN LISTS _pqh_vector_files)
         get_filename_component(_name ${_file} NAME_WE)
