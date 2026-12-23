@@ -18,8 +18,9 @@ TLS 1.3, with key combiners for the raw-secret ones, the generic CFRG hybrid KEM
 over ML-KEM or HQC with X25519, X448, P-256 or P-384, and RFC 9954 combinations of the
 NTRU-HPS and FrodoKEM with EC groups, ML-KEM or both. The first hybrid signatures are
 composite ML-DSA (RFC 10073) with Ed25519 or ECDSA P-256/P-384; they need the OpenSSL PQ
-backend (`-DPQH_PQ_BACKEND=openssl`), since liboqs has no ML-DSA seed key generation yet. See
-[docs/ALGORITHMS.md](docs/ALGORITHMS.md).
+backend (`-DPQH_PQ_BACKEND=openssl`), since liboqs has no ML-DSA seed key generation yet. The
+round 3 candidates of NIST's additional signatures are available as components through liboqs.
+See [docs/ALGORITHMS.md](docs/ALGORITHMS.md).
 
 ## Documentation
 
