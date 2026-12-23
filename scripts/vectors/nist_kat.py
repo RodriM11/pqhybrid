@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Imports NIST-format KAT files of pqhybrid's experimental PQ KEMs (docs/DESIGN.md, section 15.3).
+"""Imports NIST-format KAT files of NTRU-HPS and FrodoKEM (docs/DESIGN.md, section 15.3).
 
 Usage:
   python3 scripts/vectors/nist_kat.py --frodo <PQCrypto-LWEKE checkout> \\

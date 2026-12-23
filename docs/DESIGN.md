@@ -642,7 +642,7 @@ Where a pinned spec requires a particular encoding, the component's format is th
 
 HQC parameter sets are named HQC-1, HQC-3 and HQC-5 (security categories 1, 3 and 5), with sizes from the current HQC specification pending FIPS 207. Constructions may use other names for them (draft-preussmattsson-tls-hqckem-03 writes HQC-KEM-128/192/256); algorithm names keep the spec's identifiers (e.g. HQCKEM192MLKEM768), while component IDs use the HQC specification's names (`HQC_1`, `HQC_3`, `HQC_5`). liboqs 0.17.0 implements these parameter sets as `hqc_1`, `hqc_3` and `hqc_5`, with exactly these sizes and the 32-byte seed as secret key.
 
-NTRU-HPS-2048-677 and NTRU-HPS-4096-821 (NIST round-3 NTRU, categories 3 and 5) and FrodoKEM-976-AES and FrodoKEM-1344-AES (the current FrodoKEM specification, with salt) are experimental PQ KEMs, not standardised by NIST, used by `rfc9954` only. Their component IDs follow liboqs's names (`NTRU_HPS2048677`, `FRODOKEM_976_AES`, …), their sizes those of their NIST submissions, which liboqs 0.17.0 implements; FrodoKEM-976's shared secret is 24 bytes. eFrodoKEM, meant for ephemeral keys only, is not a component.
+NTRU-HPS-2048-677 and NTRU-HPS-4096-821 (NIST round-3 NTRU, categories 3 and 5) and FrodoKEM-976-AES and FrodoKEM-1344-AES (ISO/IEC 18033-2:2006/Amd 2:2026, the salted variant) are PQ KEMs outside NIST's standards, used by `rfc9954` only. NTRU-HPS is not NTRU+, the KEM South Korea's KpqC competition selected. Their component IDs follow liboqs's names (`NTRU_HPS2048677`, `FRODOKEM_976_AES`, …), their sizes those of their NIST submissions, which liboqs 0.17.0 implements; FrodoKEM-976's shared secret is 24 bytes. eFrodoKEM, meant for ephemeral keys only, is not a component.
 
 Classical key agreement is exposed as a KEM: encapsulation generates an ephemeral key pair, the ciphertext is the ephemeral public key, and the shared secret is the DH output. The ephemeral private key is the randomness of that encapsulation, so derandomised encapsulation (`ENCAPS_DERAND`, §7.3.1) takes it as its coins.
 
@@ -1352,7 +1352,7 @@ CI fails if:
 | TLS ML-KEM/X448 (`tls_mlkem_x448_04`) | MLKEM1024X448, MLKEM768X448 |
 | TLS HQC-KEM (`tls_hqckem_03`) | HQCKEM192X25519, HQCKEM256X448, HQCKEM192MLKEM768, HQCKEM256MLKEM1024, HQCKEM192MLKEM768X25519, HQCKEM256MLKEM1024X448 (experimental) |
 | CFRG hybrid KEMs (`cfrg_hybrid_kems_12`) | `<PQ>-<group>-<UG\|CG>` for MLKEM768 and HQC3 with X25519 and P256, MLKEM1024 and HQC5 with X448 and P384: 16 pqhybrid-defined algorithms (the draft defines none) |
-| RFC 9954 combinations (`rfc9954`) | NTRUHPS2048677X25519, SecP256r1NTRUHPS2048677, FrodoKEM976AESX25519, SecP256r1FrodoKEM976AES, NTRUHPS4096821X448, SecP384r1NTRUHPS4096821, FrodoKEM1344AESX448, SecP384r1FrodoKEM1344AES; MLKEM768NTRUHPS2048677, MLKEM768FrodoKEM976AES, MLKEM1024NTRUHPS4096821, MLKEM1024FrodoKEM1344AES; SecP256r1MLKEM768NTRUHPS2048677, SecP256r1MLKEM768FrodoKEM976AES, SecP384r1MLKEM1024NTRUHPS4096821, SecP384r1MLKEM1024FrodoKEM1344AES: 16 pqhybrid-defined algorithms (experimental components; no code points) |
+| RFC 9954 combinations (`rfc9954`) | NTRUHPS2048677X25519, SecP256r1NTRUHPS2048677, FrodoKEM976AESX25519, SecP256r1FrodoKEM976AES, NTRUHPS4096821X448, SecP384r1NTRUHPS4096821, FrodoKEM1344AESX448, SecP384r1FrodoKEM1344AES; MLKEM768NTRUHPS2048677, MLKEM768FrodoKEM976AES, MLKEM1024NTRUHPS4096821, MLKEM1024FrodoKEM1344AES; SecP256r1MLKEM768NTRUHPS2048677, SecP256r1MLKEM768FrodoKEM976AES, SecP384r1MLKEM1024NTRUHPS4096821, SecP384r1MLKEM1024FrodoKEM1344AES: 16 pqhybrid-defined algorithms (components outside NIST's standards; no code points) |
 
 Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix) of the latest version of each spec at implementation time. All algorithms listed in `algorithms.yml` are enabled by default.
 
@@ -1364,7 +1364,7 @@ Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix
 4. LAMPS composite signatures with KATs and construction document.
 5. LAMPS composite KEM, X-Wing, RFC 10024, TLS ML-KEM/X448 and TLS HQC-KEM, each with its construction document; key combiners (§6.4).
 6. CFRG hybrid KEMs (draft-irtf-cfrg-hybrid-kems-12, UG and CG frameworks), with the generator's `CHOICE` parameters, `SUFFIX_FREE` labels and parameter-implied flags, and the `C2PRI` component flag.
-7. RFC 9954 combinations of experimental PQ KEMs (NTRU-HPS, FrodoKEM-AES) with EC groups, with ML-KEM, and with both, with the NTRU-HPS and FrodoKEM components and their NIST KAT vectors.
+7. RFC 9954 combinations of PQ KEMs outside NIST's standards (NTRU-HPS, FrodoKEM-AES) with EC groups, with ML-KEM, and with both, with the NTRU-HPS and FrodoKEM components and their NIST KAT vectors.
 8. Benchmarks and user documentation.
 
 ### 21.3 Deferred work
@@ -1393,5 +1393,5 @@ Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix
 20. Deterministic test mode (§10.3) and the regression KATs built on it (§15.2): per-variant output hashes of key generation, encapsulation and signing, and per (algorithm, key combiner). Until then, hybrid variants are checked with the specs' vectors, wire-order checks and round trips.
 21. HQC-KEM encapsulation key checks (draft-preussmattsson-tls-hqckem requires those FIPS 207 specifies, if any): once FIPS 207 is published, confirm which checks it specifies, that the HQC backend performs them in its encapsulation (§7.4), and add rejection tests.
 22. CFRG hybrid KEMs (draft-irtf-cfrg-hybrid-kems): the UK and CK frameworks, over a classical KEM rather than a group; the seed key format for HQC once item 17 gives HQC `SEED_KEYGEN`; and, once the CFRG or another document fixes instances and a RandomScalar for each group, those in place of pqhybrid's own (docs/constructions/kem/cfrg_hybrid_kems_12.md, Deviations).
-23. RFC 9954 combinations of experimental PQ KEMs: use registered code-point names if any of them gets one, and add vectors if any are published; NTRU-HPS and FrodoKEM through the OpenSSL backend if it ever provides them.
+23. RFC 9954 combinations of NTRU-HPS and FrodoKEM: use registered code-point names if any of them gets one, and add vectors if any are published; NTRU-HPS and FrodoKEM through the OpenSSL backend if it ever provides them.
 24. SP 800-227 compliance notes for every hybrid KEM: which algorithms qualify through SP 800-133 concatenation (all components approved) or through an SP 800-56C KDF (at least one approved, the approved secret first), and whether each key combiner is exactly an SP 800-56C encoding (the 32-bit counter of the one-step KDF in `SHA3-256-CT`, `KMAC256-CT`'s key and data layout).

@@ -28,11 +28,11 @@
  * (ML-KEM.Encaps_internal with a 32-byte m), to be added with derandomised encapsulation KATs
  * (docs/DESIGN.md, section 21.3, item 2).
  *
- * Experimental PQ KEMs, not standardised by NIST (docs/DESIGN.md, section 7.1). NTRU-HPS (NIST
- * round-3 submission, categories 3 and 5) and FrodoKEM with AES (the current FrodoKEM
- * specification, with salt, as in microsoft/PQCrypto-LWEKE; categories 3 and 5): public key,
- * secret key, ciphertext and shared secret as in liboqs 0.17.0, which match the submissions' KAT
- * files. FrodoKEM-976's shared secret is 24 bytes. No seed key generation, and no C2PRI proof
+ * PQ KEMs outside NIST's standards (docs/DESIGN.md, section 7.1). NTRU-HPS (NIST round-3
+ * finalist, categories 3 and 5; not KpqC's NTRU+) and FrodoKEM with AES (ISO/IEC
+ * 18033-2:2006/Amd 2:2026, the salted variant, as in microsoft/PQCrypto-LWEKE; categories 3 and
+ * 5): public key, secret key, ciphertext and shared secret as in liboqs 0.17.0, which match the
+ * reference implementations' KAT files. FrodoKEM-976's shared secret is 24 bytes. No seed key generation, and no C2PRI proof
  * is known for either. */
 /*                ID           name           role  family pk    sk    ct     ss  seed coins flags */
 PQH_KEM_COMPONENT(ML_KEM_512,  "ML-KEM-512",  PQ,   MLKEM, 800,  1632, 768,   32, 64, 0,     SEED_KEYGEN | C2PRI)

@@ -125,7 +125,7 @@ kem:
       key_format: EXPANDED
 
   # Generic concatenation hybrids of RFC 9954, pqhybrid-defined (no IANA code points): an
-  # experimental PQ KEM with an EC group, with ML-KEM, or with both. The components are listed
+  # NTRU-HPS or FrodoKEM with an EC group, with ML-KEM, or with both. The components are listed
   # in wire order, as in the names: the FIPS-approved one first, as RFC 10024 does (ECDH
   # P-256/P-384, else ML-KEM), then ML-KEM, the other PQ KEM, the EC group.
   rfc9954:

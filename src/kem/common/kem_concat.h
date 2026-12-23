@@ -11,7 +11,7 @@
 #include "../../common/component_kem/component_kem.h"
 #include "../kem_layout.h"
 
-/* Largest number of components of a concatenation KEM (tls_hqckem_03 has three). */
+/* Largest number of components of a concatenation KEM. */
 #define PQH_KEM_CONCAT_MAX 3
 
 /**

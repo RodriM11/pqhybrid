@@ -16,7 +16,7 @@ composite, X-Wing, the TLS hybrid groups, …).
 hybrid KEMs are in place: LAMPS composite ML-KEM, X-Wing, RFC 10024, ML-KEM/X448 and HQC-KEM for
 TLS 1.3, with key combiners for the raw-secret ones, the generic CFRG hybrid KEMs (UG and CG)
 over ML-KEM or HQC with X25519, X448, P-256 or P-384, and RFC 9954 combinations of the
-experimental NTRU-HPS and FrodoKEM with EC groups, ML-KEM or both (see
+NTRU-HPS and FrodoKEM with EC groups, ML-KEM or both (see
 [docs/ALGORITHMS.md](docs/ALGORITHMS.md)).
 Hybrid signatures are next (see [docs/DESIGN.md](docs/DESIGN.md), section 21.2).
 
