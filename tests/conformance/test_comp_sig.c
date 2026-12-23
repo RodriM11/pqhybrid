@@ -26,7 +26,8 @@
 #include "../common/test.h"
 #include "common/component_sig/component_sig.h"
 
-#define MAX 65536
+/* Largest value of any component: OV-V-pkc-skc's 446992-byte public key. */
+#define MAX (512 * 1024)
 
 static uint8_t pk[MAX], sk[MAX], pk2[MAX], sk2[MAX], sig[MAX], sig2[MAX], msg[64], seed[MAX];
 

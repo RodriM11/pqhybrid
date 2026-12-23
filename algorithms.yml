@@ -126,23 +126,23 @@ kem:
 
   # Generic concatenation hybrids of RFC 9954, pqhybrid-defined (no IANA code points): an
   # NTRU-HPS or FrodoKEM with an EC group, with ML-KEM, or with both. The components are listed
-  # in wire order, as in the names: the FIPS-approved one first, as RFC 10024 does (ECDH
-  # P-256/P-384, else ML-KEM), then ML-KEM, the other PQ KEM, the EC group.
+  # in wire order, as in the names: the EC group first, unless it is not FIPS-approved and the
+  # PQ KEM is (as X25519 with ML-KEM in RFC 10024); without an EC group, ML-KEM first.
   rfc9954:
-    - name: NTRUHPS2048677X25519
-      components: [NTRU_HPS2048677, X25519]
+    - name: X25519NTRUHPS2048677
+      components: [X25519, NTRU_HPS2048677]
     - name: SecP256r1NTRUHPS2048677
       components: [ECDH_P256, NTRU_HPS2048677]
-    - name: FrodoKEM976AESX25519
-      components: [FRODOKEM_976_AES, X25519]
+    - name: X25519FrodoKEM976AES
+      components: [X25519, FRODOKEM_976_AES]
     - name: SecP256r1FrodoKEM976AES
       components: [ECDH_P256, FRODOKEM_976_AES]
-    - name: NTRUHPS4096821X448
-      components: [NTRU_HPS4096821, X448]
+    - name: X448NTRUHPS4096821
+      components: [X448, NTRU_HPS4096821]
     - name: SecP384r1NTRUHPS4096821
       components: [ECDH_P384, NTRU_HPS4096821]
-    - name: FrodoKEM1344AESX448
-      components: [FRODOKEM_1344_AES, X448]
+    - name: X448FrodoKEM1344AES
+      components: [X448, FRODOKEM_1344_AES]
     - name: SecP384r1FrodoKEM1344AES
       components: [ECDH_P384, FRODOKEM_1344_AES]
     - name: MLKEM768NTRUHPS2048677

@@ -61,8 +61,8 @@ set(PQH_REPRESENTATIVE_COMPONENTS
     ML_KEM_768        # kem_liboqs.c, kem_mlkem_openssl.c
     X25519            # kem_xdh_openssl.c
     ECDH_P256         # kem_ecdh_openssl.c
-    ML_DSA_65         # sig_mldsa_liboqs.c, sig_mldsa_openssl.c
-    SLH_DSA_SHA2_128F # sig_slhdsa_liboqs.c, sig_slhdsa_openssl.c
+    ML_DSA_65         # sig_liboqs.c (every liboqs signature), sig_mldsa_openssl.c
+    SLH_DSA_SHA2_128F # sig_slhdsa_openssl.c
     ED25519           # sig_eddsa_openssl.c
     ECDSA_P256_SHA256 # sig_ecdsa_openssl.c
 )

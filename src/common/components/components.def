@@ -7,7 +7,8 @@
  *   PQH_SIG_COMPONENT(ID, "name", role, family, pk, sk, sig_min, sig_max, seed, flags)
  *
  * role:   CLASSICAL or PQ
- * family: algorithm family, e.g. MLKEM, HQC, NTRU, FRODOKEM, MLDSA, ECDH, XDH, ECDSA, EDDSA
+ * family: algorithm family, e.g. MLKEM, HQC, NTRU, FRODOKEM, MLDSA, SLHDSA, MAYO, ECDH, XDH, ECDSA,
+ *         EDDSA
  * sizes:  canonical encodings, in bytes (section 7.2)
  * seed:   seed length for SEED_KEYGEN components, else 0
  * coins:  KEMs only: length of the randomness of encaps_derand for ENCAPS_DERAND components,
@@ -86,6 +87,30 @@ PQH_SIG_COMPONENT(SLH_DSA_SHAKE_192S,  "SLH-DSA-SHAKE-192s",  PQ,   SLHDSA, 48, 
 PQH_SIG_COMPONENT(SLH_DSA_SHAKE_192F,  "SLH-DSA-SHAKE-192f",  PQ,   SLHDSA, 48, 96,  35664,  35664,  72, SEED_KEYGEN | CTX_STR)
 PQH_SIG_COMPONENT(SLH_DSA_SHAKE_256S,  "SLH-DSA-SHAKE-256s",  PQ,   SLHDSA, 64, 128, 29792,  29792,  96, SEED_KEYGEN | CTX_STR)
 PQH_SIG_COMPONENT(SLH_DSA_SHAKE_256F,  "SLH-DSA-SHAKE-256f",  PQ,   SLHDSA, 64, 128, 49856,  49856,  96, SEED_KEYGEN | CTX_STR)
+
+/* PQ signatures outside NIST's standards (docs/DESIGN.md, section 7.1): candidates of round 3 of
+ * NIST's additional signatures process, at categories 3 and 5, one parameter set each. Public
+ * key, secret key and signature as in liboqs 0.17.0, which implements the submissions and
+ * reproduces their known answers; every signature has the same length. None takes a context
+ * string or has seed key generation in liboqs 0.17.0. UOV is the compressed-key variant
+ * (pkc-skc: 32-byte secret key); QR-UOV and SNOVA the SHAKE variants. */
+/*                ID                         name                         role  family   pk      sk   sig_min sig_max seed flags */
+PQH_SIG_COMPONENT(MAYO_3,                    "MAYO-3",                    PQ,   MAYO,    2986,   32,  681,    681,    0,   0)
+PQH_SIG_COMPONENT(MAYO_5,                    "MAYO-5",                    PQ,   MAYO,    5554,   40,  964,    964,    0,   0)
+PQH_SIG_COMPONENT(SNOVA_III_K,               "SNOVA_III_K",               PQ,   SNOVA,   912,    96,  688,    688,    0,   0)
+PQH_SIG_COMPONENT(SNOVA_V_K,                 "SNOVA_V_K",                 PQ,   SNOVA,   1216,   96,  896,    896,    0,   0)
+PQH_SIG_COMPONENT(OV_III_PKC_SKC,            "OV-III-pkc-skc",            PQ,   UOV,     189232, 32,  209,    209,    0,   0)
+PQH_SIG_COMPONENT(OV_V_PKC_SKC,              "OV-V-pkc-skc",              PQ,   UOV,     446992, 32,  275,    275,    0,   0)
+PQH_SIG_COMPONENT(QRUOV_3Q31L10_SHAKE,       "QRUOV-3q31L10-shake",       PQ,   QRUOV,   34391,  32,  643,    643,    0,   0)
+PQH_SIG_COMPONENT(QRUOV_5Q31L10_SHAKE,       "QRUOV-5q31L10-shake",       PQ,   QRUOV,   58516,  32,  807,    807,    0,   0)
+PQH_SIG_COMPONENT(SQISIGN_P500_27,           "SQIsign-p500-27",           PQ,   SQISIGN, 129,    417, 306,    306,    0,   0)
+PQH_SIG_COMPONENT(SQISIGN_P664_17,           "SQIsign-p664-17",           PQ,   SQISIGN, 169,    549, 406,    406,    0,   0)
+PQH_SIG_COMPONENT(FAEST_EM_192S,             "FAEST-EM-192S",             PQ,   FAEST,   48,     48,  7874,   7874,   0,   0)
+PQH_SIG_COMPONENT(FAEST_EM_256S,             "FAEST-EM-256S",             PQ,   FAEST,   64,     64,  14554,  14554,  0,   0)
+PQH_SIG_COMPONENT(MQOM3_CAT3_GF2_SHORTER_CT, "mqom3_cat3_gf2_shorter_ct", PQ,   MQOM,    78,     108, 5932,   5932,   0,   0)
+PQH_SIG_COMPONENT(MQOM3_CAT5_GF2_SHORTER_CT, "mqom3_cat5_gf2_shorter_ct", PQ,   MQOM,    104,    144, 10836,  10836,  0,   0)
+PQH_SIG_COMPONENT(SDITH_L3_GF2_SHORT,        "SDitH3-L3-gf2-short",       PQ,   SDITH,   98,     208, 8484,   8484,   0,   0)
+PQH_SIG_COMPONENT(SDITH_L5_GF2_SHORT,        "SDitH3-L5-gf2-short",       PQ,   SDITH,   132,    275, 15147,  15147,  0,   0)
 
 /* Classical signatures. Ed25519 (RFC 8032, pure): raw public key and private key, raw signature.
  * ECDSA: the EC key pairs of ECDH (SEC1 uncompressed public key, fixed-length big-endian private

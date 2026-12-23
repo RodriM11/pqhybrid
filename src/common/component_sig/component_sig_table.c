@@ -93,6 +93,54 @@ PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_slh_dsa_shake_256f;
 #if defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_256F)
 PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_openssl_slh_dsa_shake_256f;
 #endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_MAYO_3)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_mayo_3;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_MAYO_5)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_mayo_5;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SNOVA_III_K)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_snova_iii_k;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SNOVA_V_K)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_snova_v_k;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_OV_III_PKC_SKC)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_ov_iii_pkc_skc;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_OV_V_PKC_SKC)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_ov_v_pkc_skc;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_QRUOV_3Q31L10_SHAKE)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_qruov_3q31l10_shake;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_QRUOV_5Q31L10_SHAKE)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_qruov_5q31l10_shake;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SQISIGN_P500_27)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_sqisign_p500_27;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SQISIGN_P664_17)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_sqisign_p664_17;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_FAEST_EM_192S)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_faest_em_192s;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_FAEST_EM_256S)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_faest_em_256s;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_MQOM3_CAT3_GF2_SHORTER_CT)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_mqom3_cat3_gf2_shorter_ct;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_MQOM3_CAT5_GF2_SHORTER_CT)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_mqom3_cat5_gf2_shorter_ct;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SDITH_L3_GF2_SHORT)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_sdith_l3_gf2_short;
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SDITH_L5_GF2_SHORT)
+PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_pq_liboqs_sdith_l5_gf2_short;
+#endif
 #if defined(PQH_CLASSICAL_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ED25519)
 PQH_INTERNAL extern const PQH_COMP_SIG_IMPL pqh_classical_openssl_ed25519;
 #endif
@@ -179,6 +227,54 @@ const PQH_COMP_SIG_IMPL *const pqh_comp_sig_table[PQH_SIG_COMP__COUNT + 1] = {
     [PQH_COMP_SLH_DSA_SHAKE_256F] = &pqh_pq_liboqs_slh_dsa_shake_256f,
 #elif defined(PQH_PQ_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_SLH_DSA_SHAKE_256F)
     [PQH_COMP_SLH_DSA_SHAKE_256F] = &pqh_pq_openssl_slh_dsa_shake_256f,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_MAYO_3)
+    [PQH_COMP_MAYO_3] = &pqh_pq_liboqs_mayo_3,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_MAYO_5)
+    [PQH_COMP_MAYO_5] = &pqh_pq_liboqs_mayo_5,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SNOVA_III_K)
+    [PQH_COMP_SNOVA_III_K] = &pqh_pq_liboqs_snova_iii_k,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SNOVA_V_K)
+    [PQH_COMP_SNOVA_V_K] = &pqh_pq_liboqs_snova_v_k,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_OV_III_PKC_SKC)
+    [PQH_COMP_OV_III_PKC_SKC] = &pqh_pq_liboqs_ov_iii_pkc_skc,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_OV_V_PKC_SKC)
+    [PQH_COMP_OV_V_PKC_SKC] = &pqh_pq_liboqs_ov_v_pkc_skc,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_QRUOV_3Q31L10_SHAKE)
+    [PQH_COMP_QRUOV_3Q31L10_SHAKE] = &pqh_pq_liboqs_qruov_3q31l10_shake,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_QRUOV_5Q31L10_SHAKE)
+    [PQH_COMP_QRUOV_5Q31L10_SHAKE] = &pqh_pq_liboqs_qruov_5q31l10_shake,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SQISIGN_P500_27)
+    [PQH_COMP_SQISIGN_P500_27] = &pqh_pq_liboqs_sqisign_p500_27,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SQISIGN_P664_17)
+    [PQH_COMP_SQISIGN_P664_17] = &pqh_pq_liboqs_sqisign_p664_17,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_FAEST_EM_192S)
+    [PQH_COMP_FAEST_EM_192S] = &pqh_pq_liboqs_faest_em_192s,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_FAEST_EM_256S)
+    [PQH_COMP_FAEST_EM_256S] = &pqh_pq_liboqs_faest_em_256s,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_MQOM3_CAT3_GF2_SHORTER_CT)
+    [PQH_COMP_MQOM3_CAT3_GF2_SHORTER_CT] = &pqh_pq_liboqs_mqom3_cat3_gf2_shorter_ct,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_MQOM3_CAT5_GF2_SHORTER_CT)
+    [PQH_COMP_MQOM3_CAT5_GF2_SHORTER_CT] = &pqh_pq_liboqs_mqom3_cat5_gf2_shorter_ct,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SDITH_L3_GF2_SHORT)
+    [PQH_COMP_SDITH_L3_GF2_SHORT] = &pqh_pq_liboqs_sdith_l3_gf2_short,
+#endif
+#if defined(PQH_PQ_BACKEND_LIBOQS) && defined(PQH_COMP_ENABLED_SDITH_L5_GF2_SHORT)
+    [PQH_COMP_SDITH_L5_GF2_SHORT] = &pqh_pq_liboqs_sdith_l5_gf2_short,
 #endif
 #if defined(PQH_CLASSICAL_BACKEND_OPENSSL) && defined(PQH_COMP_ENABLED_ED25519)
     [PQH_COMP_ED25519] = &pqh_classical_openssl_ed25519,
