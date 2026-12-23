@@ -30,8 +30,9 @@ typedef struct {
 /* The ML-DSA seed (FIPS 204 xi). */
 #define PQH_RFC10073_SEED_LEN 32
 
-/* Longest label: also bounds the ML-DSA context, at most 255 bytes. */
-#define PQH_RFC10073_LABEL_MAX 128
+/* Longest label: the label is also ML-DSA's context, at most 255 bytes (FIPS 204), so no label
+ * ML-DSA accepts is rejected. */
+#define PQH_RFC10073_LABEL_MAX 255
 
 /* Longest context string (section 2.2: len(ctx) is one byte). */
 #define PQH_RFC10073_CTX_STR_MAX 255
