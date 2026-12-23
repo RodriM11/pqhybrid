@@ -4,6 +4,7 @@
 # it; test binaries link it directly, which gives them access to internal (hidden) symbols.
 add_library(pqhybrid_obj OBJECT
     common/common.c
+    common/layout.c
     common/components/ec_scalar.c
     common/log.c
     common/mem.c
@@ -25,6 +26,7 @@ add_library(pqhybrid_obj OBJECT
     kem/kem_table.c
     kem/key_combiners/key_combiners.c
     sig/sig.c
+    sig/sig_layout.c
     sig/sig_table.c)
 
 set_target_properties(pqhybrid_obj PROPERTIES

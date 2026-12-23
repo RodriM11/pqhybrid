@@ -8,6 +8,7 @@
 #include <pqhybrid/sig.h>
 
 #include "../common/internal.h"
+#include "sig_layout.h"
 
 /* Templates of the enabled signature algorithms, generated in sig_table.c. */
 PQH_INTERNAL extern const PQH_SIG *const pqh_sig_templates[];

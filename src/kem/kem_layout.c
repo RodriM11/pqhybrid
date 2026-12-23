@@ -9,9 +9,7 @@
 /* Appends a part (header). */
 void pqh_kem_layout_add(PQH_KEM_LAYOUT *layout, PQH_KEM_COMP_ID component, const char *content,
                         size_t length) {
-    if (layout->count < PQH_KEM_LAYOUT_MAX_PARTS) {
-        layout->part[layout->count++] = (PQH_KEM_LAYOUT_PART){component, content, length};
-    }
+    pqh_layout_add(layout, (unsigned int)component, content, length, length);
 }
 
 /* Looks the algorithm up and lets its variant describe the value (header). */

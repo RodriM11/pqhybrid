@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* RFC 10073, Composite ML-DSA for use in X.509 Public Key Infrastructure
+ * (docs/constructions/sig/rfc10073.md). The composite signs the message representative
+ * M' = Prefix || Label || len(ctx) || ctx || PH(M) with ML-DSA (context Label) and with the
+ * traditional algorithm; the private key is the 32-byte ML-DSA seed followed by tradSK. */
+
+/*               name      type spec         version flags */
+PQH_CONSTRUCTION(rfc10073, SIG, "RFC 10073", "RFC",  DEFINITIONS_ALLOWED)
+
+/*       name       type role       family required flags          presence */
+PQH_SLOT(pq,        SIG, PQ,        MLDSA, SEED_KEYGEN | CTX_STR,  REQUIRED)
+PQH_SLOT(classical, SIG, CLASSICAL, ANY,   0,                      REQUIRED)
+
+/*        name     type   attribute */
+PQH_PARAM(label,   BYTES, UNIQUE)
+PQH_PARAM(prehash, HASH)
+
+/* Spec algorithm table (section 6): the algorithms whose components pqhybrid has. Name without
+ * the ASN.1 "id-" prefix; ML-DSA, traditional, Label, PH. The others need RSA, brainpool, Ed448
+ * or P-521 components (docs/DESIGN.md, section 21.3). */
+PQH_SPEC_ALG("MLDSA44-Ed25519-SHA512",    ML_DSA_44, ED25519,
+             "COMPSIG-MLDSA44-Ed25519-SHA512",    SHA512)
+PQH_SPEC_ALG("MLDSA44-ECDSA-P256-SHA256", ML_DSA_44, ECDSA_P256_SHA256,
+             "COMPSIG-MLDSA44-ECDSA-P256-SHA256", SHA256)
+PQH_SPEC_ALG("MLDSA65-ECDSA-P256-SHA512", ML_DSA_65, ECDSA_P256_SHA256,
+             "COMPSIG-MLDSA65-ECDSA-P256-SHA512", SHA512)
+PQH_SPEC_ALG("MLDSA65-ECDSA-P384-SHA512", ML_DSA_65, ECDSA_P384_SHA384,
+             "COMPSIG-MLDSA65-ECDSA-P384-SHA512", SHA512)
+PQH_SPEC_ALG("MLDSA65-Ed25519-SHA512",    ML_DSA_65, ED25519,
+             "COMPSIG-MLDSA65-Ed25519-SHA512",    SHA512)
+PQH_SPEC_ALG("MLDSA87-ECDSA-P384-SHA512", ML_DSA_87, ECDSA_P384_SHA384,
+             "COMPSIG-MLDSA87-ECDSA-P384-SHA512", SHA512)

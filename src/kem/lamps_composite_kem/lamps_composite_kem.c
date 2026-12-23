@@ -7,6 +7,7 @@
 
 #include "lamps_composite_kem.h"
 
+#include "common/components/ec_scalar.h"
 #include "common/log.h"
 #include "common/rand/rand.h"
 #include "common/symmetric/symmetric.h"
@@ -15,43 +16,24 @@
 #define MLKEM_PK_MAX 1568
 #define MLKEM_SK_MAX 3168
 #define TRAD_MAX     97
-#define DER_MAX      64
-
-/* The fixed DER around an ECDH private scalar d: ECPrivateKey (RFC 5915) with version 1, d as an
- * OCTET STRING of the curve's length, the curve's OID as parameters, and no public key. */
-typedef struct {
-    const uint8_t *prefix; /* SEQUENCE, INTEGER 1, OCTET STRING header */
-    size_t prefix_len;
-    const uint8_t *suffix; /* [0] { OID } */
-    size_t suffix_len;
-} EC_PRIVATE_DER;
-
-static const uint8_t p256_prefix[] = {0x30, 0x31, 0x02, 0x01, 0x01, 0x04, 0x20};
-static const uint8_t p256_suffix[] = {0xa0, 0x0a, 0x06, 0x08, 0x2a, 0x86,
-                                      0x48, 0xce, 0x3d, 0x03, 0x01, 0x07}; /* prime256v1 */
-static const uint8_t p384_prefix[] = {0x30, 0x3e, 0x02, 0x01, 0x01, 0x04, 0x30};
-static const uint8_t p384_suffix[] = {0xa0, 0x07, 0x06, 0x05, 0x2b, 0x81, 0x04, 0x00, 0x22};
 
 /**
- * The ECPrivateKey framing of a traditional component.
+ * The curve whose ECPrivateKey (RFC 5915) frames the traditional private key.
  *
  * @param id the traditional component
- * @return Its framing for ECDH P-256/P-384, or NULL for a component whose private key is used raw
- *         (X25519, X448).
+ * @param[out] curve the curve, for ECDH P-256/P-384
+ * @return 1 for ECDH, 0 for a component whose private key is used raw (X25519, X448).
  */
-static const EC_PRIVATE_DER *ec_private_der(PQH_KEM_COMP_ID id) {
-    static const EC_PRIVATE_DER p256 = {p256_prefix, sizeof(p256_prefix), p256_suffix,
-                                        sizeof(p256_suffix)};
-    static const EC_PRIVATE_DER p384 = {p384_prefix, sizeof(p384_prefix), p384_suffix,
-                                        sizeof(p384_suffix)};
-
+static int ec_curve(PQH_KEM_COMP_ID id, PQH_EC_CURVE *curve) {
     switch (id) {
     case PQH_COMP_ECDH_P256:
-        return &p256;
+        *curve = PQH_EC_P256;
+        return 1;
     case PQH_COMP_ECDH_P384:
-        return &p384;
+        *curve = PQH_EC_P384;
+        return 1;
     default:
-        return NULL;
+        return 0;
     }
 }
 
@@ -62,10 +44,9 @@ static const EC_PRIVATE_DER *ec_private_der(PQH_KEM_COMP_ID id) {
  * @return Its raw private-key length, plus the ECPrivateKey framing for ECDH.
  */
 static size_t trad_sk_len(PQH_KEM_COMP_ID id) {
-    const EC_PRIVATE_DER *der = ec_private_der(id);
-    size_t len = pqh_kem_comp_meta(id)->sk_len;
+    PQH_EC_CURVE curve;
 
-    return der == NULL ? len : der->prefix_len + len + der->suffix_len;
+    return ec_curve(id, &curve) ? pqh_ec_private_key_len(curve) : pqh_kem_comp_meta(id)->sk_len;
 }
 
 /**
@@ -76,21 +57,17 @@ static size_t trad_sk_len(PQH_KEM_COMP_ID id) {
  * @param raw the component's private key
  */
 static void trad_sk_encode(PQH_KEM_COMP_ID id, uint8_t *out, const uint8_t *raw) {
-    const EC_PRIVATE_DER *der = ec_private_der(id);
-    size_t len = pqh_kem_comp_meta(id)->sk_len;
+    PQH_EC_CURVE curve;
 
-    if (der == NULL) {
-        memcpy(out, raw, len);
-        return;
+    if (ec_curve(id, &curve)) {
+        pqh_ec_private_key_encode(curve, out, raw);
+    } else {
+        memcpy(out, raw, pqh_kem_comp_meta(id)->sk_len);
     }
-    memcpy(out, der->prefix, der->prefix_len);
-    memcpy(out + der->prefix_len, raw, len);
-    memcpy(out + der->prefix_len + len, der->suffix, der->suffix_len);
 }
 
 /**
- * Decodes tradSK: for ECDH, checks the exact ECPrivateKey framing (the only DER encoding of such a
- * key with this curve and no public key) and extracts the scalar.
+ * Decodes tradSK: for ECDH, checks the exact ECPrivateKey framing and extracts the scalar.
  *
  * @param id the traditional component
  * @param[out] raw the component's private key
@@ -98,19 +75,12 @@ static void trad_sk_encode(PQH_KEM_COMP_ID id, uint8_t *out, const uint8_t *raw)
  * @return PQH_SUCCESS, or PQH_ERROR if the framing differs.
  */
 static PQH_STATUS trad_sk_decode(PQH_KEM_COMP_ID id, uint8_t *raw, const uint8_t *in) {
-    const EC_PRIVATE_DER *der = ec_private_der(id);
-    size_t len = pqh_kem_comp_meta(id)->sk_len;
+    PQH_EC_CURVE curve;
 
-    if (der == NULL) {
-        memcpy(raw, in, len);
-        return PQH_SUCCESS;
+    if (ec_curve(id, &curve)) {
+        return pqh_ec_private_key_decode(curve, raw, in);
     }
-    /* the framing is public (the same for every key of the curve) */
-    if (memcmp(in, der->prefix, der->prefix_len) != 0 ||
-        memcmp(in + der->prefix_len + len, der->suffix, der->suffix_len) != 0) {
-        return PQH_ERROR;
-    }
-    memcpy(raw, in + der->prefix_len, len);
+    memcpy(raw, in, pqh_kem_comp_meta(id)->sk_len);
     return PQH_SUCCESS;
 }
 
@@ -252,11 +222,14 @@ void pqh_lamps_composite_kem_layout(const PQH_LAMPS_COMPOSITE_KEM_PARAMS *p, PQH
     case PQH_KEM_VALUE_SS:
         pqh_kem_layout_add(out, PQH_KEM_LAYOUT_WHOLE, "ss (SHA3-256 combiner)", 32);
         break;
-    default:
+    default: {
+        PQH_EC_CURVE curve;
+
         pqh_kem_layout_add(out, p->pq, "mlkemSeed d || z", PQH_LAMPS_COMPOSITE_KEM_SEED_LEN);
         pqh_kem_layout_add(out, p->classical,
-                           ec_private_der(p->classical) ? "tradSK (ECPrivateKey)" : "tradSK",
+                           ec_curve(p->classical, &curve) ? "tradSK (ECPrivateKey)" : "tradSK",
                            trad_sk_len(p->classical));
         break;
+    }
     }
 }

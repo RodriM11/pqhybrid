@@ -425,7 +425,7 @@ class GeneratorTest(unittest.TestCase):
             f.write("#define PQH_VERSION_TEXT \"0\"\n#define PQH_ENABLE_KEM_TEST_KEM_TESTKEM_A_X\n")
         # The fixture tree gets the hand-written headers next to its generated comp_ids.h.
         for rel in ("src/common/internal.h", "src/common/components/components.h",
-                    "src/kem/kem_layout.h"):
+                    "src/common/layout.h", "src/kem/kem_layout.h"):
             shutil.copy(os.path.join(ROOT, rel), os.path.join(t.root, rel))
         for src in ("src/kem/test_kem/testkem_a_x/variant.c", "src/common/components/comp_ids.c"):
             subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-fsyntax-only",

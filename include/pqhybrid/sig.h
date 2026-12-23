@@ -18,7 +18,7 @@ extern "C" {
 /** A hybrid signature algorithm. Obtained from PQH_SIG_new() and immutable afterwards. */
 typedef struct PQH_SIG {
     const char *method_name;  /**< Algorithm name, as defined by its specification */
-    const char *construction; /**< Construction implementing it, e.g. "lamps_composite_sig" */
+    const char *construction; /**< Construction implementing it, e.g. "rfc10073" */
     const char *spec;         /**< Defining document */
     const char *spec_version; /**< Pinned version of the defining document */
     int standard;             /**< 1: outputs defined by the spec; 0: defined by pqhybrid */

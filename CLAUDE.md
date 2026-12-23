@@ -43,7 +43,11 @@ before changing code; when a change conflicts with it, propose the change to the
   `python3 scripts/check_docs.py`.
 - Build with `-DPQH_WERROR=ON` and run `ctest`; for security-relevant code also the ASan/UBSan
   and Valgrind configurations used in `.github/workflows/sanitizers.yml` and `valgrind.yml`.
-- Regenerate `docs/ALGORITHMS.md` with `build/tools/pqh_info --markdown` when algorithms change.
+- When algorithms or construction documents change, regenerate `docs/ALGORITHMS.md` and the
+  construction documents' generated parts (Algorithms tables and byte-layout diagrams) with
+  `python3 scripts/update_docs.py`. It builds `pqh_info` once per PQ backend under `build-docs/`
+  and merges their output; CMake options go after `--`, as in
+  `python3 scripts/update_docs.py -- -DOPENSSL_ROOT_DIR=/opt/openssl-3.5`.
 
 ## Code
 
