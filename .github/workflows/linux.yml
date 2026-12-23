@@ -27,23 +27,25 @@ env:
 
 jobs:
   build-test:
-    name: ${{ matrix.os }} / ${{ matrix.cc }} / shared=${{ matrix.shared }} / threads=${{ matrix.threads }} / logging=${{ matrix.logging }} / error-marks=${{ matrix.err_marks || 'ON' }} / pq=${{ matrix.pq || 'liboqs' }}
+    name: ${{ matrix.os }} / ${{ matrix.cc }} / shared=${{ matrix.shared }} / threads=${{ matrix.threads }} / logging=${{ matrix.logging }} / error-marks=${{ matrix.err_marks || 'ON' }} / pq=${{ matrix.pq || 'liboqs' }}${{ matrix.components == 'ON' && ' / components' || '' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       # Each combination covers what the others do not (docs/DESIGN.md, section 17): both
       # compilers and both linkages on x86-64, both compilers on arm64, the C11 thread backend,
       # error marks off, and the OpenSSL PQ backend with each compiler. Logging alternates.
+      # Component tests (CTest label `component`) do not depend on these options: one job per PQ
+      # backend runs them (components: "ON"), the others leave them out.
       matrix:
         include:
-          - {os: ubuntu-24.04, cc: gcc, shared: "OFF", threads: auto, logging: "OFF"}
+          - {os: ubuntu-24.04, cc: gcc, shared: "OFF", threads: auto, logging: "OFF", components: "ON"}
           - {os: ubuntu-24.04, cc: gcc, shared: "ON", threads: c11, logging: "ON"}
           - {os: ubuntu-24.04, cc: clang, shared: "OFF", threads: auto, logging: "ON"}
           - {os: ubuntu-24.04, cc: clang, shared: "ON", threads: c11, logging: "OFF"}
           - {os: ubuntu-24.04-arm, cc: gcc, shared: "ON", threads: auto, logging: "ON"}
           - {os: ubuntu-24.04-arm, cc: clang, shared: "OFF", threads: auto, logging: "OFF"}
           - {os: ubuntu-24.04, cc: gcc, shared: "OFF", threads: auto, logging: "ON", err_marks: "OFF"}
-          - {os: ubuntu-24.04, cc: gcc, shared: "ON", threads: auto, logging: "ON", pq: openssl}
+          - {os: ubuntu-24.04, cc: gcc, shared: "ON", threads: auto, logging: "ON", pq: openssl, components: "ON"}
           - {os: ubuntu-24.04, cc: clang, shared: "OFF", threads: auto, logging: "OFF", pq: openssl}
     steps:
       - name: Install dependencies
@@ -64,7 +66,7 @@ jobs:
       - name: Build
         run: cmake --build build
       - name: Test
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure ${{ matrix.components != 'ON' && '-LE component' || '' }}
       - name: Install and build a find_package() consumer
         run: |
           cmake --install build --prefix "$RUNNER_TEMP/prefix"
