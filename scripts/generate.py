@@ -37,7 +37,7 @@ FLAGS = ("SEED_KEYGEN", "PK_FROM_SK", "CTX_STR", "VARLEN_SIG", "C2PRI", "ENCAPS_
 PROPERTY_FLAGS = ("VARLEN_SIG", "C2PRI")
 PARAM_TYPES = ("BYTES", "HASH", "CHOICE")
 BYTES_ATTRIBUTES = ("UNIQUE", "SUFFIX_FREE")
-CONSTRUCTION_FLAGS = ("DEFINITIONS_ALLOWED", "RAW_SHARED_SECRET")
+CONSTRUCTION_FLAGS = ("DEFINITIONS_ALLOWED", "RAW_SHARED_SECRET", "WIRE_ORDER")
 # Values of HASH parameters: the PQH_HASH_ID enumerators of src/common/symmetric/symmetric.h.
 HASH_IDS = ("SHA256", "SHA384", "SHA512", "SHA3_256", "SHA3_384", "SHA3_512")
 # Symmetric primitives a backend can declare with PQH_BACKEND_SYMMETRIC (docs/DESIGN.md, 8).
@@ -788,7 +788,8 @@ def _load_entry(c, entry, comps, where):
         assign = {k: v for k, v in spec["slots"].items() if v != "NONE"}
         _check_slots(c, assign, spec["params"], comps, spec["where"])
         return {"name": entry, "construction": c, "slots": assign, "params": spec["params"],
-                "standard": True}
+                "standard": True,
+                "wire": [assign[s["name"]] for s in c["slots"] if s["name"] in assign]}
     if not isinstance(entry, dict):
         raise GenError(f"{where}: entries are algorithm names or definitions")
     if "DEFINITIONS_ALLOWED" not in c["flags"]:
@@ -820,7 +821,7 @@ def _load_entry(c, entry, comps, where):
             params[p["name"]] = _identifier_value(p, v, f"{where}: {p['name']}")
     _check_slots(c, assign, params, comps, where)
     return {"name": name, "construction": c, "slots": assign, "params": params,
-            "standard": False}
+            "standard": False, "wire": list(comp_ids)}
 
 
 # --------------------------------------------------------------------------------------------
@@ -1029,6 +1030,9 @@ def gen_variant(alg):
             out.append(f"    .{p['name']} = PQH_{cu}_{p['name'].upper()}_{v},")
         else:
             out.append(f"    .{p['name']} = PQH_{p['type']}_{v},")
+    if "WIRE_ORDER" in c["flags"]:
+        out.append(f"    .n = {len(alg['wire'])},")
+        out.append("    .wire = {" + ", ".join(f"PQH_COMP_{x}" for x in alg["wire"]) + "},")
     out += ["};", "", f"PQH_{cu}_CHECK({slot_args});", ""]
     if ctype == "KEM":
         out += [
