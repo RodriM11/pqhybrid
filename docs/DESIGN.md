@@ -145,8 +145,7 @@ pqhybrid/
 │   │   │   ├── classical/
 │   │   │   │   └── openssl/  sig_ecdsa_openssl.c  sig_eddsa_openssl.c
 │   │   │   └── pq/
-│   │   │       ├── liboqs/  sig_liboqs.c  sig_mldsa_liboqs.c  sig_slhdsa_liboqs.c
-│   │   │       │            sig_onramp_liboqs.c                         round 3 additional signatures
+│   │   │       ├── liboqs/  sig_liboqs.c                                every liboqs signature (ML-DSA, SLH-DSA, round 3)
 │   │   │       └── openssl/  sig_mldsa_openssl.c
 │   │   └── symmetric/
 │   │       ├── symmetric.h                                           umbrella header

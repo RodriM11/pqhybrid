@@ -83,8 +83,5 @@ set(PQH_LIBOQS_SOURCES common/backend/liboqs_helpers.c)
 if(PQ_ENTRIES_LIBOQS)
     list(APPEND PQH_LIBOQS_SOURCES
         common/component_kem/pq/liboqs/kem_liboqs.c
-        common/component_sig/pq/liboqs/sig_liboqs.c
-        common/component_sig/pq/liboqs/sig_mldsa_liboqs.c
-        common/component_sig/pq/liboqs/sig_slhdsa_liboqs.c
-        common/component_sig/pq/liboqs/sig_onramp_liboqs.c)
+        common/component_sig/pq/liboqs/sig_liboqs.c)
 endif()

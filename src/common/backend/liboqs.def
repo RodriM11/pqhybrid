@@ -13,8 +13,7 @@
  * SDitH) take no context string, and none has seed key generation.
  *
  * Implementations: src/common/component_kem/pq/liboqs/kem_liboqs.c and
- * src/common/component_sig/pq/liboqs/sig_mldsa_liboqs.c, sig_slhdsa_liboqs.c and
- * sig_onramp_liboqs.c.
+ * src/common/component_sig/pq/liboqs/sig_liboqs.c.
  */
 
 PQH_BACKEND(liboqs, "liboqs", "0.17.0")
