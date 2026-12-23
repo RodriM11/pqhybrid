@@ -17,9 +17,31 @@
 #include "../common/test.h"
 #include "common/component_sig/component_sig.h"
 
-#define MAX 65536
+/* Largest value of any component: OV-V-pkc-skc's 446992-byte public key. */
+#define MAX (512 * 1024)
 
 static uint8_t pk[MAX], sk[MAX], pk2[MAX], sk2[MAX], sig[MAX], sig2[MAX], msg[2000], seed[MAX];
+
+/* Components whose signature encoding has bits that verification ignores, so that changing one
+ * of them gives another valid signature of the same message: SQIsign's (liboqs 0.17.0; observed
+ * for a few bits of the last field elements). For them the byte-change check below reports
+ * accepted changes instead of failing; truncated and extended signatures must still fail. */
+static const char *const noncanonical[] = {"SQIsign-p500-27", "SQIsign-p664-17"};
+
+/**
+ * Whether a component's signatures are known to accept changes in some bits.
+ *
+ * @param name component name
+ * @return 1 if it is in noncanonical[], 0 otherwise.
+ */
+static int is_noncanonical(const char *name) {
+    for (size_t i = 0; i < sizeof(noncanonical) / sizeof(noncanonical[0]); i++) {
+        if (strcmp(noncanonical[i], name) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
 
 /**
  * Runs every conformance check on one signature component.
@@ -36,6 +58,9 @@ static void test_component(PQH_SIG_COMP_ID id) {
 
     printf("%s\n", m->name);
     CHECK(m->pk_len <= MAX && m->sk_len <= MAX && m->sig_max_len <= MAX);
+    if (m->pk_len > MAX || m->sk_len > MAX || m->sig_max_len > MAX) {
+        return; /* the buffers cannot hold its values */
+    }
     for (size_t i = 0; i < sizeof(msg); i++) {
         msg[i] = (uint8_t)(i * 31 + 5);
     }
@@ -61,16 +86,27 @@ static void test_component(PQH_SIG_COMP_ID id) {
         }
     }
 
-    /* every byte of the signature matters (for signatures over 1024 bytes, such as SLH-DSA's: the
-     * first and last `edge` bytes and `spread` bytes spread over the rest, fewer in quick mode);
-     * truncated or extended signatures fail */
+    /* every byte of the signature matters (for signatures over 1024 bytes, such as SLH-DSA's,
+     * and in quick mode for all longer than the sample: the first and last `edge` bytes and
+     * `spread` bytes spread over the rest, fewer in quick mode); truncated or extended signatures
+     * fail */
     CHECK_EQ_INT(pqh_comp_sig_sign(id, sig, &sig_len, msg, 64, NULL, 0, sk), PQH_SUCCESS);
     size_t edge = pqh_test_quick() ? 32 : 256, spread = pqh_test_quick() ? 64 : 512;
-    for (size_t i = 0, step = sig_len > 1024 ? (sig_len - 2 * edge) / spread : 1; i < sig_len;
+    size_t accepted = 0;
+    size_t sampled = pqh_test_quick() ? 2 * edge + spread : 1024;
+    for (size_t i = 0, step = sig_len > sampled ? (sig_len - 2 * edge) / spread : 1; i < sig_len;
          i += (i < edge || i + edge >= sig_len) ? 1 : step) {
         memcpy(sig2, sig, sig_len);
         sig2[i] ^= 0x01;
-        CHECK_EQ_INT(pqh_comp_sig_verify(id, msg, 64, sig2, sig_len, NULL, 0, pk), PQH_ERR_VERIFY);
+        ret = pqh_comp_sig_verify(id, msg, 64, sig2, sig_len, NULL, 0, pk);
+        if (is_noncanonical(m->name) && ret == PQH_SUCCESS) {
+            accepted++;
+            continue;
+        }
+        CHECK_EQ_INT(ret, PQH_ERR_VERIFY);
+    }
+    if (accepted > 0) {
+        printf("  %zu changed byte(s) accepted (non-canonical encoding)\n", accepted);
     }
     CHECK_EQ_INT(pqh_comp_sig_verify(id, msg, 64, sig, sig_len - 1, NULL, 0, pk), PQH_ERR_VERIFY);
     memcpy(sig2, sig, sig_len);

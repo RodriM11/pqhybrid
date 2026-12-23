@@ -44,18 +44,27 @@ if(NOT PQH_LIBOQS_VERSION OR PQH_LIBOQS_VERSION VERSION_LESS PQH_BACKEND_MIN_VER
                         "'${PQH_LIBOQS_VERSION}' (${PQH_OQSCONFIG_H}). Set liboqs_DIR.")
 endif()
 
-# Components the installation does not enable.
+# Components the installation does not enable. liboqs's macro names mix cases
+# (OQS_ENABLE_SIG_snova_SNOVA_III_K), so they are compared in lower case.
+string(TOLOWER "${_oqsconfig}" _oqsconfig_lower)
 foreach(_role PQ CLASSICAL)
     foreach(_comp IN LISTS PQH_BACKEND_COMPONENTS_liboqs_${_role})
         string(TOLOWER "${_comp}" _alg)
         # liboqs names pure SLH-DSA slh_dsa_pure_<parameter set>
         string(REGEX REPLACE "^slh_dsa_" "slh_dsa_pure_" _alg "${_alg}")
+        # and prefixes some round 3 signatures with their family: snova_SNOVA_III_K,
+        # uov_ov_III_pkc_skc, mqom_mqom3_..., qruov_3q31L10shake (matched without case below)
+        string(REGEX REPLACE "^snova_" "snova_snova_" _alg "${_alg}")
+        string(REGEX REPLACE "^ov_" "uov_ov_" _alg "${_alg}")
+        string(REGEX REPLACE "^mqom3_" "mqom_mqom3_" _alg "${_alg}")
+        string(REGEX REPLACE "^(qruov_.*)_shake$" "\\1shake" _alg "${_alg}")
         if(PQH_COMP_TYPE_${_comp} STREQUAL "KEM")
             set(_macro "OQS_ENABLE_KEM_${_alg}")
         else()
             set(_macro "OQS_ENABLE_SIG_${_alg}")
         endif()
-        if(NOT _oqsconfig MATCHES "#define ${_macro} 1")
+        string(TOLOWER "${_macro}" _macro)
+        if(NOT _oqsconfig_lower MATCHES "#define ${_macro} 1")
             list(APPEND PQH_LIBOQS_UNAVAILABLE ${_comp})
         endif()
     endforeach()
@@ -76,5 +85,6 @@ if(PQ_ENTRIES_LIBOQS)
         common/component_kem/pq/liboqs/kem_liboqs.c
         common/component_sig/pq/liboqs/sig_liboqs.c
         common/component_sig/pq/liboqs/sig_mldsa_liboqs.c
-        common/component_sig/pq/liboqs/sig_slhdsa_liboqs.c)
+        common/component_sig/pq/liboqs/sig_slhdsa_liboqs.c
+        common/component_sig/pq/liboqs/sig_onramp_liboqs.c)
 endif()

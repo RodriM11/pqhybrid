@@ -8,10 +8,13 @@
  * liboqs 0.17.0 has no seed key generation for ML-DSA (FIPS 204 ML-DSA.KeyGen_internal), SLH-DSA
  * (FIPS 205 slh_keygen_internal), HQC, NTRU or FrodoKEM, so those components do not carry
  * SEED_KEYGEN here.
- * SLH-DSA is liboqs's pure SLH-DSA (OQS_SIG_slh_dsa_pure_*), with context strings.
+ * SLH-DSA is liboqs's pure SLH-DSA (OQS_SIG_slh_dsa_pure_*), with context strings. The round 3
+ * candidates of NIST's additional signatures (MAYO, SNOVA, UOV, QR-UOV, SQIsign, FAEST, MQOM,
+ * SDitH) take no context string, and none has seed key generation.
  *
  * Implementations: src/common/component_kem/pq/liboqs/kem_liboqs.c and
- * src/common/component_sig/pq/liboqs/sig_mldsa_liboqs.c and sig_slhdsa_liboqs.c.
+ * src/common/component_sig/pq/liboqs/sig_mldsa_liboqs.c, sig_slhdsa_liboqs.c and
+ * sig_onramp_liboqs.c.
  */
 
 PQH_BACKEND(liboqs, "liboqs", "0.17.0")
@@ -43,3 +46,19 @@ PQH_BACKEND_SIG_IMPL(pq,  SLH_DSA_SHAKE_192S,  CTX_STR)
 PQH_BACKEND_SIG_IMPL(pq,  SLH_DSA_SHAKE_192F,  CTX_STR)
 PQH_BACKEND_SIG_IMPL(pq,  SLH_DSA_SHAKE_256S,  CTX_STR)
 PQH_BACKEND_SIG_IMPL(pq,  SLH_DSA_SHAKE_256F,  CTX_STR)
+PQH_BACKEND_SIG_IMPL(pq,  MAYO_3, 0)
+PQH_BACKEND_SIG_IMPL(pq,  MAYO_5, 0)
+PQH_BACKEND_SIG_IMPL(pq,  SNOVA_III_K, 0)
+PQH_BACKEND_SIG_IMPL(pq,  SNOVA_V_K, 0)
+PQH_BACKEND_SIG_IMPL(pq,  OV_III_PKC_SKC, 0)
+PQH_BACKEND_SIG_IMPL(pq,  OV_V_PKC_SKC, 0)
+PQH_BACKEND_SIG_IMPL(pq,  QRUOV_3Q31L10_SHAKE, 0)
+PQH_BACKEND_SIG_IMPL(pq,  QRUOV_5Q31L10_SHAKE, 0)
+PQH_BACKEND_SIG_IMPL(pq,  SQISIGN_P500_27, 0)
+PQH_BACKEND_SIG_IMPL(pq,  SQISIGN_P664_17, 0)
+PQH_BACKEND_SIG_IMPL(pq,  FAEST_EM_192S, 0)
+PQH_BACKEND_SIG_IMPL(pq,  FAEST_EM_256S, 0)
+PQH_BACKEND_SIG_IMPL(pq,  MQOM3_CAT3_GF2_SHORTER_CT, 0)
+PQH_BACKEND_SIG_IMPL(pq,  MQOM3_CAT5_GF2_SHORTER_CT, 0)
+PQH_BACKEND_SIG_IMPL(pq,  SDITH_L3_GF2_SHORT, 0)
+PQH_BACKEND_SIG_IMPL(pq,  SDITH_L5_GF2_SHORT, 0)
