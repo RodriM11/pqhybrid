@@ -42,13 +42,13 @@ Hybrid algorithms shipped by pqhybrid 0.1.0. Sizes are in bytes. The PQ backend 
 | MLKEM1024-P384-CG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 1665 | 64 | 1665 | 32 | no | liboqs, openssl |
 | HQC5-X448-CG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 7293 | 7381 | 14477 | 32 | no | liboqs |
 | HQC5-P384-CG | [cfrg_hybrid_kems_12](constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems (12) | no | 7334 | 7414 | 14518 | 32 | no | liboqs |
-| NTRUHPS2048677X25519 | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 962 | 1266 | 962 | 64 | yes | liboqs |
+| X25519NTRUHPS2048677 | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 962 | 1266 | 962 | 64 | yes | liboqs |
 | SecP256r1NTRUHPS2048677 | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 995 | 1266 | 995 | 64 | yes | liboqs |
-| FrodoKEM976AESX25519 | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 15664 | 31328 | 15824 | 56 | yes | liboqs |
+| X25519FrodoKEM976AES | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 15664 | 31328 | 15824 | 56 | yes | liboqs |
 | SecP256r1FrodoKEM976AES | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 15697 | 31328 | 15857 | 56 | yes | liboqs |
-| NTRUHPS4096821X448 | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 1286 | 1646 | 1286 | 88 | yes | liboqs |
+| X448NTRUHPS4096821 | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 1286 | 1646 | 1286 | 88 | yes | liboqs |
 | SecP384r1NTRUHPS4096821 | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 1327 | 1638 | 1327 | 80 | yes | liboqs |
-| FrodoKEM1344AESX448 | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 21576 | 43144 | 21752 | 88 | yes | liboqs |
+| X448FrodoKEM1344AES | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 21576 | 43144 | 21752 | 88 | yes | liboqs |
 | SecP384r1FrodoKEM1344AES | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 21617 | 43136 | 21793 | 80 | yes | liboqs |
 | MLKEM768NTRUHPS2048677 | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 2114 | 3634 | 2018 | 64 | yes | liboqs |
 | MLKEM768FrodoKEM976AES | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 16816 | 33696 | 16880 | 56 | yes | liboqs |
