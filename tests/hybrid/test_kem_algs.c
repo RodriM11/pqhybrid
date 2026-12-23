@@ -31,7 +31,7 @@
 #include "common/component_kem/component_kem.h"
 #include "kem/kem_layout.h"
 
-#define MAX 32768
+#define MAX 65536
 
 /* Expected properties of one algorithm. */
 typedef struct {
@@ -162,6 +162,48 @@ static const EXPECTED expected_cfrg[] = {
     CFRG("HQC5-P384-CG", 7334, 7414, 14518, PQH_COMP_HQC_5, PQH_COMP_ECDH_P384, 1),
 };
 
+/* Sizes of the pqhybrid-defined RFC 9954 combinations: every value is the components' values
+ * concatenated in wire order (the FIPS-approved component first: ECDH P-256/P-384, else ML-KEM;
+ * then ML-KEM, the other PQ KEM, the EC group), the secret key pqhybrid-defined as for the TLS
+ * groups. Component sizes: FIPS 203; NTRU-HPS and FrodoKEM as in
+ * their NIST submissions (liboqs 0.17.0); RFC 7748; SEC 1. */
+#define RFC9954(name, pk_len, sk_len, ct_len, ss_len, n, ...)                                      \
+    { name, pk_len, sk_len, ct_len, ss_len, 1, n, __VA_ARGS__, 0 }
+static const EXPECTED expected_rfc9954[] = {
+    RFC9954("NTRUHPS2048677X25519", 962, 1266, 962, 64, 2,
+            {PQH_COMP_NTRU_HPS2048677, PQH_COMP_X25519}),
+    RFC9954("SecP256r1NTRUHPS2048677", 995, 1266, 995, 64, 2,
+            {PQH_COMP_ECDH_P256, PQH_COMP_NTRU_HPS2048677}),
+    RFC9954("FrodoKEM976AESX25519", 15664, 31328, 15824, 56, 2,
+            {PQH_COMP_FRODOKEM_976_AES, PQH_COMP_X25519}),
+    RFC9954("SecP256r1FrodoKEM976AES", 15697, 31328, 15857, 56, 2,
+            {PQH_COMP_ECDH_P256, PQH_COMP_FRODOKEM_976_AES}),
+    RFC9954("NTRUHPS4096821X448", 1286, 1646, 1286, 88, 2,
+            {PQH_COMP_NTRU_HPS4096821, PQH_COMP_X448}),
+    RFC9954("SecP384r1NTRUHPS4096821", 1327, 1638, 1327, 80, 2,
+            {PQH_COMP_ECDH_P384, PQH_COMP_NTRU_HPS4096821}),
+    RFC9954("FrodoKEM1344AESX448", 21576, 43144, 21752, 88, 2,
+            {PQH_COMP_FRODOKEM_1344_AES, PQH_COMP_X448}),
+    RFC9954("SecP384r1FrodoKEM1344AES", 21617, 43136, 21793, 80, 2,
+            {PQH_COMP_ECDH_P384, PQH_COMP_FRODOKEM_1344_AES}),
+    RFC9954("MLKEM768NTRUHPS2048677", 2114, 3634, 2018, 64, 2,
+            {PQH_COMP_ML_KEM_768, PQH_COMP_NTRU_HPS2048677}),
+    RFC9954("MLKEM768FrodoKEM976AES", 16816, 33696, 16880, 56, 2,
+            {PQH_COMP_ML_KEM_768, PQH_COMP_FRODOKEM_976_AES}),
+    RFC9954("MLKEM1024NTRUHPS4096821", 2798, 4758, 2798, 64, 2,
+            {PQH_COMP_ML_KEM_1024, PQH_COMP_NTRU_HPS4096821}),
+    RFC9954("MLKEM1024FrodoKEM1344AES", 23088, 46256, 23264, 64, 2,
+            {PQH_COMP_ML_KEM_1024, PQH_COMP_FRODOKEM_1344_AES}),
+    RFC9954("SecP256r1MLKEM768NTRUHPS2048677", 2179, 3666, 2083, 96, 3,
+            {PQH_COMP_ECDH_P256, PQH_COMP_ML_KEM_768, PQH_COMP_NTRU_HPS2048677}),
+    RFC9954("SecP256r1MLKEM768FrodoKEM976AES", 16881, 33728, 16945, 88, 3,
+            {PQH_COMP_ECDH_P256, PQH_COMP_ML_KEM_768, PQH_COMP_FRODOKEM_976_AES}),
+    RFC9954("SecP384r1MLKEM1024NTRUHPS4096821", 2895, 4806, 2895, 112, 3,
+            {PQH_COMP_ECDH_P384, PQH_COMP_ML_KEM_1024, PQH_COMP_NTRU_HPS4096821}),
+    RFC9954("SecP384r1MLKEM1024FrodoKEM1344AES", 23185, 46304, 23361, 112, 3,
+            {PQH_COMP_ECDH_P384, PQH_COMP_ML_KEM_1024, PQH_COMP_FRODOKEM_1344_AES}),
+};
+
 static uint8_t pk[MAX], sk[MAX], ct[MAX], ss[256], ss2[256], pk2[MAX], sk2[MAX], part[256];
 
 /**
@@ -179,6 +221,11 @@ static const EXPECTED *find(const char *name) {
     for (size_t i = 0; i < sizeof(expected_cfrg) / sizeof(expected_cfrg[0]); i++) {
         if (strcmp(expected_cfrg[i].name, name) == 0) {
             return &expected_cfrg[i];
+        }
+    }
+    for (size_t i = 0; i < sizeof(expected_rfc9954) / sizeof(expected_rfc9954[0]); i++) {
+        if (strcmp(expected_rfc9954[i].name, name) == 0) {
+            return &expected_rfc9954[i];
         }
     }
     for (size_t i = 0; i < sizeof(expected_combined) / sizeof(expected_combined[0]); i++) {

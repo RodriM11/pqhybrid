@@ -136,7 +136,7 @@ pqhybrid/
 │   │   │   ├── classical/
 │   │   │   │   └── openssl/  kem_ecdh_openssl.c  kem_xdh_openssl.c   implementations of the OpenSSL backend for classical KEMs
 │   │   │   └── pq/
-│   │   │       ├── liboqs/  kem_liboqs.c                             all liboqs KEMs (ML-KEM, HQC, …)
+│   │   │       ├── liboqs/  kem_liboqs.c                             all liboqs KEMs (ML-KEM, HQC, NTRU, FrodoKEM)
 │   │   │       └── openssl/  kem_mlkem_openssl.c                     ML-KEM through OpenSSL (>= 3.5)
 │   │   ├── component_sig/
 │   │   │   ├── component_sig.{h,c}
@@ -185,6 +185,10 @@ pqhybrid/
 │   │   │   ├── construction.def
 │   │   │   ├── rfc10024.{h,c}
 │   │   │   └── x25519mlkem768/  secp256r1mlkem768/  secp384r1mlkem1024/
+│   │   ├── rfc9954/                                                  RFC 9954, pqhybrid-defined combinations
+│   │   │   ├── construction.def
+│   │   │   ├── rfc9954.{h,c}
+│   │   │   └── ntruhps2048677x25519/  mlkem768frodokem976aes/  …
 │   │   ├── tls_mlkem_x448_04/                                        draft-preussmattsson-tls-mlkem1024-x448-04
 │   │   │   ├── construction.def
 │   │   │   ├── tls_mlkem_x448_04.{h,c}
@@ -220,6 +224,7 @@ pqhybrid/
 │   │   ├── TEMPLATE.md
 │   │   ├── kem/                                                      lamps_composite_kem.md  xwing.md  rfc10024.md
 │   │   │                                                             tls_mlkem_x448_04.md  tls_hqckem_03.md
+│   │   │                                                             cfrg_hybrid_kems_12.md  rfc9954.md
 │   │   └── sig/                                                      lamps_composite_sig.md
 │   └── ADDING_AN_ALGORITHM.md  ADDING_A_CONSTRUCTION.md  ADDING_A_BACKEND.md
 ├── .github/workflows/                                                one workflow per concern (§17)
@@ -379,6 +384,7 @@ Component encodings are listed in §7.2; `‖` is concatenation, in wire order. 
 | `rfc10024` | TLS client key share, in the group's order (ML-KEM first for X25519MLKEM768; ECDH first for the NIST-curve groups) | **pqhybrid-defined**: component secret keys in wire order, ML-KEM in expanded form (FIPS 203 decapsulation key) | TLS server key share, same order | Raw concatenation (`raw_shared_secret = 1`) |
 | `tls_mlkem_x448_04` | ML-KEM ek ‖ X448 pk | **pqhybrid-defined**, as for `rfc10024` | ML-KEM ct ‖ X448 pk | Raw concatenation |
 | `tls_hqckem_03` | HQC ek ‖ [ML-KEM ek] ‖ [classical pk] | **pqhybrid-defined**, as for `rfc10024` | HQC ct ‖ [ML-KEM ct] ‖ [classical ct] | Raw concatenation |
+| `rfc9954` | The components' values in the definition's order, at least two: the FIPS-approved first (ECDH P-256/P-384, else ML-KEM), then ML-KEM, the other PQ KEM, the EC group | **pqhybrid-defined**, as for `rfc10024` | Same order | Raw concatenation |
 
 For the TLS constructions, the expanded ML-KEM form is chosen for secret keys because decapsulation then needs no key expansion; these keys are not meant to be stored or exchanged with other implementations.
 
@@ -501,7 +507,7 @@ PQH_STATUS pqh_kem_concat_decaps(const PQH_KEM_COMP_ID *comp, size_t n, uint8_t 
 }
 ```
 
-The TLS constructions (`rfc10024`, `tls_mlkem_x448_04`, `tls_hqckem_03`) all follow the concatenation design of RFC 9954 and share `src/kem/common/kem_concat.c`; each keeps its own construction file so that it can diverge if its spec does. Their specs define no combiner: the shared secret is the concatenation of component secrets, meant to be fed into the TLS 1.3 key schedule, which also binds the handshake transcript. pqhybrid returns it unchanged, as the specs define it, and sets `raw_shared_secret = 1`. Callers outside TLS activate a key combiner (§6.4). The construction documents state this.
+The TLS constructions (`rfc10024`, `tls_mlkem_x448_04`, `tls_hqckem_03`) all follow the concatenation design of RFC 9954 and share `src/kem/common/kem_concat.c`; each keeps its own construction file so that it can diverge if its spec does. `rfc9954` applies the same design to pqhybrid-defined combinations of two or three components (an experimental PQ KEM with an EC group, with ML-KEM, or with both), which no spec defines; with a `-CT` key combiner they are the parallel KEM combiner of Giacon, Heuer and Poettering (docs/constructions/kem/rfc9954.md, Security notes). Their specs define no combiner: the shared secret is the concatenation of component secrets, meant to be fed into the TLS 1.3 key schedule, which also binds the handshake transcript. pqhybrid returns it unchanged, as the specs define it, and sets `raw_shared_secret = 1`. Callers outside TLS activate a key combiner (§6.4). The construction documents state this.
 
 For signatures, the LAMPS composite construction builds the spec's message representative (prefix, domain separator, context, prehash of the message) through the symmetric layer, signs it with each component on its slice of the secret key, and concatenates the component signatures. Verification always runs every component verification and returns success only if all succeed; no early exit on the first failure.
 
@@ -636,6 +642,8 @@ Where a pinned spec requires a particular encoding, the component's format is th
 
 HQC parameter sets are named HQC-1, HQC-3 and HQC-5 (security categories 1, 3 and 5), with sizes from the current HQC specification pending FIPS 207. Constructions may use other names for them (draft-preussmattsson-tls-hqckem-03 writes HQC-KEM-128/192/256); algorithm names keep the spec's identifiers (e.g. HQCKEM192MLKEM768), while component IDs use the HQC specification's names (`HQC_1`, `HQC_3`, `HQC_5`). liboqs 0.17.0 implements these parameter sets as `hqc_1`, `hqc_3` and `hqc_5`, with exactly these sizes and the 32-byte seed as secret key.
 
+NTRU-HPS-2048-677 and NTRU-HPS-4096-821 (NIST round-3 NTRU, categories 3 and 5) and FrodoKEM-976-AES and FrodoKEM-1344-AES (ISO/IEC 18033-2:2006/Amd 2:2026, the salted variant) are PQ KEMs outside NIST's standards, used by `rfc9954` only. NTRU-HPS is not NTRU+, the KEM South Korea's KpqC competition selected. Their component IDs follow liboqs's names (`NTRU_HPS2048677`, `FRODOKEM_976_AES`, …), their sizes those of their NIST submissions, which liboqs 0.17.0 implements; FrodoKEM-976's shared secret is 24 bytes. eFrodoKEM, meant for ephemeral keys only, is not a component.
+
 Classical key agreement is exposed as a KEM: encapsulation generates an ephemeral key pair, the ciphertext is the ephemeral public key, and the shared secret is the DH output. The ephemeral private key is the randomness of that encapsulation, so derandomised encapsulation (`ENCAPS_DERAND`, §7.3.1) takes it as its coins.
 
 **All-zero X25519/X448 outputs.** X25519(k, P) and X448(k, P) are all zero exactly when P is a small-order point (the clamped scalar is a multiple of the cofactor). RFC 7748 §6.1 allows implementations to check for this and abort. The XDH components always do: encapsulation to a small-order public key and decapsulation of a small-order ciphertext return `PQH_ERROR`. OpenSSL applies this check unconditionally, and the component does not undo it. Key pairs and ciphertexts produced honestly never give an all-zero output. Whether a point is small-order depends only on that public value, so the error reveals nothing about a private key. Every construction inherits the check. For the TLS hybrids it is what the protocol requires (RFC 8446 §7.4.2). X-Wing and the LAMPS composite KEM compute the DH output without the check, and would combine the all-zero value; their security does not need it, since the combiner also hashes the ML-KEM secret. pqhybrid deliberately keeps the error there too, so that the classical component rejects the same inputs in every construction. Each construction document records this under its deviations.
@@ -676,7 +684,7 @@ Semantics, enforced by the conformance tests:
 
 The uniform API dispatches every component, classical or PQ, the same way: through a table indexed by component ID (§7.4).
 
-Constructions use the family to assign a definition's components to slots: `tls_hqckem_03` distinguishes its `hqc` and `mlkem` slots, both PQ KEMs, by family.
+Constructions use the family to assign a definition's components to slots: `tls_hqckem_03` distinguishes its `hqc` and `mlkem` slots, both PQ KEMs, by family, and `rfc9954` its `mlkem` and `pq` slots.
 
 #### 7.3.1 Component flags
 
@@ -1067,7 +1075,7 @@ PQH_SPEC_ALG("MLDSA87-ECDSA-P384-SHA512", ML_DSA_87, ECDSA_P384_SHA384,
 /* … remaining entries of the spec table */
 ```
 
-- `PQH_CONSTRUCTION(name, type, spec, version, flags)`: `name` matches the folder; flags are `0`, `DEFINITIONS_ALLOWED` (algorithms may be defined in `algorithms.yml`) and/or `RAW_SHARED_SECRET` (KEMs whose spec defines no combiner, §6.4).
+- `PQH_CONSTRUCTION(name, type, spec, version, flags)`: `name` matches the folder; flags are `0`, `DEFINITIONS_ALLOWED` (algorithms may be defined in `algorithms.yml`), `RAW_SHARED_SECRET` (KEMs whose spec defines no combiner, §6.4) and/or `WIRE_ORDER` (the components' wire order is the order a definition lists them in, or the slot order for a spec algorithm; the generator emits it as the parameters' `n` and `wire`).
 - `PQH_SLOT(name, type, role, family, flags, presence)`: slots in declaration order; `role` is `CLASSICAL`, `PQ` or `ANY`; `family` a family or `ANY`; `flags` the component flags required; `presence` is `REQUIRED` or `OPTIONAL`.
 - `PQH_PARAM(name, type[, attribute])`: `BYTES`, `HASH` or `CHOICE`. A `BYTES` parameter can be `UNIQUE` (values differ across all algorithms of the construction: domain separators) or `SUFFIX_FREE` (no value is a suffix of another, which implies `UNIQUE`: the labels of draft-irtf-cfrg-hybrid-kems, §6.5.1). A `CHOICE` parameter lists its values, `PQH_PARAM(combiner, CHOICE, UNIVERSAL|C2PRI)`; `algorithms.yml` and the spec table give one of them by its short name.
 - `PQH_PARAM_REQUIRES(param, value, slot, flags)`: when the `CHOICE` parameter `param` has `value`, the component in `slot` must carry `flags` (CFRG hybrid KEMs: the seed key format needs `SEED_KEYGEN`, the C2PRI combiner `C2PRI`). The generator checks it, the CMake availability check includes the flags that are not property flags (§7.3.2), and the construction's check macro asserts it.
@@ -1170,7 +1178,8 @@ tests/
 │                    components/acvp/: ML-KEM, ML-DSA, SLH-DSA; kem/xwing/, kem/lamps_composite_kem/:
 │                    the specs' vectors, imported by scripts/vectors/hybrid_kem.py;
 │                    kem/cfrg_hybrid_kems_12/, random_scalar/: computed by
-│                    scripts/vectors/cfrg_hybrid_kems_12.py)
+│                    scripts/vectors/cfrg_hybrid_kems_12.py; components/nist_kat/: NTRU-HPS
+│                    and FrodoKEM, the submissions' KATs, imported by scripts/vectors/nist_kat.py)
 ├── speed_kem.c  speed_sig.c
 └── CMakeLists.txt   CTest registration
 ```
@@ -1181,7 +1190,7 @@ tests/
 |---|---|---|
 | Symmetric | Known-answer tests; HKDF output-length limits; invalid arguments | FIPS 180-4 / 202 examples, RFC 4231, RFC 5869, SP 800-185 |
 | Classical components | Sizes, round trip, known answers, invalid points/keys/signatures | RFC 7748, RFC 8032, Wycheproof |
-| PQ components | Sizes, round trip, tampered inputs (implicit rejection for ML-KEM and HQC); ML-KEM key generation from seed, decapsulation including implicit rejection, encapsulation- and decapsulation-key checks; ML-DSA and SLH-DSA key generation from seed (backends with `SEED_KEYGEN`) and verification of pure ML-DSA and SLH-DSA with contexts. Their signature generation is hedged and has no known-answer test. Signature tampering flips every byte of a signature up to 1024 bytes, and the first and last 256 bytes and 512 spread over the rest for longer (SLH-DSA) signatures. HQC has no published vectors yet: round trips and tampering only | NIST ACVP vectors (ACVP-Server `gen-val/json-files`) |
+| PQ components | Sizes, round trip, tampered inputs (implicit rejection for ML-KEM, HQC, NTRU-HPS and FrodoKEM); NTRU-HPS and FrodoKEM decapsulation against their submissions' known answers; ML-KEM key generation from seed, decapsulation including implicit rejection, encapsulation- and decapsulation-key checks; ML-DSA and SLH-DSA key generation from seed (backends with `SEED_KEYGEN`) and verification of pure ML-DSA and SLH-DSA with contexts. Their signature generation is hedged and has no known-answer test. Signature tampering flips every byte of a signature up to 1024 bytes, and the first and last 256 bytes and 512 spread over the rest for longer (SLH-DSA) signatures. HQC has no published vectors yet: round trips and tampering only | NIST ACVP vectors (ACVP-Server `gen-val/json-files`); NTRU-HPS and FrodoKEM NIST KAT files (§15.3) |
 | Hybrid variants | Published decapsulation/verification vectors (decapsulation gives the vector's secret; the vector's public key matches its secret key); sizes and, for concatenations, wire order checked against the specs' tables by running each component on its slices; round trips; tampering each component's part of ct separately (decaps must give the spec's rejection behaviour) and of sig/pk (verify must fail); the ML-KEM encapsulation key check; truncated/extended signatures; non-empty context handling | Vectors published with the pinned spec versions: X-Wing (appendix C), composite ML-KEM (appendix G); RFC 10024 and the TLS drafts publish none. draft-irtf-cfrg-hybrid-kems publishes none for its generic frameworks: its ML-KEM algorithms have vectors computed independently from the draft's definitions (§15.3), and all of them, HQC included, are checked against their combiner computed from the components' outputs |
 | Regression KATs | Deterministic-mode keygen/encaps/decaps and keygen/sign/verify per variant; SHA-256 of the outputs compared with a committed value per (variant, backend configuration) | Generated in-tree |
 | Interop | ML-KEM, ML-DSA and SLH-DSA through liboqs and OpenSSL in one binary: identical ML-KEM keys from one seed; ciphertexts from one decapsulated by the other, also with implicit rejection; signatures from one verified by the other, with and without context | — |
@@ -1195,6 +1204,8 @@ Importers in `scripts/vectors/` convert upstream formats into a simple `key = he
 Where a spec publishes no vectors for an instance pqhybrid defines, a script computes them from the spec's definitions with independent implementations, and the header names the script and the versions of the implementations used: `scripts/vectors/cfrg_hybrid_kems_12.py` (ML-KEM with kyber-py, itself checked against the ACVP vectors; the groups with pyca/cryptography; SHA-3 with hashlib).
 
 `scripts/vectors/acvp.py` converts NIST's ACVP-Server vectors (ML-KEM-keyGen and -encapDecap for FIPS 203; ML-DSA-keyGen and -sigVer for FIPS 204; SLH-DSA-keyGen and -sigVer for FIPS 205) into one file per operation and parameter set. Vectors the component API cannot express are not imported, and each file's header says which: ML-KEM encapsulation with a given `m`, ML-DSA and SLH-DSA signature generation, the pre-hash variants and the internal interface.
+
+`scripts/vectors/nist_kat.py` imports the known-answer files of the NTRU-HPS and FrodoKEM NIST submissions as decapsulation vectors (the first 5 of 100 per parameter set; FrodoKEM's keys and ciphertexts are large). FrodoKEM's come from its reference repository (microsoft/PQCrypto-LWEKE). NTRU's repository (jschanck/ntru) publishes its generator but not the files, so they are generated with its reference implementation. Every file is checked against the SHA-256 that liboqs publishes for the algorithm's full KAT (`tests/KATs/kem/kats.json`), and the header records that check. The converted files keep their source's licence (MIT, CC0-1.0).
 
 ### 15.4 Tooling
 
@@ -1341,6 +1352,7 @@ CI fails if:
 | TLS ML-KEM/X448 (`tls_mlkem_x448_04`) | MLKEM1024X448, MLKEM768X448 |
 | TLS HQC-KEM (`tls_hqckem_03`) | HQCKEM192X25519, HQCKEM256X448, HQCKEM192MLKEM768, HQCKEM256MLKEM1024, HQCKEM192MLKEM768X25519, HQCKEM256MLKEM1024X448 (experimental) |
 | CFRG hybrid KEMs (`cfrg_hybrid_kems_12`) | `<PQ>-<group>-<UG\|CG>` for MLKEM768 and HQC3 with X25519 and P256, MLKEM1024 and HQC5 with X448 and P384: 16 pqhybrid-defined algorithms (the draft defines none) |
+| RFC 9954 combinations (`rfc9954`) | NTRUHPS2048677X25519, SecP256r1NTRUHPS2048677, FrodoKEM976AESX25519, SecP256r1FrodoKEM976AES, NTRUHPS4096821X448, SecP384r1NTRUHPS4096821, FrodoKEM1344AESX448, SecP384r1FrodoKEM1344AES; MLKEM768NTRUHPS2048677, MLKEM768FrodoKEM976AES, MLKEM1024NTRUHPS4096821, MLKEM1024FrodoKEM1344AES; SecP256r1MLKEM768NTRUHPS2048677, SecP256r1MLKEM768FrodoKEM976AES, SecP384r1MLKEM1024NTRUHPS4096821, SecP384r1MLKEM1024FrodoKEM1344AES: 16 pqhybrid-defined algorithms (components outside NIST's standards; no code points) |
 
 Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix) of the latest version of each spec at implementation time. All algorithms listed in `algorithms.yml` are enabled by default.
 
@@ -1352,7 +1364,8 @@ Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix
 4. LAMPS composite signatures with KATs and construction document.
 5. LAMPS composite KEM, X-Wing, RFC 10024, TLS ML-KEM/X448 and TLS HQC-KEM, each with its construction document; key combiners (§6.4).
 6. CFRG hybrid KEMs (draft-irtf-cfrg-hybrid-kems-12, UG and CG frameworks), with the generator's `CHOICE` parameters, `SUFFIX_FREE` labels and parameter-implied flags, and the `C2PRI` component flag.
-7. Benchmarks and user documentation.
+7. RFC 9954 combinations of PQ KEMs outside NIST's standards (NTRU-HPS, FrodoKEM-AES) with EC groups, with ML-KEM, and with both, with the NTRU-HPS and FrodoKEM components and their NIST KAT vectors.
+8. Benchmarks and user documentation.
 
 ### 21.3 Deferred work
 
@@ -1380,3 +1393,5 @@ Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix
 20. Deterministic test mode (§10.3) and the regression KATs built on it (§15.2): per-variant output hashes of key generation, encapsulation and signing, and per (algorithm, key combiner). Until then, hybrid variants are checked with the specs' vectors, wire-order checks and round trips.
 21. HQC-KEM encapsulation key checks (draft-preussmattsson-tls-hqckem requires those FIPS 207 specifies, if any): once FIPS 207 is published, confirm which checks it specifies, that the HQC backend performs them in its encapsulation (§7.4), and add rejection tests.
 22. CFRG hybrid KEMs (draft-irtf-cfrg-hybrid-kems): the UK and CK frameworks, over a classical KEM rather than a group; the seed key format for HQC once item 17 gives HQC `SEED_KEYGEN`; and, once the CFRG or another document fixes instances and a RandomScalar for each group, those in place of pqhybrid's own (docs/constructions/kem/cfrg_hybrid_kems_12.md, Deviations).
+23. RFC 9954 combinations of NTRU-HPS and FrodoKEM: use registered code-point names if any of them gets one, and add vectors if any are published; NTRU-HPS and FrodoKEM through the OpenSSL backend if it ever provides them.
+24. SP 800-227 compliance notes for every hybrid KEM: which algorithms qualify through SP 800-133 concatenation (all components approved) or through an SP 800-56C KDF (at least one approved, the approved secret first), and whether each key combiner is exactly an SP 800-56C encoding (the 32-bit counter of the one-step KDF in `SHA3-256-CT`, `KMAC256-CT`'s key and data layout).

@@ -15,7 +15,7 @@
 #include "common/component_kem/component_kem.h"
 #include "common/rand/rand.h"
 
-#define MAX 16384
+#define MAX 65536
 
 static uint8_t pk[MAX], sk[MAX], ct[MAX], ss[MAX], ss2[MAX];
 static uint8_t pk2[MAX], sk2[MAX], ct2[MAX], seed[MAX];
@@ -31,7 +31,10 @@ static void test_component(PQH_KEM_COMP_ID id) {
     PQH_STATUS ret;
 
     printf("%s\n", m->name);
-    CHECK(m->pk_len <= MAX && m->sk_len <= MAX && m->ct_len <= MAX && m->ss_len <= MAX);
+    if (!(m->pk_len <= MAX && m->sk_len <= MAX && m->ct_len <= MAX && m->ss_len <= MAX)) {
+        CHECK(!"component sizes exceed the test buffers");
+        return;
+    }
 
     /* round trip */
     CHECK_EQ_INT(pqh_comp_kem_keypair(id, pk, sk), PQH_SUCCESS);

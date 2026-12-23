@@ -2,9 +2,10 @@
 
 /* KEM components through liboqs >= 0.17.0 (docs/DESIGN.md, sections 7.2 and 7.4): ML-KEM-512/
  * 768/1024 (FIPS 203; seed key generation through OQS_KEM_ml_kem_*_keypair_derand with d || z)
- * and HQC-1/3/5 (no seed key generation in liboqs 0.17.0). liboqs's per-algorithm functions are
- * called directly. Both families decapsulate invalid ciphertexts by implicit rejection, so a
- * decapsulation failure is an internal error, not a property of the ciphertext. Compiled when
+ * HQC-1/3/5, NTRU-HPS-2048-677/4096-821 and FrodoKEM-976/1344-AES (no seed key generation in
+ * liboqs 0.17.0). liboqs's per-algorithm functions are called directly. All of them decapsulate
+ * invalid ciphertexts by implicit rejection, so a decapsulation failure is an internal error, not
+ * a property of the ciphertext. Compiled when
  * liboqs is the PQ backend, or for the interop tests (PQH_INTEROP_PQ); an entry exists only if
  * the installed liboqs enables the algorithm. */
 
@@ -147,6 +148,26 @@ PQH_LIBOQS_KEM_SIZES(HQC_3, hqc_3)
 #if (defined(PQH_INTEROP_PQ) || defined(PQH_COMP_ENABLED_HQC_5)) && defined(OQS_ENABLE_KEM_hqc_5)
 PQH_LIBOQS_KEM_NO_SEED(HQC_5, hqc_5, "HQC-5")
 PQH_LIBOQS_KEM_SIZES(HQC_5, hqc_5)
+#endif
+#if (defined(PQH_INTEROP_PQ) || defined(PQH_COMP_ENABLED_NTRU_HPS2048677)) &&                      \
+    defined(OQS_ENABLE_KEM_ntru_hps2048677)
+PQH_LIBOQS_KEM_NO_SEED(NTRU_HPS2048677, ntru_hps2048677, "NTRU-HPS-2048-677")
+PQH_LIBOQS_KEM_SIZES(NTRU_HPS2048677, ntru_hps2048677)
+#endif
+#if (defined(PQH_INTEROP_PQ) || defined(PQH_COMP_ENABLED_NTRU_HPS4096821)) &&                      \
+    defined(OQS_ENABLE_KEM_ntru_hps4096821)
+PQH_LIBOQS_KEM_NO_SEED(NTRU_HPS4096821, ntru_hps4096821, "NTRU-HPS-4096-821")
+PQH_LIBOQS_KEM_SIZES(NTRU_HPS4096821, ntru_hps4096821)
+#endif
+#if (defined(PQH_INTEROP_PQ) || defined(PQH_COMP_ENABLED_FRODOKEM_976_AES)) &&                     \
+    defined(OQS_ENABLE_KEM_frodokem_976_aes)
+PQH_LIBOQS_KEM_NO_SEED(FRODOKEM_976_AES, frodokem_976_aes, "FrodoKEM-976-AES")
+PQH_LIBOQS_KEM_SIZES(FRODOKEM_976_AES, frodokem_976_aes)
+#endif
+#if (defined(PQH_INTEROP_PQ) || defined(PQH_COMP_ENABLED_FRODOKEM_1344_AES)) &&                    \
+    defined(OQS_ENABLE_KEM_frodokem_1344_aes)
+PQH_LIBOQS_KEM_NO_SEED(FRODOKEM_1344_AES, frodokem_1344_aes, "FrodoKEM-1344-AES")
+PQH_LIBOQS_KEM_SIZES(FRODOKEM_1344_AES, frodokem_1344_aes)
 #endif
 
 #else

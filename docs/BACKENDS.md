@@ -34,6 +34,10 @@ Each role is served by exactly one backend, selected at configure time; the back
 | HQC-1 | yes | — |
 | HQC-3 | yes | — |
 | HQC-5 | yes | — |
+| NTRU-HPS-2048-677 | yes | — |
+| NTRU-HPS-4096-821 | yes | — |
+| FrodoKEM-976-AES | yes | — |
+| FrodoKEM-1344-AES | yes | — |
 | ML-DSA-44 | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
 | ML-DSA-65 | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |
 | ML-DSA-87 | yes (CTX_STR) | yes (SEED_KEYGEN, CTX_STR) |

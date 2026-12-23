@@ -7,7 +7,7 @@
  *   PQH_SIG_COMPONENT(ID, "name", role, family, pk, sk, sig_min, sig_max, seed, flags)
  *
  * role:   CLASSICAL or PQ
- * family: algorithm family, e.g. MLKEM, HQC, MLDSA, ECDH, XDH, ECDSA, EDDSA
+ * family: algorithm family, e.g. MLKEM, HQC, NTRU, FRODOKEM, MLDSA, ECDH, XDH, ECDSA, EDDSA
  * sizes:  canonical encodings, in bytes (section 7.2)
  * seed:   seed length for SEED_KEYGEN components, else 0
  * coins:  KEMs only: length of the randomness of encaps_derand for ENCAPS_DERAND components,
@@ -26,7 +26,14 @@
  * on the general applicability of X-Wing" (eprint 2025/1397), as draft-irtf-cfrg-hybrid-kems-12,
  * section 6.1.2, cites them. No ENCAPS_DERAND yet: FIPS 203 defines it for ML-KEM
  * (ML-KEM.Encaps_internal with a 32-byte m), to be added with derandomised encapsulation KATs
- * (docs/DESIGN.md, section 21.3, item 2). */
+ * (docs/DESIGN.md, section 21.3, item 2).
+ *
+ * PQ KEMs outside NIST's standards (docs/DESIGN.md, section 7.1). NTRU-HPS (NIST round-3
+ * finalist, categories 3 and 5; not KpqC's NTRU+) and FrodoKEM with AES (ISO/IEC
+ * 18033-2:2006/Amd 2:2026, the salted variant, as in microsoft/PQCrypto-LWEKE; categories 3 and
+ * 5): public key, secret key, ciphertext and shared secret as in liboqs 0.17.0, which match the
+ * reference implementations' KAT files. FrodoKEM-976's shared secret is 24 bytes. No seed key generation, and no C2PRI proof
+ * is known for either. */
 /*                ID           name           role  family pk    sk    ct     ss  seed coins flags */
 PQH_KEM_COMPONENT(ML_KEM_512,  "ML-KEM-512",  PQ,   MLKEM, 800,  1632, 768,   32, 64, 0,     SEED_KEYGEN | C2PRI)
 PQH_KEM_COMPONENT(ML_KEM_768,  "ML-KEM-768",  PQ,   MLKEM, 1184, 2400, 1088,  32, 64, 0,     SEED_KEYGEN | C2PRI)
@@ -34,6 +41,10 @@ PQH_KEM_COMPONENT(ML_KEM_1024, "ML-KEM-1024", PQ,   MLKEM, 1568, 3168, 1568,  32
 PQH_KEM_COMPONENT(HQC_1,       "HQC-1",       PQ,   HQC,   2241, 32,   4433,  32, 0, 0,     C2PRI)
 PQH_KEM_COMPONENT(HQC_3,       "HQC-3",       PQ,   HQC,   4514, 32,   8978,  32, 0, 0,     C2PRI)
 PQH_KEM_COMPONENT(HQC_5,       "HQC-5",       PQ,   HQC,   7237, 32,   14421, 32, 0, 0,     C2PRI)
+PQH_KEM_COMPONENT(NTRU_HPS2048677,   "NTRU-HPS-2048-677", PQ, NTRU,     930,   1234,  930,   32, 0, 0, 0)
+PQH_KEM_COMPONENT(NTRU_HPS4096821,   "NTRU-HPS-4096-821", PQ, NTRU,     1230,  1590,  1230,  32, 0, 0, 0)
+PQH_KEM_COMPONENT(FRODOKEM_976_AES,  "FrodoKEM-976-AES",  PQ, FRODOKEM, 15632, 31296, 15792, 24, 0, 0, 0)
+PQH_KEM_COMPONENT(FRODOKEM_1344_AES, "FrodoKEM-1344-AES", PQ, FRODOKEM, 21520, 43088, 21696, 32, 0, 0, 0)
 
 /* Classical KEMs. Key agreement as a KEM: the ciphertext is an ephemeral public key and the
  * shared secret the DH output (section 7.2). XDH keys are RFC 7748 byte strings; ECDH public keys

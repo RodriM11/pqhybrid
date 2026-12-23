@@ -22,7 +22,7 @@
 #include "../common/test.h"
 #include "kem/key_combiners/key_combiners.h"
 
-#define MAX 32768
+#define MAX 65536
 
 static const struct {
     const char *name;

@@ -630,6 +630,25 @@ class GeneratorTest(unittest.TestCase):
         self.assertIn("set(PQH_ALG_REQUIRED_FLAGS_KEM_test_choice_choice_b_exp_uni_CL_X "
                       "PK_FROM_SK)", cm)
 
+    def test_wire_order(self):
+        """With WIRE_ORDER, a definition's components keep the order it lists them in, and a spec
+        algorithm's follow the slots; both become the variant's n and wire."""
+        t = self.tree("""
+            kem:
+              test_concat:
+                - CONCAT-A-B-X
+                - name: WIRE-X-B-A
+                  components: [CL_X, PQ_B, PQ_A]
+        """)
+        t.write("src/kem/test_concat/construction.def", CONCAT_CONSTRUCTION.replace(
+            "RAW_SHARED_SECRET)", "RAW_SHARED_SECRET | DEFINITIONS_ALLOWED | WIRE_ORDER)"))
+        self.assertEqual(t.run(), 0)
+        v = t.read("src/kem/test_concat/wire_x_b_a/variant.c")
+        self.assertIn("    .n = 3,\n    .wire = {PQH_COMP_CL_X, PQH_COMP_PQ_B, PQH_COMP_PQ_A},", v)
+        self.assertIn(".a = PQH_COMP_PQ_A,", v)
+        v = t.read("src/kem/test_concat/concat_a_b_x/variant.c")
+        self.assertIn(".wire = {PQH_COMP_PQ_A, PQH_COMP_PQ_B, PQH_COMP_CL_X},", v)
+
     def test_choice_unknown_value(self):
         """A CHOICE value must be one of those the construction lists."""
         self.assertError(self.CHOICE_ALGS.replace("mode: EXPANDED", "mode: BOTH"),
