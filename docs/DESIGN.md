@@ -672,6 +672,7 @@ Semantics, enforced by the conformance tests:
 - `pk_from_sk` exists for components with `PK_FROM_SK` (§7.3.1): it computes the public key of a given private key, for constructions whose secret key does not carry the component's public key (X-Wing, LAMPS composite KEM). It generates nothing, so it is distinct from `keypair_from_seed`: the private key is an input, not an output.
 - `encaps_derand` exists for KEM components with `ENCAPS_DERAND` (§7.3.1): encapsulation with its randomness, `coins_len` bytes, given instead of drawn, so the same coins and public key always give the same ciphertext and secret. It is a functional capability for constructions that define how the encapsulation randomness is drawn (the CFRG hybrid KEMs: sk_E = RandomScalar(random(32))), and the operation derandomised encapsulation KATs will use (§21.3, item 2).
 - Components cleanse their internal copies of secrets; output buffers are cleansed on failure.
+- Output buffers must not overlap any input buffer; components do not support aliasing.
 
 The uniform API dispatches every component, classical or PQ, the same way: through a table indexed by component ID (§7.4).
 

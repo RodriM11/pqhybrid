@@ -83,8 +83,8 @@ static PQH_STATUS xdh_agree(const XDH *x, EVP_PKEY *eph, EVP_PKEY *peer, uint8_t
 }
 
 /**
- * Imports the recipient's public key of an encapsulation, before anything is written to ct (pk
- * and ct may be the same buffer).
+ * Imports the recipient's public key of an encapsulation; done first, so that a pk OpenSSL
+ * cannot import is refused before any ephemeral key is made.
  *
  * @param x the XDH parameters
  * @param pk recipient's public key, x->len bytes

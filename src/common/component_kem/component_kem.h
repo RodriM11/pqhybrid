@@ -14,7 +14,8 @@
 /* A backend's implementation of one KEM component. `h` carries the backend's data for the
  * component and is passed to every function. keypair_from_seed is NULL when the backend does
  * not implement it (section 7.3.2). Functions may assume valid, non-NULL arguments of the
- * component's sizes; the dispatch below checks them and cleanses secret outputs on failure. */
+ * component's sizes, and output buffers that overlap no input; the dispatch below checks the
+ * arguments and cleanses secret outputs on failure. */
 typedef struct {
     PQH_STATUS (*keypair)(const void *h, uint8_t *pk, uint8_t *sk);
     PQH_STATUS (*keypair_from_seed)(const void *h, uint8_t *pk, uint8_t *sk, const uint8_t *seed);

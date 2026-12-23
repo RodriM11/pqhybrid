@@ -38,8 +38,8 @@ static PQH_STATUS ecdh_agree(const PQH_OSSL_CURVE *curve, EVP_PKEY *eph, EVP_PKE
 }
 
 /**
- * Imports the recipient's public key of an encapsulation, before anything is written to ct (pk
- * and ct may be the same buffer).
+ * Imports and validates the recipient's public key of an encapsulation; done first, so that an
+ * invalid pk is rejected before any ephemeral key is made.
  *
  * @param curve the curve
  * @param pk recipient's public point, 1 + 2 * len bytes; must be uncompressed and on the curve

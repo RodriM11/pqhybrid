@@ -193,7 +193,7 @@ static void ec_rules(PQH_KEM_COMP_ID kem, PQH_SIG_COMP_ID sig, const char *order
     d[m->ct_len - 1] ^= 1;
     CHECK_EQ_INT(pqh_comp_kem_decaps(kem, out, d, b), PQH_ERROR);
     d[0] = 0x02;
-    CHECK_EQ_INT(pqh_comp_kem_encaps(kem, d, out, d), PQH_ERROR);
+    CHECK_EQ_INT(pqh_comp_kem_encaps(kem, e, out, d), PQH_ERROR);
 
     /* private keys: 0 and n are rejected, n - 1 and 1 are accepted */
     memset(d, 0, n_len);
