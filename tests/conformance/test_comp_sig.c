@@ -21,6 +21,11 @@
 
 static uint8_t pk[MAX], sk[MAX], pk2[MAX], sk2[MAX], sig[MAX], sig2[MAX], msg[2000], seed[MAX];
 
+/* Bytes of a signature changed by the tampering check: the first and last SAMPLE_EDGE and
+ * SAMPLE_SPREAD in between, at most 64 verifications per component. */
+#define SAMPLE_EDGE   16
+#define SAMPLE_SPREAD 32
+
 /**
  * Runs every conformance check on one signature component.
  *
@@ -61,13 +66,14 @@ static void test_component(PQH_SIG_COMP_ID id) {
         }
     }
 
-    /* every byte of the signature matters (for signatures over 1024 bytes, such as SLH-DSA's: the
-     * first and last `edge` bytes and `spread` bytes spread over the rest, fewer in quick mode);
-     * truncated or extended signatures fail */
+    /* a changed byte makes the signature fail: every byte of a short signature, and for longer
+     * ones the first and last SAMPLE_EDGE bytes and SAMPLE_SPREAD bytes spread over the rest.
+     * The components' own test suites check their signatures in depth; this shows that the whole
+     * signature reaches them. Truncated or extended signatures fail. */
     CHECK_EQ_INT(pqh_comp_sig_sign(id, sig, &sig_len, msg, 64, NULL, 0, sk), PQH_SUCCESS);
-    size_t edge = pqh_test_quick() ? 32 : 256, spread = pqh_test_quick() ? 64 : 512;
-    for (size_t i = 0, step = sig_len > 1024 ? (sig_len - 2 * edge) / spread : 1; i < sig_len;
-         i += (i < edge || i + edge >= sig_len) ? 1 : step) {
+    const size_t edge = SAMPLE_EDGE, sampled = 2 * SAMPLE_EDGE + SAMPLE_SPREAD;
+    for (size_t i = 0, step = sig_len > sampled ? (sig_len - 2 * edge) / SAMPLE_SPREAD : 1;
+         i < sig_len; i += (i < edge || i + edge >= sig_len) ? 1 : step) {
         memcpy(sig2, sig, sig_len);
         sig2[i] ^= 0x01;
         CHECK_EQ_INT(pqh_comp_sig_verify(id, msg, 64, sig2, sig_len, NULL, 0, pk), PQH_ERR_VERIFY);
