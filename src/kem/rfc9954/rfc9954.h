@@ -3,11 +3,11 @@
 /* Generic concatenation hybrids of RFC 9954 (docs/constructions/kem/rfc9954.md). Internal; names
  * follow docs/DESIGN.md, section 6.1.
  *
- * Wire order: ML-KEM (if present), then the other PQ KEM, then the EC group (if present), in the
- * public key (client key share), the ciphertext (server key share) and the shared secret; the
- * secret key (pqhybrid-defined) is the component secret keys in that order, ML-KEM in expanded
- * form. At least two components; the pq slot is not ML-KEM (ML-KEM with an EC group alone is
- * RFC 10024's). */
+ * Wire order: the definition's component order (wire), the same in the public key (client key
+ * share), the ciphertext (server key share) and the shared secret; the secret key
+ * (pqhybrid-defined) is the component secret keys in that order, ML-KEM in expanded form. At
+ * least two components; the pq slot is not ML-KEM (ML-KEM with an EC group alone is RFC
+ * 10024's). */
 
 #ifndef PQH_RFC9954_H
 #define PQH_RFC9954_H
@@ -21,6 +21,8 @@ typedef struct {
     PQH_KEM_COMP_ID pq;    /* the other PQ KEM */
     int has_classical;
     PQH_KEM_COMP_ID classical; /* X25519, X448, ECDH P-256 or P-384, if has_classical */
+    size_t n;                  /* number of components, 2 or 3 */
+    PQH_KEM_COMP_ID wire[PQH_KEM_CONCAT_MAX]; /* the components in wire order */
 } PQH_RFC9954_PARAMS;
 
 #define PQH_RFC9954_PK_LEN(mlkem, pq, classical)                                                   \

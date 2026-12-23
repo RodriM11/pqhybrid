@@ -10,6 +10,8 @@ static const PQH_RFC9954_PARAMS params = {
     .mlkem = PQH_COMP_ML_KEM_1024,
     .pq = PQH_COMP_FRODOKEM_1344_AES,
     .has_classical = 0,
+    .n = 2,
+    .wire = {PQH_COMP_ML_KEM_1024, PQH_COMP_FRODOKEM_1344_AES},
 };
 
 PQH_RFC9954_CHECK(ML_KEM_1024, FRODOKEM_1344_AES, NONE);

@@ -3,10 +3,13 @@
 /* RFC 9954, Hybrid Key Exchange in TLS 1.3 (docs/constructions/kem/rfc9954.md): the generic
  * concatenation design, for pqhybrid-defined combinations of two or three components. The shared
  * secret is the raw concatenation of the component secrets, for the TLS 1.3 key schedule or a key
- * combiner (docs/DESIGN.md, section 6.4). Wire order: ML-KEM, the other PQ KEM, the EC group. */
+ * combiner (docs/DESIGN.md, section 6.4). The wire order is the definition's component order
+ * (WIRE_ORDER): the FIPS-approved component first (SP 800-56C Rev. 2, Z = Z' || T), as RFC 10024
+ * does: ECDH P-256/P-384 when present, else ML-KEM; then ML-KEM, the other PQ KEM and the EC
+ * group in that order. */
 
 /*               name      type spec        version flags */
-PQH_CONSTRUCTION(rfc9954,  KEM, "RFC 9954", "RFC",  RAW_SHARED_SECRET | DEFINITIONS_ALLOWED)
+PQH_CONSTRUCTION(rfc9954,  KEM, "RFC 9954", "RFC",  RAW_SHARED_SECRET | DEFINITIONS_ALLOWED | WIRE_ORDER)
 
 /*       name       type role       family required flags  presence */
 PQH_SLOT(mlkem,     KEM, PQ,        MLKEM, 0,              OPTIONAL)

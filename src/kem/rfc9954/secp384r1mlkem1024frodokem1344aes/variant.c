@@ -3,7 +3,7 @@
 
 #include "../rfc9954.h"
 
-#if defined(PQH_ENABLE_KEM_RFC9954_MLKEM1024FRODOKEM1344AESSECP384R1)
+#if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1MLKEM1024FRODOKEM1344AES)
 
 static const PQH_RFC9954_PARAMS params = {
     .has_mlkem = 1,
@@ -11,6 +11,8 @@ static const PQH_RFC9954_PARAMS params = {
     .pq = PQH_COMP_FRODOKEM_1344_AES,
     .has_classical = 1,
     .classical = PQH_COMP_ECDH_P384,
+    .n = 3,
+    .wire = {PQH_COMP_ECDH_P384, PQH_COMP_ML_KEM_1024, PQH_COMP_FRODOKEM_1344_AES},
 };
 
 PQH_RFC9954_CHECK(ML_KEM_1024, FRODOKEM_1344_AES, ECDH_P384);
@@ -31,9 +33,9 @@ static void layout(PQH_KEM_VALUE value, PQH_KEM_LAYOUT *out) {
     pqh_rfc9954_layout(&params, value, out);
 }
 
-PQH_INTERNAL const PQH_KEM pqh_kem_template_rfc9954_mlkem1024frodokem1344aessecp384r1;
-const PQH_KEM pqh_kem_template_rfc9954_mlkem1024frodokem1344aessecp384r1 = {
-    .method_name = "MLKEM1024FrodoKEM1344AESSecP384r1",
+PQH_INTERNAL const PQH_KEM pqh_kem_template_rfc9954_secp384r1mlkem1024frodokem1344aes;
+const PQH_KEM pqh_kem_template_rfc9954_secp384r1mlkem1024frodokem1344aes = {
+    .method_name = "SecP384r1MLKEM1024FrodoKEM1344AES",
     .construction = "rfc9954",
     .spec = "RFC 9954",
     .spec_version = "RFC",
@@ -48,7 +50,7 @@ const PQH_KEM pqh_kem_template_rfc9954_mlkem1024frodokem1344aessecp384r1 = {
     .decaps = decaps,
 };
 
-PQH_INTERNAL const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_mlkem1024frodokem1344aessecp384r1;
-const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_mlkem1024frodokem1344aessecp384r1 = {&pqh_kem_template_rfc9954_mlkem1024frodokem1344aessecp384r1, layout};
+PQH_INTERNAL const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_secp384r1mlkem1024frodokem1344aes;
+const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_secp384r1mlkem1024frodokem1344aes = {&pqh_kem_template_rfc9954_secp384r1mlkem1024frodokem1344aes, layout};
 
-#endif /* PQH_ENABLE_KEM_RFC9954_MLKEM1024FRODOKEM1344AESSECP384R1 */
+#endif /* PQH_ENABLE_KEM_RFC9954_SECP384R1MLKEM1024FRODOKEM1344AES */

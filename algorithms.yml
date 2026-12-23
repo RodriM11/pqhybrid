@@ -125,25 +125,26 @@ kem:
       key_format: EXPANDED
 
   # Generic concatenation hybrids of RFC 9954, pqhybrid-defined (no IANA code points): an
-  # experimental PQ KEM with an EC group, with ML-KEM, or with both; wire order ML-KEM, the
-  # other PQ KEM, the EC group, as in the names.
+  # experimental PQ KEM with an EC group, with ML-KEM, or with both. The components are listed
+  # in wire order, as in the names: the FIPS-approved one first, as RFC 10024 does (ECDH
+  # P-256/P-384, else ML-KEM), then ML-KEM, the other PQ KEM, the EC group.
   rfc9954:
     - name: NTRUHPS2048677X25519
       components: [NTRU_HPS2048677, X25519]
-    - name: NTRUHPS2048677SecP256r1
-      components: [NTRU_HPS2048677, ECDH_P256]
+    - name: SecP256r1NTRUHPS2048677
+      components: [ECDH_P256, NTRU_HPS2048677]
     - name: FrodoKEM976AESX25519
       components: [FRODOKEM_976_AES, X25519]
-    - name: FrodoKEM976AESSecP256r1
-      components: [FRODOKEM_976_AES, ECDH_P256]
+    - name: SecP256r1FrodoKEM976AES
+      components: [ECDH_P256, FRODOKEM_976_AES]
     - name: NTRUHPS4096821X448
       components: [NTRU_HPS4096821, X448]
-    - name: NTRUHPS4096821SecP384r1
-      components: [NTRU_HPS4096821, ECDH_P384]
+    - name: SecP384r1NTRUHPS4096821
+      components: [ECDH_P384, NTRU_HPS4096821]
     - name: FrodoKEM1344AESX448
       components: [FRODOKEM_1344_AES, X448]
-    - name: FrodoKEM1344AESSecP384r1
-      components: [FRODOKEM_1344_AES, ECDH_P384]
+    - name: SecP384r1FrodoKEM1344AES
+      components: [ECDH_P384, FRODOKEM_1344_AES]
     - name: MLKEM768NTRUHPS2048677
       components: [ML_KEM_768, NTRU_HPS2048677]
     - name: MLKEM768FrodoKEM976AES
@@ -152,13 +153,13 @@ kem:
       components: [ML_KEM_1024, NTRU_HPS4096821]
     - name: MLKEM1024FrodoKEM1344AES
       components: [ML_KEM_1024, FRODOKEM_1344_AES]
-    - name: MLKEM768NTRUHPS2048677SecP256r1
-      components: [ML_KEM_768, NTRU_HPS2048677, ECDH_P256]
-    - name: MLKEM768FrodoKEM976AESSecP256r1
-      components: [ML_KEM_768, FRODOKEM_976_AES, ECDH_P256]
-    - name: MLKEM1024NTRUHPS4096821SecP384r1
-      components: [ML_KEM_1024, NTRU_HPS4096821, ECDH_P384]
-    - name: MLKEM1024FrodoKEM1344AESSecP384r1
-      components: [ML_KEM_1024, FRODOKEM_1344_AES, ECDH_P384]
+    - name: SecP256r1MLKEM768NTRUHPS2048677
+      components: [ECDH_P256, ML_KEM_768, NTRU_HPS2048677]
+    - name: SecP256r1MLKEM768FrodoKEM976AES
+      components: [ECDH_P256, ML_KEM_768, FRODOKEM_976_AES]
+    - name: SecP384r1MLKEM1024NTRUHPS4096821
+      components: [ECDH_P384, ML_KEM_1024, NTRU_HPS4096821]
+    - name: SecP384r1MLKEM1024FrodoKEM1344AES
+      components: [ECDH_P384, ML_KEM_1024, FRODOKEM_1344_AES]
 
 sig: {}

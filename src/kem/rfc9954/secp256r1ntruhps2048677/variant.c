@@ -3,13 +3,15 @@
 
 #include "../rfc9954.h"
 
-#if defined(PQH_ENABLE_KEM_RFC9954_NTRUHPS2048677SECP256R1)
+#if defined(PQH_ENABLE_KEM_RFC9954_SECP256R1NTRUHPS2048677)
 
 static const PQH_RFC9954_PARAMS params = {
     .has_mlkem = 0,
     .pq = PQH_COMP_NTRU_HPS2048677,
     .has_classical = 1,
     .classical = PQH_COMP_ECDH_P256,
+    .n = 2,
+    .wire = {PQH_COMP_ECDH_P256, PQH_COMP_NTRU_HPS2048677},
 };
 
 PQH_RFC9954_CHECK(NONE, NTRU_HPS2048677, ECDH_P256);
@@ -30,9 +32,9 @@ static void layout(PQH_KEM_VALUE value, PQH_KEM_LAYOUT *out) {
     pqh_rfc9954_layout(&params, value, out);
 }
 
-PQH_INTERNAL const PQH_KEM pqh_kem_template_rfc9954_ntruhps2048677secp256r1;
-const PQH_KEM pqh_kem_template_rfc9954_ntruhps2048677secp256r1 = {
-    .method_name = "NTRUHPS2048677SecP256r1",
+PQH_INTERNAL const PQH_KEM pqh_kem_template_rfc9954_secp256r1ntruhps2048677;
+const PQH_KEM pqh_kem_template_rfc9954_secp256r1ntruhps2048677 = {
+    .method_name = "SecP256r1NTRUHPS2048677",
     .construction = "rfc9954",
     .spec = "RFC 9954",
     .spec_version = "RFC",
@@ -47,7 +49,7 @@ const PQH_KEM pqh_kem_template_rfc9954_ntruhps2048677secp256r1 = {
     .decaps = decaps,
 };
 
-PQH_INTERNAL const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_ntruhps2048677secp256r1;
-const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_ntruhps2048677secp256r1 = {&pqh_kem_template_rfc9954_ntruhps2048677secp256r1, layout};
+PQH_INTERNAL const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_secp256r1ntruhps2048677;
+const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_secp256r1ntruhps2048677 = {&pqh_kem_template_rfc9954_secp256r1ntruhps2048677, layout};
 
-#endif /* PQH_ENABLE_KEM_RFC9954_NTRUHPS2048677SECP256R1 */
+#endif /* PQH_ENABLE_KEM_RFC9954_SECP256R1NTRUHPS2048677 */

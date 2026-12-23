@@ -10,6 +10,8 @@ static const PQH_RFC9954_PARAMS params = {
     .pq = PQH_COMP_NTRU_HPS2048677,
     .has_classical = 1,
     .classical = PQH_COMP_X25519,
+    .n = 2,
+    .wire = {PQH_COMP_NTRU_HPS2048677, PQH_COMP_X25519},
 };
 
 PQH_RFC9954_CHECK(NONE, NTRU_HPS2048677, X25519);
