@@ -1312,7 +1312,7 @@ Two parts sit between generated-content markers, both merged across one build pe
 
 - every construction available: name, specification and pinned version, status, KEM or signature, link to its construction document;
 - per construction, every algorithm shipped: name, components, public key / secret key / ciphertext or signature / shared secret sizes, standard or defined, experimental flag;
-- per algorithm, the backends able to provide its components.
+- per algorithm, the backends able to provide its components: the `PQH_PQ_BACKEND` values it is built with (the PQ role is the only one with a choice of backend), from the build each `pqh_info` comes from (`PQH_INFO_PQ_BACKEND`, `tools/CMakeLists.txt`).
 
 `README.md` links to it.
 

@@ -141,7 +141,8 @@ class CheckConstructionsTest(unittest.TestCase):
 
     def test_merged_catalogue(self):
         """docs/ALGORITHMS.md merges each section on its own: a section empty in the first build
-        takes its table from another build."""
+        takes its table from another build, and the PQ backend column lists every build that
+        has the algorithm."""
         def fake(name, kem_rows, sig_rows):
             """Writes a fake pqh_info printing a catalogue.
 
@@ -154,21 +155,23 @@ class CheckConstructionsTest(unittest.TestCase):
                 The path of the fake.
             """
             path = os.path.join(self.root, name)
-            sig = ("| Algorithm | S |\n|---|---|\n" + sig_rows) if sig_rows else \
-                "No signature algorithms yet.\n"
+            sig = ("| Algorithm | S | PQ backend |\n|---|---|---|\n" + sig_rows) if sig_rows \
+                else "No signature algorithms yet.\n"
             with open(path, "w") as f:
                 f.write("#!/bin/sh\ncat <<'END'\n# Algorithms\n\n## KEMs\n\n"
-                        "| Algorithm | K |\n|---|---|\n" + kem_rows + "\n## Signatures\n\n" +
-                        sig + "END\n")
+                        "| Algorithm | K | PQ backend |\n|---|---|---|\n" + kem_rows +
+                        "\n## Signatures\n\n" + sig + "END\n")
             os.chmod(path, 0o755)
             return path
-        one = fake("one", "| K1 | 1 |\n| K2 | 2 |\n", "")
-        two = fake("two", "| K1 | 1 |\n", "| S1 | 3 |\n")
+        one = fake("one", "| K1 | 1 | a |\n| K2 | 2 | a |\n", "")
+        two = fake("two", "| K1 | 1 | b |\n", "| S1 | 3 | b |\n")
         text = cc.merged_catalogue([one, two])
-        self.assertIn("| K1 | 1 |\n| K2 | 2 |\n\n## Signatures", text)
-        self.assertIn("| Algorithm | S |\n|---|---|\n| S1 | 3 |\n", text)
+        self.assertIn("| Algorithm | K | PQ backend |\n|---|---|---|\n"
+                      "| K1 | 1 | a, b |\n| K2 | 2 | a |\n\n## Signatures", text)
+        self.assertIn("| Algorithm | S | PQ backend |\n|---|---|---|\n| S1 | 3 | b |\n", text)
         self.assertNotIn("No signature algorithms yet.", text)
-        self.assertEqual(text.count("| K1 |"), 1)
+        with self.assertRaises(cc.MergeError):
+            cc.merged_catalogue([one, fake("three", "| K1 | 9 | c |\n", "")])
         os.makedirs(os.path.join(self.root, "docs"), exist_ok=True)
         self.assertIn("out of date", cc.check_catalogue(self.root, [one, two], False)[0])
         self.assertEqual(cc.check_catalogue(self.root, [one, two], True), [])

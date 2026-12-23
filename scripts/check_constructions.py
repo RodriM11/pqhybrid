@@ -160,11 +160,66 @@ def merged_output(pqh_infos, option, name):
     return "\n".join(merge_lines([o.rstrip("\n").split("\n") for o in outputs], name_of)) + "\n"
 
 
+def split_last_cell(line):
+    """Splits the last cell off a Markdown table line.
+
+    Args:
+        line: a table line ("| a | b | c |").
+
+    Returns:
+        (the line without its last cell, ending with "|"; the last cell's text, stripped).
+    """
+    head, _, _ = line.rstrip().rstrip("|").rpartition("|")
+    return head + "|", line.rstrip().rstrip("|").rpartition("|")[2].strip()
+
+
+def merge_catalogue_tables(tables):
+    """Merges one catalogue section's tables, whose last column is the build's PQ backend.
+
+    Rows are merged without that column, as merge_lines() does; the merged row's column lists
+    the backend of every build that has the algorithm, in the builds' order.
+
+    Args:
+        tables: list of lists of lines, one per build with a table for the section.
+
+    Returns:
+        The merged lines.
+
+    Raises:
+        MergeError: an algorithm's other cells differ between two builds.
+    """
+    backends, stripped = {}, []
+    for lines in tables:
+        own = []
+        for line in lines:
+            if not line.startswith("|"):
+                own.append(line)
+                continue
+            rest, last = split_last_cell(line)
+            name = table_row_name(line)
+            if name is not None and last not in backends.setdefault(name, []):
+                backends[name].append(last)
+            own.append(rest)
+        stripped.append(own)
+    out = []
+    for line in merge_lines(stripped, table_row_name):
+        name = table_row_name(line)
+        if name is not None:
+            line += f" {', '.join(backends[name])} |"
+        elif line.startswith("| Algorithm |"):
+            line += " PQ backend |"
+        elif line.startswith("|---"):
+            line += "---|"
+        out.append(line)
+    return out
+
+
 def merged_catalogue(pqh_infos):
     """Merges what every build's `pqh_info --markdown` prints into docs/ALGORITHMS.md.
 
     Each section (KEMs, signatures) is merged on its own: the first build with a table for it
-    gives the table, and the others add their algorithms to it.
+    gives the table, and the others add their algorithms to it. The last column, the build's PQ
+    backend, lists every build that has the algorithm.
 
     Args:
         pqh_infos: paths of the pqh_info tools, one per build.
@@ -192,7 +247,7 @@ def merged_catalogue(pqh_infos):
         if not tables:
             sections_out.append(section)
             continue
-        sections_out.append("\n".join(merge_lines(tables, table_row_name)) + "\n" +
+        sections_out.append("\n".join(merge_catalogue_tables(tables)) + "\n" +
                             ("\n" if section.endswith("\n\n") else ""))
     return head + "".join(sections_out)
 
