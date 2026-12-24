@@ -95,6 +95,22 @@ Hybrid algorithms shipped by pqhybrid 0.1.0. Sizes are in bytes. The PQ backend 
 | ECDSA-P384-MLDSA87-FAEST-EM-256S-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 2753 | 5008 | 19297 | 255 | liboqs |
 | ECDSA-P384-MLDSA87-mqom3_cat5_gf2_shorter_ct-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 2793 | 5088 | 15579 | 255 | liboqs |
 | ECDSA-P384-MLDSA87-SDitH3-L5-gf2-short-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 2821 | 5219 | 19890 | 255 | liboqs |
+| ECDSA-P384-MAYO-3-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 3083 | 80 | 793 | 255 | liboqs |
+| ECDSA-P384-SNOVA_III_K-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 1009 | 144 | 800 | 255 | liboqs |
+| ECDSA-P384-OV-III-pkc-skc-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 189329 | 80 | 321 | 255 | liboqs |
+| ECDSA-P384-QRUOV-3q31L10-shake-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 34488 | 80 | 755 | 255 | liboqs |
+| ECDSA-P384-SQIsign-p500-27-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 226 | 465 | 418 | 255 | liboqs |
+| ECDSA-P384-FAEST-EM-192S-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 145 | 96 | 7986 | 255 | liboqs |
+| ECDSA-P384-mqom3_cat3_gf2_shorter_ct-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 175 | 156 | 6044 | 255 | liboqs |
+| ECDSA-P384-SDitH3-L3-gf2-short-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 195 | 256 | 8596 | 255 | liboqs |
+| ECDSA-P384-MAYO-5-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 5651 | 88 | 1076 | 255 | liboqs |
+| ECDSA-P384-SNOVA_V_K-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 1313 | 144 | 1008 | 255 | liboqs |
+| ECDSA-P384-OV-V-pkc-skc-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 447089 | 80 | 387 | 255 | liboqs |
+| ECDSA-P384-QRUOV-5q31L10-shake-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 58613 | 80 | 919 | 255 | liboqs |
+| ECDSA-P384-SQIsign-p664-17-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 266 | 597 | 518 | 255 | liboqs |
+| ECDSA-P384-FAEST-EM-256S-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 161 | 112 | 14666 | 255 | liboqs |
+| ECDSA-P384-mqom3_cat5_gf2_shorter_ct-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 201 | 192 | 10948 | 255 | liboqs |
+| ECDSA-P384-SDitH3-L5-gf2-short-SHA512-PAR | [composite_parallel_rfc9955](constructions/sig/composite_parallel_rfc9955.md) | pqhybrid (v1) | no | 229 | 323 | 15259 | 255 | liboqs |
 | MLDSA44-Ed25519-SHA512 | [rfc10073](constructions/sig/rfc10073.md) | RFC 10073 (RFC) | yes | 1344 | 64 | 2484 | 255 | openssl |
 | MLDSA44-ECDSA-P256-SHA256 | [rfc10073](constructions/sig/rfc10073.md) | RFC 10073 (RFC) | yes | 1377 | 83 | 2492 | 255 | openssl |
 | MLDSA65-ECDSA-P256-SHA512 | [rfc10073](constructions/sig/rfc10073.md) | RFC 10073 (RFC) | yes | 2017 | 83 | 3381 | 255 | openssl |
