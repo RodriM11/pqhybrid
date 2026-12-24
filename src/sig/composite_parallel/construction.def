@@ -10,13 +10,17 @@
  * algorithms.yml. */
 
 /*               name                type spec        version flags */
-PQH_CONSTRUCTION(composite_parallel, SIG, "pqhybrid", "1",    DEFINITIONS_ALLOWED | LENGTH_PREFIXED)
+PQH_CONSTRUCTION(composite_parallel, SIG, "pqhybrid", "v1",   DEFINITIONS_ALLOWED | LENGTH_PREFIXED)
 
 /*       name       type role       family required flags  presence */
 PQH_SLOT(classical, SIG, CLASSICAL, ANY,   0,              OPTIONAL)
 PQH_SLOT(mldsa,     SIG, PQ,        MLDSA, CTX_STR,        REQUIRED)
 PQH_SLOT(pq,        SIG, PQ,        ANY,   0,              REQUIRED)
 
+/* PREFIX_FREE: no label may be the beginning of another label of this construction (nor equal to
+ * one). The signed message continues after the label with len(ctx) || ctx, so if label A were
+ * the beginning of label B, a context for A could supply B's remaining bytes, and A and B would
+ * sign the same bytes. scripts/generate.py rejects such labels. */
 /*        name     type   attribute */
 PQH_PARAM(label,   BYTES, PREFIX_FREE)
 PQH_PARAM(prehash, HASH)

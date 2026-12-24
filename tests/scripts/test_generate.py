@@ -606,8 +606,11 @@ PQH_PARAM(label, BYTES, PREFIX_FREE)
                                                                           '"lab:A-B"')))
         with self.assertRaises(generate.GenError) as cm:
             generate.outputs(t.root)
-        self.assertIn("the label of 'FIRST-A' is a prefix of that of 'FIRST-B'",
-                      str(cm.exception))
+        msg = str(cm.exception)
+        self.assertIn("test_first: the label of 'FIRST-A' (\"lab:A\") is the beginning of the "
+                      "label of 'FIRST-B' (\"lab:A-B\")", msg)
+        self.assertIn("no label may be the beginning of another label", msg)
+        self.assertIn("Choose a label for 'FIRST-A'", msg)
 
     def test_unknown_hash(self):
         """A HASH parameter must name a PQH_HASH_ID, in a definition and in the spec table."""

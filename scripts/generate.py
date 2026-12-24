@@ -769,6 +769,33 @@ def load_algorithms(root, comps, constructions):
     return algs
 
 
+def _show_bytes(value):
+    """Formats a byte-string parameter for an error message.
+
+    Args:
+        value: the bytes.
+
+    Returns:
+        The value in double quotes if it is printable ASCII, else as hexadecimal.
+    """
+    if all(0x20 <= b < 0x7f for b in value):
+        return '"' + value.decode("ascii") + '"'
+    return "hex " + value.hex()
+
+
+def _is_spec_alg(c, name):
+    """Tells whether an algorithm is one of the construction's spec algorithms.
+
+    Args:
+        c: the construction.
+        name: the algorithm's name.
+
+    Returns:
+        True if name is in the construction's spec table.
+    """
+    return name in c["spec_algs"]
+
+
 def _check_affix_free(path, algs, constructions):
     """Checks SUFFIX_FREE and PREFIX_FREE parameters: within each construction, no value (of a
     spec algorithm or of a listed algorithm) is a suffix, or a prefix, of another.
@@ -791,10 +818,25 @@ def _check_affix_free(path, algs, constructions):
             for kind, test in rules:
                 for n1, v1 in values.items():
                     for n2, v2 in values.items():
-                        if n1 != n2 and test(v2, v1):
-                            raise GenError(f"{path}: the {p['name']} of '{n1}' is a {kind} of "
-                                           f"that of '{n2}'; {c['name']} requires {kind}-free "
+                        if n1 == n2 or not test(v2, v1):
+                            continue
+                        if kind == "suffix":
+                            raise GenError(f"{path}: the {p['name']} of '{n1}' is a suffix of "
+                                           f"that of '{n2}'; {c['name']} requires suffix-free "
                                            f"values")
+                        name = p["name"]
+                        raise GenError(
+                            f"{path}: {c['name']}: the {name} of '{n1}' ({_show_bytes(v1)}) is "
+                            f"the beginning of the {name} of '{n2}' ({_show_bytes(v2)}).\n"
+                            f"  {c['name']} declares its {name} PREFIX_FREE: no {name} may be "
+                            f"the beginning of another {name} of the construction. In the "
+                            f"message an algorithm signs, the {name} is followed by other bytes "
+                            f"(the context's length and the context); those bytes could then "
+                            f"spell out the rest of the longer {name}, and the two algorithms "
+                            f"would sign exactly the same message.\n"
+                            f"  Choose a {name} for '{n1 if not _is_spec_alg(c, n1) else n2}' "
+                            f"that neither begins another {name} of {c['name']} nor begins "
+                            f"with one (docs/DESIGN.md, section 12.2).")
 
 
 def _load_entry(c, entry, comps, where):
