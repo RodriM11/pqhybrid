@@ -4,15 +4,15 @@
  * docs/constructions/sig/composite_parallel_rfc9955.md). Internal; names follow docs/DESIGN.md,
  * section 6.1.
  *
- * Components, in order: the EC component (optional), ML-DSA, the other PQ signature.
+ * Components: any number of signature components, at least 2 and at least one of them PQ, in the
+ * order the definition lists them (PQH_SLOT_LIST). With components 1 to n in that order:
  *
  *   pk  = pk_1 || ... || pk_n                       (each component's public key)
- *   sk  = sk_1 || ... || sk_n                       (each component's private key; ML-DSA
- *                                                    expanded, FIPS 204)
+ *   sk  = sk_1 || ... || sk_n                       (each component's private key)
  *   M'  = Prefix || Label || len(ctx) || ctx || PH(M)
  *   sig = len_1 || sig_1 || ... || len_n || sig_n   (len_i: 4 bytes, big-endian)
  *
- * Every component signs M'; a component with CTX_STR (ML-DSA) gets Label as its context. */
+ * Every component signs M'; a component with CTX_STR gets Label as its context. */
 
 #ifndef PQH_COMPOSITE_PARALLEL_RFC9955_H
 #define PQH_COMPOSITE_PARALLEL_RFC9955_H
@@ -21,11 +21,9 @@
 #include "../sig_internal.h"
 
 typedef struct {
-    int has_classical;
-    PQH_SIG_COMP_ID classical; /* ECDSA or EdDSA, if has_classical */
-    PQH_SIG_COMP_ID mldsa;     /* ML-DSA */
-    PQH_SIG_COMP_ID pq;        /* the other PQ signature */
-    const uint8_t *label;      /* Label, the context of the components with CTX_STR */
+    size_t n;                          /* number of components */
+    const PQH_SIG_COMP_ID *components; /* the components, in wire order */
+    const uint8_t *label;              /* Label, the context of the components with CTX_STR */
     size_t label_len;
     PQH_HASH_ID prehash; /* PH */
 } PQH_COMPOSITE_PARALLEL_RFC9955_PARAMS;
@@ -33,31 +31,17 @@ typedef struct {
 /* Longest context string (len(ctx) is one byte). */
 #define PQH_COMPOSITE_PARALLEL_RFC9955_CTX_STR_MAX PQH_SIG_COMPOSITE_CTX_STR_MAX
 
-/* Number of components: 2, or 3 with the EC component. */
-#define PQH_COMPOSITE_PARALLEL_RFC9955_N(classical)                                                \
-    (2 + (PQH_COMP_FAMILY_##classical != PQH_COMP_FAMILY_NONE))
+/* One component's share of each size; the generator sums them over the components. */
+#define PQH_COMPOSITE_PARALLEL_RFC9955_PK_PART(id) PQH_COMP_PK_LEN_##id
+#define PQH_COMPOSITE_PARALLEL_RFC9955_SK_PART(id) PQH_COMP_SK_LEN_##id
+#define PQH_COMPOSITE_PARALLEL_RFC9955_SIG_PART(id)                                                \
+    (PQH_SIG_COMPOSITE_LEN_BYTES + PQH_COMP_SIG_MAX_LEN_##id)
 
-#define PQH_COMPOSITE_PARALLEL_RFC9955_PK_LEN(classical, mldsa, pq)                                \
-    (PQH_COMP_PK_LEN_##classical + PQH_COMP_PK_LEN_##mldsa + PQH_COMP_PK_LEN_##pq)
-#define PQH_COMPOSITE_PARALLEL_RFC9955_SK_LEN(classical, mldsa, pq)                                \
-    (PQH_COMP_SK_LEN_##classical + PQH_COMP_SK_LEN_##mldsa + PQH_COMP_SK_LEN_##pq)
-#define PQH_COMPOSITE_PARALLEL_RFC9955_SIG_LEN(classical, mldsa, pq)                               \
-    (PQH_SIG_COMPOSITE_LEN_BYTES * PQH_COMPOSITE_PARALLEL_RFC9955_N(classical) +                   \
-     PQH_COMP_SIG_MAX_LEN_##classical + PQH_COMP_SIG_MAX_LEN_##mldsa + PQH_COMP_SIG_MAX_LEN_##pq)
-
-/* Slot constraints of construction.def, and those beyond it: the EC component is FIPS 186-5
- * approved (ECDSA, EdDSA), which puts it first; the other PQ signature is not ML-DSA. NONE stands
- * for the empty classical slot. */
-#define PQH_COMPOSITE_PARALLEL_RFC9955_CHECK(classical, mldsa, pq)                                 \
-    _Static_assert(PQH_COMP_FAMILY_##classical == PQH_COMP_FAMILY_NONE ||                          \
-                       PQH_COMP_FAMILY_##classical == PQH_FAMILY_ECDSA ||                          \
-                       PQH_COMP_FAMILY_##classical == PQH_FAMILY_EDDSA,                            \
-                   "composite_parallel_rfc9955: classical must be ECDSA, EdDSA or NONE");          \
-    _Static_assert(PQH_COMP_FAMILY_##mldsa == PQH_FAMILY_MLDSA &&                                  \
-                       (PQH_COMP_FLAGS_##mldsa & PQH_COMP_F_CTX_STR),                              \
-                   "composite_parallel_rfc9955: mldsa must be ML-DSA with contexts");              \
-    _Static_assert(PQH_COMP_ROLE_##pq == PQH_ROLE_PQ && PQH_COMP_FAMILY_##pq != PQH_FAMILY_MLDSA,  \
-                   "composite_parallel_rfc9955: pq must be a PQ signature other than ML-DSA")
+/* Check of one component: a signature component (scripts/generate.py checks the rest: at least
+ * 2 components, at least one PQ, none twice). */
+#define PQH_COMPOSITE_PARALLEL_RFC9955_CHECK(id)                                                   \
+    _Static_assert(PQH_COMP_SIG_MAX_LEN_##id > 0,                                                  \
+                   "composite_parallel_rfc9955: components must be signatures")
 
 /**
  * Generates a key pair: one key pair per component.
@@ -89,8 +73,8 @@ PQH_INTERNAL PQH_STATUS pqh_composite_parallel_rfc9955_sign(
     size_t mlen, const uint8_t *ctx, size_t ctxlen, const uint8_t *sk);
 
 /**
- * Verifies: splits the signature by its length fields, then verifies every component over M',
- * each whatever the others return.
+ * Verifies: checks the signature's length fields, then verifies every component over M', each
+ * whatever the others return.
  *
  * @param p the algorithm's components and parameters
  * @param m message; may be NULL if mlen is 0
