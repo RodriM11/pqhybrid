@@ -30,27 +30,6 @@ static size_t sk_len(const PQH_COMPOSITE_PARALLEL_RFC9955_PARAMS *p) {
     return len;
 }
 
-/**
- * The context string a component signs and verifies with (docs/DESIGN.md, section 6.5, step 4),
- * as in RFC 10073: the algorithm's label for a component that accepts a context string
- * (CTX_STR, e.g. ML-DSA), and none for the others (e.g. ECDSA, MAYO). The caller's own context
- * string is not passed to the components: it is inside M'.
- *
- * @param p the algorithm's parameters
- * @param id the component
- * @param[out] label_ctx_len the length of the returned context string: p->label_len, or 0
- * @return p->label, or NULL when *label_ctx_len is 0.
- */
-static const uint8_t *label_as_ctx(const PQH_COMPOSITE_PARALLEL_RFC9955_PARAMS *p,
-                                   PQH_SIG_COMP_ID id, size_t *label_ctx_len) {
-    if (pqh_sig_comp_meta(id)->flags & PQH_COMP_F_CTX_STR) {
-        *label_ctx_len = p->label_len;
-        return p->label;
-    }
-    *label_ctx_len = 0;
-    return NULL;
-}
-
 /* Key generation (header). */
 PQH_STATUS pqh_composite_parallel_rfc9955_keypair(const PQH_COMPOSITE_PARALLEL_RFC9955_PARAMS *p,
                                                   uint8_t *pk, uint8_t *sk) {
@@ -86,12 +65,13 @@ PQH_STATUS pqh_composite_parallel_rfc9955_sign(const PQH_COMPOSITE_PARALLEL_RFC9
     /* the components sign in order; the first failure stops */
     for (size_t i = 0; i < p->n && ret == PQH_SUCCESS; i++) {
         PQH_SIG_COMP_ID id = p->components[i];
-        size_t len = 0, label_ctx_len;
-        /* context string: the label for ML-DSA and other CTX_STR components, none otherwise */
-        const uint8_t *label_ctx = label_as_ctx(p, id, &label_ctx_len);
+        size_t len = 0;
+        /* the label is the context string of the components that accept one (ML-DSA) */
+        int takes_ctx = (pqh_sig_comp_meta(id)->flags & PQH_COMP_F_CTX_STR) != 0;
 
         if (pqh_comp_sig_sign(id, sig + at + PQH_SIG_COMPOSITE_LEN_BYTES, &len, mp, mp_len,
-                              label_ctx, label_ctx_len, sk + o_sk) != PQH_SUCCESS) {
+                              takes_ctx ? p->label : NULL, takes_ctx ? p->label_len : 0,
+                              sk + o_sk) != PQH_SUCCESS) {
             pqh_log_debug("sig/composite_parallel_rfc9955", "signature %zu: component failed",
                           i + 1);
             ret = PQH_ERROR;
@@ -130,14 +110,14 @@ PQH_STATUS pqh_composite_parallel_rfc9955_verify(const PQH_COMPOSITE_PARALLEL_RF
     for (size_t i = 0; i < p->n; i++) {
         PQH_SIG_COMP_ID id = p->components[i];
         const uint8_t *part;
-        size_t part_len, label_ctx_len;
-        /* context string: the label for ML-DSA and other CTX_STR components, none otherwise */
-        const uint8_t *label_ctx = label_as_ctx(p, id, &label_ctx_len);
+        size_t part_len;
+        /* the label is the context string of the components that accept one (ML-DSA) */
+        int takes_ctx = (pqh_sig_comp_meta(id)->flags & PQH_COMP_F_CTX_STR) != 0;
         PQH_STATUS r;
 
         pqh_sig_composite_next(sig, &at, &part, &part_len);
-        r = pqh_comp_sig_verify(id, mp, mp_len, part, part_len, label_ctx, label_ctx_len,
-                                pk + o_pk);
+        r = pqh_comp_sig_verify(id, mp, mp_len, part, part_len, takes_ctx ? p->label : NULL,
+                                takes_ctx ? p->label_len : 0, pk + o_pk);
         if (r == PQH_ERR_VERIFY) {
             failed = 1;
         } else if (r != PQH_SUCCESS) {
