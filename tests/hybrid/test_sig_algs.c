@@ -18,7 +18,7 @@
  *   - the construction's description of each value (sig_layout.h, drawn in the construction
  *     documents) has the table's components with their lengths, and adds up to the value's
  *     size;
- *   - composite_parallel (pqhybrid-defined, docs/DESIGN.md, section 6.5): sizes from the
+ *   - composite_parallel_rfc9955 (pqhybrid-defined, docs/DESIGN.md, section 6.5): sizes from the
  *     components' specifications; round trips as above; M' rebuilt here with the construction's
  *     prefix, the signature split here by its length fields, and each component signature
  *     verified on its own over M' with its part of the public key, ML-DSA with the label as its
@@ -250,7 +250,7 @@ static void check_description(const EXPECTED *e) {
     }
 }
 
-/* Expected properties of a composite_parallel algorithm. */
+/* Expected properties of a composite_parallel_rfc9955 algorithm. */
 typedef struct {
     const char *name;
     size_t pk_len, sk_len, sig_len; /* signature: longest */
@@ -258,8 +258,8 @@ typedef struct {
     PQH_SIG_COMP_ID comp[3];        /* components in order */
 } PARALLEL_EXPECTED;
 
-/* composite_parallel: every value is the components' values in order (ECDSA P-384, ML-DSA, the
- * round 3 signature); each component signature is preceded by a 4-byte length, and ML-DSA's
+/* composite_parallel_rfc9955: every value is the components' values in order (ECDSA P-384, ML-DSA,
+ * the round 3 signature); each component signature is preceded by a 4-byte length, and ML-DSA's
  * private key is expanded. Component sizes: FIPS 204; the round 3 submissions (liboqs 0.17.0);
  * SEC 1 and the longest DER ECDSA signature. The label is PQHSIG- and the name; PH is
  * SHA-512. */
@@ -330,11 +330,11 @@ static const PARALLEL_EXPECTED expected_parallel[] = {
              {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_87, PQH_COMP_SDITH_L5_GF2_SHORT}),
 };
 
-/* Prefix of composite_parallel's M' (docs/DESIGN.md, section 6.5). */
+/* Prefix of composite_parallel_rfc9955's M' (docs/DESIGN.md, section 6.5). */
 static const char parallel_prefix[] = "pqhybrid-composite-parallel-sigs";
 
 /**
- * Looks a composite_parallel algorithm up in its table.
+ * Looks a composite_parallel_rfc9955 algorithm up in its table.
  *
  * @param name algorithm name
  * @return Its entry, or NULL if absent.
@@ -349,8 +349,8 @@ static const PARALLEL_EXPECTED *find_parallel(const char *name) {
 }
 
 /**
- * Builds composite_parallel's M' = Prefix || Label || len(ctx) || ctx || SHA-512(M) into mp,
- * the label being PQHSIG- and the name.
+ * Builds composite_parallel_rfc9955's M' = Prefix || Label || len(ctx) || ctx || SHA-512(M) into
+ * mp, the label being PQHSIG- and the name.
  *
  * @param e the expected properties
  * @param c context string; may be NULL if clen is 0
@@ -379,7 +379,7 @@ static size_t parallel_message(const PARALLEL_EXPECTED *e, const uint8_t *c, siz
 }
 
 /**
- * Splits a composite_parallel signature by its length fields.
+ * Splits a composite_parallel_rfc9955 signature by its length fields.
  *
  * @param e the expected properties
  * @param s signature
@@ -409,8 +409,8 @@ static int parallel_split(const PARALLEL_EXPECTED *e, const uint8_t *s, size_t s
 }
 
 /**
- * Checks each component signature of a composite_parallel signature, on its own, against its
- * part of the public key over M'.
+ * Checks each component signature of a composite_parallel_rfc9955 signature, on its own, against
+ * its part of the public key over M'.
  *
  * @param e the expected properties
  * @param s signature
@@ -475,9 +475,10 @@ static size_t parallel_replace(const PARALLEL_EXPECTED *e, size_t len, size_t le
 }
 
 /**
- * Checks verification failures of a composite_parallel signature: another message or context, a
- * byte changed in each component signature, each length field changed, a truncated or extended
- * signature, a component signature from another key pair, two component signatures swapped.
+ * Checks verification failures of a composite_parallel_rfc9955 signature: another message or
+ * context, a byte changed in each component signature, each length field changed, a truncated or
+ * extended signature, a component signature from another key pair, two component signatures
+ * swapped.
  *
  * @param s the algorithm
  * @param e the expected properties
@@ -531,7 +532,7 @@ static void parallel_rejections(const PQH_SIG *s, const PARALLEL_EXPECTED *e, si
 }
 
 /**
- * Checks composite_parallel's description of each value against the table.
+ * Checks composite_parallel_rfc9955's description of each value against the table.
  *
  * @param e the expected properties
  */
@@ -562,7 +563,7 @@ static void parallel_description(const PARALLEL_EXPECTED *e) {
 }
 
 /**
- * Runs every check on one composite_parallel algorithm.
+ * Runs every check on one composite_parallel_rfc9955 algorithm.
  *
  * @param s the algorithm
  * @param e the expected properties
@@ -571,7 +572,7 @@ static void test_parallel(const PQH_SIG *s, const PARALLEL_EXPECTED *e) {
     static const size_t clens[] = {0, 16, 255};
     size_t len = 0, len2 = 0;
 
-    CHECK(strcmp(s->construction, "composite_parallel") == 0 && s->standard == 0);
+    CHECK(strcmp(s->construction, "composite_parallel_rfc9955") == 0 && s->standard == 0);
     CHECK(s->length_public_key == e->pk_len);
     CHECK(s->length_secret_key == e->sk_len);
     CHECK(s->length_signature == e->sig_len);

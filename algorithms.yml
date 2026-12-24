@@ -175,7 +175,7 @@ sig:
   # Composite signatures in parallel (docs/DESIGN.md, section 6.5), pqhybrid-defined: ML-DSA
   # with each round 3 additional signature, without and with ECDSA P-384, at categories 3 and
   # 5. The name lists the components in order; the label is PQHSIG- and the name.
-  composite_parallel:
+  composite_parallel_rfc9955:
     - name: MLDSA65-MAYO-3-SHA512
       components: [ML_DSA_65, MAYO_3]
       label: "PQHSIG-MLDSA65-MAYO-3-SHA512"

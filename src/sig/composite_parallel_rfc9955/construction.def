@@ -1,0 +1,28 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* Composite signatures in parallel (RFC 9955, Hybrid Signature Spectrums: concatenation),
+ * pqhybrid-defined (docs/DESIGN.md, section 6.5;
+ * docs/constructions/sig/composite_parallel_rfc9955.md): two or three components each sign the
+ * message representative of RFC 10073, M' = Prefix || Label || len(ctx) || ctx || PH(M), with
+ * this construction's own prefix; ML-DSA gets the label as its context. The signature is the
+ * component signatures in order, each preceded by its 4-byte big-endian length
+ * (LENGTH_PREFIXED); keys are the component keys concatenated. The order is the slot order: the
+ * EC component, ML-DSA, the other PQ signature. No spec defines algorithms, so every algorithm is
+ * defined in algorithms.yml. */
+
+/*               name                        type spec        version flags */
+PQH_CONSTRUCTION(composite_parallel_rfc9955, SIG, "pqhybrid", "v1",   DEFINITIONS_ALLOWED |
+                                                                       LENGTH_PREFIXED)
+
+/*       name       type role       family required flags  presence */
+PQH_SLOT(classical, SIG, CLASSICAL, ANY,   0,              OPTIONAL)
+PQH_SLOT(mldsa,     SIG, PQ,        MLDSA, CTX_STR,        REQUIRED)
+PQH_SLOT(pq,        SIG, PQ,        ANY,   0,              REQUIRED)
+
+/* PREFIX_FREE: no label may be the beginning of another label of this construction (nor equal to
+ * one). The signed message continues after the label with len(ctx) || ctx, so if label A were
+ * the beginning of label B, a context for A could supply B's remaining bytes, and A and B would
+ * sign the same bytes. scripts/generate.py rejects such labels. */
+/*        name     type   attribute */
+PQH_PARAM(label,   BYTES, PREFIX_FREE)
+PQH_PARAM(prehash, HASH)
