@@ -18,16 +18,20 @@
  *   - the construction's description of each value (sig_layout.h, drawn in the construction
  *     documents) has the table's components with their lengths, and adds up to the value's
  *     size;
- *   - composite_parallel_rfc9955 (pqhybrid-defined, docs/DESIGN.md, section 6.5): sizes from the
- *     components' specifications; round trips as above; M' rebuilt here with the construction's
- *     prefix, the signature split here by its length fields, and each component signature
- *     verified on its own over M' with its part of the public key, ML-DSA with the label as its
- *     context; verification fails for another message or context, a byte changed in each
- *     component signature, each length field one more or one less, a truncated or extended
- *     signature, a component signature taken from another key pair's signature, and two component
- *     signatures swapped; the description of each value has the components in order, length
- *     fields included, and every value is pqhybrid-defined. With PQH_TEST_QUICK set, the
- *     algorithms with a slow component (pqh_test_skip_slow()) are left out.
+ *   - composite_parallel_rfc9955 and composite_nested_rfc9955 (pqhybrid-defined, docs/DESIGN.md,
+ *     section 6.5): sizes from the components' specifications; round trips as above; M' rebuilt
+ *     here with the construction's prefix, the signature split here by its length fields, and
+ *     each component signature verified on its own with its part of the public key, ML-DSA with
+ *     the label as its context and not without it: in parallel over M', nested over M' followed
+ *     by the signature's bytes before the component (and, after the first, not over M' alone);
+ *     verification fails for another message or context, a byte changed in each component
+ *     signature, each length field one more or one less, a truncated or extended signature, a
+ *     component signature taken from another key pair's signature, and two component signatures
+ *     swapped; the first component signature taken from another signature under the same key
+ *     verifies in parallel and fails nested; the description of each value has the components in
+ *     order, length fields included, and every value is pqhybrid-defined. With PQH_TEST_QUICK
+ *     set, the algorithms with a slow component (pqh_test_skip_slow()) or with ML-DSA-87 are
+ *     left out.
  *
  * An enabled algorithm missing from the table fails the test, so that the table follows
  * algorithms.yml. */
@@ -76,7 +80,7 @@ static const EXPECTED expected[] = {
 };
 
 static uint8_t pk[PK_MAX], sk[MAX], sig[SIG_MAX], sig2[SIG_MAX], sig3[SIG_MAX], pk2[PK_MAX],
-    sk2[MAX], ctx[256], mp[1024];
+    sk2[MAX], ctx[256], mp[1024 + SIG_MAX];
 static const uint8_t msg[] = "pqhybrid signature algorithm test message";
 #define MLEN (sizeof(msg) - 1)
 
@@ -250,22 +254,26 @@ static void check_description(const EXPECTED *e) {
     }
 }
 
-/* Expected properties of a composite_parallel_rfc9955 algorithm. */
+/* Expected properties of a composite_parallel_rfc9955 or composite_nested_rfc9955 algorithm. */
 typedef struct {
     const char *name;
+    int nested;                                 /* composite_nested_rfc9955 */
     size_t pk_len, sk_len, sig_len;             /* signature: longest */
     size_t n;                                   /* number of components */
     PQH_SIG_COMP_ID comp[PQH_LAYOUT_MAX_PARTS]; /* components in order */
-} PARALLEL_EXPECTED;
+} COMPOSITE_EXPECTED;
 
-/* composite_parallel_rfc9955: every value is the components' values in order (ECDSA P-384, ML-DSA,
+/* composite_parallel_rfc9955 (PARALLEL) and composite_nested_rfc9955 (NESTED): every value is the
+ * components' values in order (ECDSA P-384, ML-DSA,
  * the round 3 signature, without the one an algorithm lacks); each component signature is preceded
  * by a 4-byte length, and ML-DSA's private key is expanded. Component sizes: FIPS 204; the round 3
  * submissions (liboqs 0.17.0); SEC 1 and the longest DER ECDSA signature. The label is PQHSIG- and
  * the name; PH is SHA-512. */
 #define PARALLEL(name, pk_len, sk_len, sig_len, n, ...)                                            \
-    { name, pk_len, sk_len, sig_len, n, __VA_ARGS__ }
-static const PARALLEL_EXPECTED expected_parallel[] = {
+    { name, 0, pk_len, sk_len, sig_len, n, __VA_ARGS__ }
+#define NESTED(name, pk_len, sk_len, sig_len, n, ...)                                              \
+    { name, 1, pk_len, sk_len, sig_len, n, __VA_ARGS__ }
+static const COMPOSITE_EXPECTED expected_composite[] = {
     PARALLEL("MLDSA65-MAYO-3-SHA512-PAR", 4938, 4064, 3998, 2,
              {PQH_COMP_ML_DSA_65, PQH_COMP_MAYO_3}),
     PARALLEL("MLDSA65-SNOVA_III_K-SHA512-PAR", 2864, 4128, 4005, 2,
@@ -362,29 +370,99 @@ static const PARALLEL_EXPECTED expected_parallel[] = {
              {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_MQOM3_CAT5_GF2_SHORTER_CT}),
     PARALLEL("ECDSA-P384-SDitH3-L5-gf2-short-SHA512-PAR", 229, 323, 15259, 2,
              {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_SDITH_L5_GF2_SHORT}),
+    NESTED("ECDSA-P384-MLDSA65-SHA512-NEST", 2049, 4080, 3421, 2,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_65}),
+    NESTED("ECDSA-P384-MLDSA87-SHA512-NEST", 2689, 4944, 4739, 2,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_87}),
+    NESTED("MLDSA65-MAYO-3-SHA512-NEST", 4938, 4064, 3998, 2,
+           {PQH_COMP_ML_DSA_65, PQH_COMP_MAYO_3}),
+    NESTED("MLDSA65-SNOVA_III_K-SHA512-NEST", 2864, 4128, 4005, 2,
+           {PQH_COMP_ML_DSA_65, PQH_COMP_SNOVA_III_K}),
+    NESTED("MLDSA65-OV-III-pkc-skc-SHA512-NEST", 191184, 4064, 3526, 2,
+           {PQH_COMP_ML_DSA_65, PQH_COMP_OV_III_PKC_SKC}),
+    NESTED("MLDSA65-QRUOV-3q31L10-shake-SHA512-NEST", 36343, 4064, 3960, 2,
+           {PQH_COMP_ML_DSA_65, PQH_COMP_QRUOV_3Q31L10_SHAKE}),
+    NESTED("MLDSA65-SQIsign-p500-27-SHA512-NEST", 2081, 4449, 3623, 2,
+           {PQH_COMP_ML_DSA_65, PQH_COMP_SQISIGN_P500_27}),
+    NESTED("MLDSA65-FAEST-EM-192S-SHA512-NEST", 2000, 4080, 11191, 2,
+           {PQH_COMP_ML_DSA_65, PQH_COMP_FAEST_EM_192S}),
+    NESTED("MLDSA65-mqom3_cat3_gf2_shorter_ct-SHA512-NEST", 2030, 4140, 9249, 2,
+           {PQH_COMP_ML_DSA_65, PQH_COMP_MQOM3_CAT3_GF2_SHORTER_CT}),
+    NESTED("MLDSA65-SDitH3-L3-gf2-short-SHA512-NEST", 2050, 4240, 11801, 2,
+           {PQH_COMP_ML_DSA_65, PQH_COMP_SDITH_L3_GF2_SHORT}),
+    NESTED("MLDSA87-MAYO-5-SHA512-NEST", 8146, 4936, 5599, 2,
+           {PQH_COMP_ML_DSA_87, PQH_COMP_MAYO_5}),
+    NESTED("MLDSA87-SNOVA_V_K-SHA512-NEST", 3808, 4992, 5531, 2,
+           {PQH_COMP_ML_DSA_87, PQH_COMP_SNOVA_V_K}),
+    NESTED("MLDSA87-OV-V-pkc-skc-SHA512-NEST", 449584, 4928, 4910, 2,
+           {PQH_COMP_ML_DSA_87, PQH_COMP_OV_V_PKC_SKC}),
+    NESTED("MLDSA87-QRUOV-5q31L10-shake-SHA512-NEST", 61108, 4928, 5442, 2,
+           {PQH_COMP_ML_DSA_87, PQH_COMP_QRUOV_5Q31L10_SHAKE}),
+    NESTED("MLDSA87-SQIsign-p664-17-SHA512-NEST", 2761, 5445, 5041, 2,
+           {PQH_COMP_ML_DSA_87, PQH_COMP_SQISIGN_P664_17}),
+    NESTED("MLDSA87-FAEST-EM-256S-SHA512-NEST", 2656, 4960, 19189, 2,
+           {PQH_COMP_ML_DSA_87, PQH_COMP_FAEST_EM_256S}),
+    NESTED("MLDSA87-mqom3_cat5_gf2_shorter_ct-SHA512-NEST", 2696, 5040, 15471, 2,
+           {PQH_COMP_ML_DSA_87, PQH_COMP_MQOM3_CAT5_GF2_SHORTER_CT}),
+    NESTED("MLDSA87-SDitH3-L5-gf2-short-SHA512-NEST", 2724, 5171, 19782, 2,
+           {PQH_COMP_ML_DSA_87, PQH_COMP_SDITH_L5_GF2_SHORT}),
+    NESTED("ECDSA-P384-MLDSA65-MAYO-3-SHA512-NEST", 5035, 4112, 4106, 3,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_65, PQH_COMP_MAYO_3}),
+    NESTED("ECDSA-P384-MLDSA65-SNOVA_III_K-SHA512-NEST", 2961, 4176, 4113, 3,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_65, PQH_COMP_SNOVA_III_K}),
+    NESTED("ECDSA-P384-MLDSA65-OV-III-pkc-skc-SHA512-NEST", 191281, 4112, 3634, 3,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_65, PQH_COMP_OV_III_PKC_SKC}),
+    NESTED("ECDSA-P384-MLDSA65-QRUOV-3q31L10-shake-SHA512-NEST", 36440, 4112, 4068, 3,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_65, PQH_COMP_QRUOV_3Q31L10_SHAKE}),
+    NESTED("ECDSA-P384-MLDSA65-SQIsign-p500-27-SHA512-NEST", 2178, 4497, 3731, 3,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_65, PQH_COMP_SQISIGN_P500_27}),
+    NESTED("ECDSA-P384-MLDSA65-FAEST-EM-192S-SHA512-NEST", 2097, 4128, 11299, 3,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_65, PQH_COMP_FAEST_EM_192S}),
+    NESTED("ECDSA-P384-MLDSA65-mqom3_cat3_gf2_shorter_ct-SHA512-NEST", 2127, 4188, 9357, 3,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_65, PQH_COMP_MQOM3_CAT3_GF2_SHORTER_CT}),
+    NESTED("ECDSA-P384-MLDSA65-SDitH3-L3-gf2-short-SHA512-NEST", 2147, 4288, 11909, 3,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_65, PQH_COMP_SDITH_L3_GF2_SHORT}),
+    NESTED("ECDSA-P384-MLDSA87-MAYO-5-SHA512-NEST", 8243, 4984, 5707, 3,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_87, PQH_COMP_MAYO_5}),
+    NESTED("ECDSA-P384-MLDSA87-SNOVA_V_K-SHA512-NEST", 3905, 5040, 5639, 3,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_87, PQH_COMP_SNOVA_V_K}),
+    NESTED("ECDSA-P384-MLDSA87-OV-V-pkc-skc-SHA512-NEST", 449681, 4976, 5018, 3,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_87, PQH_COMP_OV_V_PKC_SKC}),
+    NESTED("ECDSA-P384-MLDSA87-QRUOV-5q31L10-shake-SHA512-NEST", 61205, 4976, 5550, 3,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_87, PQH_COMP_QRUOV_5Q31L10_SHAKE}),
+    NESTED("ECDSA-P384-MLDSA87-SQIsign-p664-17-SHA512-NEST", 2858, 5493, 5149, 3,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_87, PQH_COMP_SQISIGN_P664_17}),
+    NESTED("ECDSA-P384-MLDSA87-FAEST-EM-256S-SHA512-NEST", 2753, 5008, 19297, 3,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_87, PQH_COMP_FAEST_EM_256S}),
+    NESTED("ECDSA-P384-MLDSA87-mqom3_cat5_gf2_shorter_ct-SHA512-NEST", 2793, 5088, 15579, 3,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_87, PQH_COMP_MQOM3_CAT5_GF2_SHORTER_CT}),
+    NESTED("ECDSA-P384-MLDSA87-SDitH3-L5-gf2-short-SHA512-NEST", 2821, 5219, 19890, 3,
+           {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_87, PQH_COMP_SDITH_L5_GF2_SHORT}),
 };
 
-/* Prefix of composite_parallel_rfc9955's M' (docs/DESIGN.md, section 6.5). */
+/* Prefixes of composite_parallel_rfc9955's and composite_nested_rfc9955's M' (docs/DESIGN.md,
+ * section 6.5). */
 static const char parallel_prefix[] = "pqhybrid-composite-parallel-sigs";
+static const char nested_prefix[] = "pqhybrid-composite-strong-nested";
 
 /**
- * Looks a composite_parallel_rfc9955 algorithm up in its table.
+ * Looks a composite algorithm up in its table.
  *
  * @param name algorithm name
  * @return Its entry, or NULL if absent.
  */
-static const PARALLEL_EXPECTED *find_parallel(const char *name) {
-    for (size_t i = 0; i < sizeof(expected_parallel) / sizeof(expected_parallel[0]); i++) {
-        if (strcmp(expected_parallel[i].name, name) == 0) {
-            return &expected_parallel[i];
+static const COMPOSITE_EXPECTED *find_composite(const char *name) {
+    for (size_t i = 0; i < sizeof(expected_composite) / sizeof(expected_composite[0]); i++) {
+        if (strcmp(expected_composite[i].name, name) == 0) {
+            return &expected_composite[i];
         }
     }
     return NULL;
 }
 
 /**
- * Builds composite_parallel_rfc9955's M' = Prefix || Label || len(ctx) || ctx || SHA-512(M) into
- * mp, the label being PQHSIG- and the name.
+ * Builds a composite's M' = Prefix || Label || len(ctx) || ctx || SHA-512(M) into mp, with the
+ * construction's prefix, the label being PQHSIG- and the name.
  *
  * @param e the expected properties
  * @param c context string; may be NULL if clen is 0
@@ -392,14 +470,14 @@ static const PARALLEL_EXPECTED *find_parallel(const char *name) {
  * @param[out] label the label, 256 bytes
  * @return The length of M'.
  */
-static size_t parallel_message(const PARALLEL_EXPECTED *e, const uint8_t *c, size_t clen,
-                               char *label) {
+static size_t composite_message(const COMPOSITE_EXPECTED *e, const uint8_t *c, size_t clen,
+                                char *label) {
     size_t n = 0, label_len;
 
     snprintf(label, 256, "PQHSIG-%s", e->name);
     label_len = strlen(label);
-    CHECK(sizeof(parallel_prefix) - 1 == 32);
-    memcpy(mp, parallel_prefix, 32);
+    CHECK(sizeof(parallel_prefix) - 1 == 32 && sizeof(nested_prefix) - 1 == 32);
+    memcpy(mp, e->nested ? nested_prefix : parallel_prefix, 32);
     n += 32;
     memcpy(mp + n, label, label_len);
     n += label_len;
@@ -413,7 +491,7 @@ static size_t parallel_message(const PARALLEL_EXPECTED *e, const uint8_t *c, siz
 }
 
 /**
- * Splits a composite_parallel_rfc9955 signature by its length fields.
+ * Splits a composite signature by its length fields.
  *
  * @param e the expected properties
  * @param s signature
@@ -421,7 +499,8 @@ static size_t parallel_message(const PARALLEL_EXPECTED *e, const uint8_t *c, siz
  * @param[out] at where each component's length field starts (n + 1 entries: the last is s_len)
  * @return 1 if the fields delimit n component signatures of valid lengths that end at s_len.
  */
-static int parallel_split(const PARALLEL_EXPECTED *e, const uint8_t *s, size_t s_len, size_t *at) {
+static int composite_split(const COMPOSITE_EXPECTED *e, const uint8_t *s, size_t s_len,
+                           size_t *at) {
     size_t o = 0;
 
     for (size_t i = 0; i < e->n; i++) {
@@ -443,8 +522,10 @@ static int parallel_split(const PARALLEL_EXPECTED *e, const uint8_t *s, size_t s
 }
 
 /**
- * Checks each component signature of a composite_parallel_rfc9955 signature, on its own, against
- * its part of the public key over M'.
+ * Checks each component signature of a composite signature, on its own, against its part of the
+ * public key. In parallel, component i signs M'; nested, M' followed by the signature's bytes
+ * before component i (len_1 || sig_1 || ... || len_{i-1} || sig_{i-1}), and then a component
+ * after the first does not verify over M' alone.
  *
  * @param e the expected properties
  * @param s signature
@@ -452,33 +533,37 @@ static int parallel_split(const PARALLEL_EXPECTED *e, const uint8_t *s, size_t s
  * @param c context string the signature was made with; may be NULL if clen is 0
  * @param clen its length
  */
-static void parallel_structure(const PARALLEL_EXPECTED *e, const uint8_t *s, size_t s_len,
-                               const uint8_t *c, size_t clen) {
+static void composite_structure(const COMPOSITE_EXPECTED *e, const uint8_t *s, size_t s_len,
+                                const uint8_t *c, size_t clen) {
     char label[256];
-    size_t n = parallel_message(e, c, clen, label), at[PQH_LAYOUT_MAX_PARTS + 1], o_pk = 0;
+    size_t n = composite_message(e, c, clen, label), at[PQH_LAYOUT_MAX_PARTS + 1], o_pk = 0;
 
-    CHECK(parallel_split(e, s, s_len, at));
+    CHECK(composite_split(e, s, s_len, at));
+    memcpy(mp + n, s, s_len); /* M' || signature, for the nested messages */
     for (size_t i = 0; i < e->n; i++) {
         const PQH_SIG_COMP_META *m = pqh_sig_comp_meta(e->comp[i]);
         const uint8_t *part = s + at[i] + 4;
-        size_t part_len = at[i + 1] - at[i] - 4;
+        size_t part_len = at[i + 1] - at[i] - 4, signed_len = e->nested ? n + at[i] : n;
+        int mldsa = m->family == PQH_FAMILY_MLDSA;
+        const uint8_t *lc = mldsa ? (const uint8_t *)label : NULL;
+        size_t lc_len = mldsa ? strlen(label) : 0;
 
-        if (m->family == PQH_FAMILY_MLDSA) {
-            CHECK_EQ_INT(pqh_comp_sig_verify(e->comp[i], mp, n, part, part_len,
-                                             (const uint8_t *)label, strlen(label), pk + o_pk),
-                         PQH_SUCCESS);
-            /* not without the label as context */
-            CHECK_EQ_INT(pqh_comp_sig_verify(e->comp[i], mp, n, part, part_len, NULL, 0, pk + o_pk),
-                         PQH_ERR_VERIFY);
-        } else {
-            CHECK_EQ_INT(pqh_comp_sig_verify(e->comp[i], mp, n, part, part_len, NULL, 0, pk + o_pk),
-                         PQH_SUCCESS);
+        CHECK_EQ_INT(
+            pqh_comp_sig_verify(e->comp[i], mp, signed_len, part, part_len, lc, lc_len, pk + o_pk),
+            PQH_SUCCESS);
+        if (mldsa) { /* not without the label as context */
+            CHECK_EQ_INT(
+                pqh_comp_sig_verify(e->comp[i], mp, signed_len, part, part_len, NULL, 0, pk + o_pk),
+                PQH_ERR_VERIFY);
+        }
+        if (e->nested && i > 0) { /* nested: not over M' alone */
+            CHECK_EQ_INT(
+                pqh_comp_sig_verify(e->comp[i], mp, n, part, part_len, lc, lc_len, pk + o_pk),
+                PQH_ERR_VERIFY);
         }
         /* nor over the message itself */
         CHECK_EQ_INT(
-            pqh_comp_sig_verify(e->comp[i], msg, MLEN, part, part_len,
-                                m->family == PQH_FAMILY_MLDSA ? (const uint8_t *)label : NULL,
-                                m->family == PQH_FAMILY_MLDSA ? strlen(label) : 0, pk + o_pk),
+            pqh_comp_sig_verify(e->comp[i], msg, MLEN, part, part_len, lc, lc_len, pk + o_pk),
             PQH_ERR_VERIFY);
         o_pk += m->pk_len;
     }
@@ -494,10 +579,10 @@ static void parallel_structure(const PARALLEL_EXPECTED *e, const uint8_t *s, siz
  * @param i the component
  * @return The length of the result.
  */
-static size_t parallel_replace(const PARALLEL_EXPECTED *e, size_t len, size_t len2, size_t i) {
+static size_t composite_replace(const COMPOSITE_EXPECTED *e, size_t len, size_t len2, size_t i) {
     size_t at[PQH_LAYOUT_MAX_PARTS + 1], at2[PQH_LAYOUT_MAX_PARTS + 1], o = 0;
 
-    CHECK(parallel_split(e, sig, len, at) && parallel_split(e, sig2, len2, at2));
+    CHECK(composite_split(e, sig, len, at) && composite_split(e, sig2, len2, at2));
     for (size_t j = 0; j < e->n; j++) {
         const uint8_t *src = j == i ? sig2 + at2[j] : sig + at[j];
         size_t part = j == i ? at2[j + 1] - at2[j] : at[j + 1] - at[j];
@@ -509,19 +594,21 @@ static size_t parallel_replace(const PARALLEL_EXPECTED *e, size_t len, size_t le
 }
 
 /**
- * Checks verification failures of a composite_parallel_rfc9955 signature: another message or
- * context, a byte changed in each component signature, each length field changed, a truncated or
- * extended signature, a component signature from another key pair, two component signatures
- * swapped.
+ * Checks verification failures of a composite signature: another message or context, a byte
+ * changed in each component signature, each length field changed, a truncated or extended
+ * signature, a component signature from another key pair, two component signatures swapped. And
+ * the difference between the constructions: the first component signature taken from another
+ * signature of the same message under the same key pair still verifies in parallel, and does not
+ * nested, since the later components signed the original.
  *
  * @param s the algorithm
  * @param e the expected properties
  * @param len length of the signature in sig, made over msg with no context
  */
-static void parallel_rejections(const PQH_SIG *s, const PARALLEL_EXPECTED *e, size_t len) {
+static void composite_rejections(const PQH_SIG *s, const COMPOSITE_EXPECTED *e, size_t len) {
     size_t at[PQH_LAYOUT_MAX_PARTS + 1], len2 = 0;
 
-    CHECK(parallel_split(e, sig, len, at));
+    CHECK(composite_split(e, sig, len, at));
     CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN - 1, sig, len, NULL, 0, pk), PQH_ERR_VERIFY);
     CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig, len, (const uint8_t *)"x", 1, pk),
                  PQH_ERR_VERIFY);
@@ -545,11 +632,22 @@ static void parallel_rejections(const PQH_SIG *s, const PARALLEL_EXPECTED *e, si
     sig[len] = 0;
     CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig, len + 1, NULL, 0, pk), PQH_ERR_VERIFY);
 
+    /* the first component signature taken from another signature under the same key pair */
+    CHECK_EQ_INT(PQH_SIG_sign(s, sig2, &len2, msg, MLEN, NULL, 0, sk), PQH_SUCCESS);
+    {
+        size_t len3 = composite_replace(e, len, len2, 0);
+
+        if (len3 != len || memcmp(sig3, sig, len) != 0) {
+            CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig3, len3, NULL, 0, pk),
+                         e->nested ? PQH_ERR_VERIFY : PQH_SUCCESS);
+        }
+    }
+
     /* each component signature taken from a signature under another key pair */
     CHECK_EQ_INT(PQH_SIG_keypair(s, pk2, sk2), PQH_SUCCESS);
     CHECK_EQ_INT(PQH_SIG_sign(s, sig2, &len2, msg, MLEN, NULL, 0, sk2), PQH_SUCCESS);
     for (size_t i = 0; i < e->n; i++) {
-        size_t len3 = parallel_replace(e, len, len2, i);
+        size_t len3 = composite_replace(e, len, len2, i);
         CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig3, len3, NULL, 0, pk), PQH_ERR_VERIFY);
     }
 
@@ -566,11 +664,11 @@ static void parallel_rejections(const PQH_SIG *s, const PARALLEL_EXPECTED *e, si
 }
 
 /**
- * Checks composite_parallel_rfc9955's description of each value against the table.
+ * Checks a composite's description of each value against the table.
  *
  * @param e the expected properties
  */
-static void parallel_description(const PARALLEL_EXPECTED *e) {
+static void composite_description(const COMPOSITE_EXPECTED *e) {
     const size_t total[PQH_SIG_VALUE__COUNT] = {e->pk_len, e->sk_len, e->sig_len};
 
     for (int v = 0; v < PQH_SIG_VALUE__COUNT; v++) {
@@ -597,16 +695,18 @@ static void parallel_description(const PARALLEL_EXPECTED *e) {
 }
 
 /**
- * Runs every check on one composite_parallel_rfc9955 algorithm.
+ * Runs every check on one composite algorithm.
  *
  * @param s the algorithm
  * @param e the expected properties
  */
-static void test_parallel(const PQH_SIG *s, const PARALLEL_EXPECTED *e) {
+static void test_composite(const PQH_SIG *s, const COMPOSITE_EXPECTED *e) {
     static const size_t clens[] = {0, 16, 255};
     size_t len = 0, len2 = 0;
 
-    CHECK(strcmp(s->construction, "composite_parallel_rfc9955") == 0 && s->standard == 0);
+    CHECK(strcmp(s->construction,
+                 e->nested ? "composite_nested_rfc9955" : "composite_parallel_rfc9955") == 0 &&
+          s->standard == 0);
     CHECK(s->length_public_key == e->pk_len);
     CHECK(s->length_secret_key == e->sk_len);
     CHECK(s->length_signature == e->sig_len);
@@ -620,18 +720,36 @@ static void test_parallel(const PQH_SIG *s, const PARALLEL_EXPECTED *e) {
         CHECK_EQ_INT(PQH_SIG_sign(s, sig, &len, msg, MLEN, ctx, clens[i], sk), PQH_SUCCESS);
         CHECK(len > 0 && len <= e->sig_len);
         CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig, len, ctx, clens[i], pk), PQH_SUCCESS);
-        parallel_structure(e, sig, len, ctx, clens[i]);
+        composite_structure(e, sig, len, ctx, clens[i]);
     }
     CHECK_EQ_INT(PQH_SIG_sign(s, sig, &len, msg, MLEN, ctx, 256, sk), PQH_ERR_INVALID_ARG);
 
     CHECK_EQ_INT(PQH_SIG_sign(s, sig, &len, msg, MLEN, NULL, 0, sk), PQH_SUCCESS);
     CHECK_EQ_INT(PQH_SIG_sign(s, sig2, &len2, msg, MLEN, NULL, 0, sk), PQH_SUCCESS);
     CHECK(len != len2 || memcmp(sig, sig2, len) != 0); /* randomised */
-    parallel_rejections(s, e, len);
-    parallel_description(e);
+    composite_rejections(s, e, len);
+    composite_description(e);
 
-    /* fresh keys (parallel_rejections() made the second pair) */
+    /* fresh keys (composite_rejections() made the second pair) */
     CHECK(memcmp(pk, pk2, e->pk_len) != 0 && memcmp(sk, sk2, e->sk_len) != 0);
+}
+
+/**
+ * Whether quick mode (PQH_TEST_QUICK, used under Valgrind) leaves out a composite algorithm: one
+ * with a slow component (pqh_test_skip_slow()), or with ML-DSA-87, whose composites run the same
+ * code as those with ML-DSA-65.
+ *
+ * @param e the expected properties
+ * @return 1 to leave the algorithm out.
+ */
+static int quick_skip(const COMPOSITE_EXPECTED *e) {
+    for (size_t i = 0; i < e->n; i++) {
+        if (pqh_test_skip_slow(pqh_sig_comp_meta(e->comp[i])->name) ||
+            (pqh_test_quick() && e->comp[i] == PQH_COMP_ML_DSA_87)) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 /**
@@ -641,7 +759,7 @@ static void test_parallel(const PQH_SIG *s, const PARALLEL_EXPECTED *e) {
  */
 static void test_alg(const char *name) {
     const EXPECTED *e = find(name);
-    const PARALLEL_EXPECTED *ep = find_parallel(name);
+    const COMPOSITE_EXPECTED *ep = find_composite(name);
     PQH_SIG *s = PQH_SIG_new(name);
     size_t len = 0, len2 = 0;
 
@@ -650,10 +768,10 @@ static void test_alg(const char *name) {
         ctx[i] = (uint8_t)i;
     }
     if (s != NULL && ep != NULL) {
-        if (pqh_test_skip_slow(pqh_sig_comp_meta(ep->comp[ep->n - 1])->name)) {
+        if (quick_skip(ep)) {
             printf("%s: skipped (quick mode)\n", name);
         } else {
-            test_parallel(s, ep);
+            test_composite(s, ep);
             printf("%s: ok\n", name);
         }
         PQH_SIG_free(s);
