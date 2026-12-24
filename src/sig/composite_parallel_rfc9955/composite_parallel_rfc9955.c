@@ -15,37 +15,10 @@
  * composite_nested_rfc9955's. */
 static const uint8_t prefix[PQH_SIG_COMPOSITE_PREFIX_LEN + 1] = "pqhybrid-composite-parallel-sigs";
 
-/**
- * Length of the algorithm's private key.
- *
- * @param p the algorithm's components
- * @return The sum of their private-key lengths.
- */
-static size_t sk_len(const PQH_COMPOSITE_PARALLEL_RFC9955_PARAMS *p) {
-    size_t len = 0;
-
-    for (size_t i = 0; i < p->n; i++) {
-        len += pqh_sig_comp_meta(p->components[i])->sk_len;
-    }
-    return len;
-}
-
 /* Key generation (header). */
 PQH_STATUS pqh_composite_parallel_rfc9955_keypair(const PQH_COMPOSITE_PARALLEL_RFC9955_PARAMS *p,
                                                   uint8_t *pk, uint8_t *sk) {
-    size_t o_pk = 0, o_sk = 0;
-
-    for (size_t i = 0; i < p->n; i++) {
-        const PQH_SIG_COMP_META *meta = pqh_sig_comp_meta(p->components[i]);
-
-        if (pqh_comp_sig_keypair(p->components[i], pk + o_pk, sk + o_sk) != PQH_SUCCESS) {
-            PQH_MEM_cleanse(sk, sk_len(p));
-            return PQH_ERROR;
-        }
-        o_pk += meta->pk_len;
-        o_sk += meta->sk_len;
-    }
-    return PQH_SUCCESS;
+    return pqh_sig_composite_keypair(p->components, p->n, pk, sk);
 }
 
 /* Signature generation (header). */
@@ -134,24 +107,5 @@ PQH_STATUS pqh_composite_parallel_rfc9955_verify(const PQH_COMPOSITE_PARALLEL_RF
 /* Layout (header). */
 void pqh_composite_parallel_rfc9955_layout(const PQH_COMPOSITE_PARALLEL_RFC9955_PARAMS *p,
                                            PQH_SIG_VALUE value, PQH_LAYOUT *out) {
-    out->pqhybrid_defined = 1;
-    for (size_t i = 0; i < p->n; i++) {
-        PQH_SIG_COMP_ID id = p->components[i];
-        const PQH_SIG_COMP_META *meta = pqh_sig_comp_meta(id);
-        int ecdsa = meta->family == PQH_FAMILY_ECDSA, mldsa = meta->family == PQH_FAMILY_MLDSA;
-
-        switch (value) {
-        case PQH_SIG_VALUE_PK:
-            pqh_sig_layout_add(out, id, "pk", meta->pk_len, meta->pk_len);
-            break;
-        case PQH_SIG_VALUE_SK:
-            pqh_sig_layout_add(out, id, mldsa ? "sk (expanded)" : "sk", meta->sk_len, meta->sk_len);
-            break;
-        default:
-            pqh_sig_layout_add(out, id, ecdsa ? "len || sig (DER)" : "len || sig",
-                               PQH_SIG_COMPOSITE_LEN_BYTES + meta->sig_min_len,
-                               PQH_SIG_COMPOSITE_LEN_BYTES + meta->sig_max_len);
-            break;
-        }
-    }
+    pqh_sig_composite_layout(p->components, p->n, value, out);
 }

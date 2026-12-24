@@ -87,3 +87,49 @@ void pqh_sig_composite_next(const uint8_t *sig, size_t *at, const uint8_t **part
     *part = sig + *at + PQH_SIG_COMPOSITE_LEN_BYTES;
     *at += PQH_SIG_COMPOSITE_LEN_BYTES + *part_len;
 }
+
+/* Key generation (header). */
+PQH_STATUS pqh_sig_composite_keypair(const PQH_SIG_COMP_ID *comp, size_t n, uint8_t *pk,
+                                     uint8_t *sk) {
+    size_t o_pk = 0, o_sk = 0, sk_len = 0;
+
+    for (size_t i = 0; i < n; i++) {
+        sk_len += pqh_sig_comp_meta(comp[i])->sk_len;
+    }
+    for (size_t i = 0; i < n; i++) {
+        const PQH_SIG_COMP_META *meta = pqh_sig_comp_meta(comp[i]);
+
+        if (pqh_comp_sig_keypair(comp[i], pk + o_pk, sk + o_sk) != PQH_SUCCESS) {
+            PQH_MEM_cleanse(sk, sk_len);
+            return PQH_ERROR;
+        }
+        o_pk += meta->pk_len;
+        o_sk += meta->sk_len;
+    }
+    return PQH_SUCCESS;
+}
+
+/* Layout (header). */
+void pqh_sig_composite_layout(const PQH_SIG_COMP_ID *comp, size_t n, PQH_SIG_VALUE value,
+                              PQH_LAYOUT *out) {
+    out->pqhybrid_defined = 1;
+    for (size_t i = 0; i < n; i++) {
+        const PQH_SIG_COMP_META *meta = pqh_sig_comp_meta(comp[i]);
+        int ecdsa = meta->family == PQH_FAMILY_ECDSA, mldsa = meta->family == PQH_FAMILY_MLDSA;
+
+        switch (value) {
+        case PQH_SIG_VALUE_PK:
+            pqh_sig_layout_add(out, comp[i], "pk", meta->pk_len, meta->pk_len);
+            break;
+        case PQH_SIG_VALUE_SK:
+            pqh_sig_layout_add(out, comp[i], mldsa ? "sk (expanded)" : "sk", meta->sk_len,
+                               meta->sk_len);
+            break;
+        default:
+            pqh_sig_layout_add(out, comp[i], ecdsa ? "len || sig (DER)" : "len || sig",
+                               PQH_SIG_COMPOSITE_LEN_BYTES + meta->sig_min_len,
+                               PQH_SIG_COMPOSITE_LEN_BYTES + meta->sig_max_len);
+            break;
+        }
+    }
+}
