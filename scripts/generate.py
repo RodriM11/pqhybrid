@@ -37,7 +37,7 @@ FLAGS = ("SEED_KEYGEN", "PK_FROM_SK", "CTX_STR", "VARLEN_SIG", "C2PRI", "ENCAPS_
 PROPERTY_FLAGS = ("VARLEN_SIG", "C2PRI")
 PARAM_TYPES = ("BYTES", "HASH", "CHOICE")
 BYTES_ATTRIBUTES = ("UNIQUE", "SUFFIX_FREE", "PREFIX_FREE")
-CONSTRUCTION_FLAGS = ("DEFINITIONS_ALLOWED", "RAW_SHARED_SECRET", "WIRE_ORDER", "LENGTH_PREFIXED")
+CONSTRUCTION_FLAGS = ("DEFINITIONS_ALLOWED", "RAW_SHARED_SECRET", "LENGTH_PREFIXED")
 # Values of HASH parameters: the PQH_HASH_ID enumerators of src/common/symmetric/symmetric.h.
 HASH_IDS = ("SHA256", "SHA384", "SHA512", "SHA3_256", "SHA3_384", "SHA3_512")
 # Symmetric primitives a backend can declare with PQH_BACKEND_SYMMETRIC (docs/DESIGN.md, 8).
@@ -533,10 +533,9 @@ def _parse_construction(path, folder, ctype):
         if requires or spec:
             raise GenError(f"{lst['where']}: PQH_PARAM_REQUIRES and PQH_SPEC_ALG need PQH_SLOT "
                            f"lines, not a PQH_SLOT_LIST")
-        if "DEFINITIONS_ALLOWED" not in c["flags"] or "WIRE_ORDER" in c["flags"]:
+        if "DEFINITIONS_ALLOWED" not in c["flags"]:
             raise GenError(f"{lst['where']}: a PQH_SLOT_LIST construction needs "
-                           f"DEFINITIONS_ALLOWED, and not WIRE_ORDER (the list order is the wire "
-                           f"order)")
+                           f"DEFINITIONS_ALLOWED")
         if lst["min"] < 1:
             raise GenError(f"{lst['where']}: a PQH_SLOT_LIST needs at least one component")
         c["list"] = lst
@@ -791,8 +790,9 @@ def _check_varlen(alg, comps, where):
     """Checks the variable-length signature components of an algorithm. Without LENGTH_PREFIXED,
     the construction concatenates the component signatures without their lengths, so the only
     length it can recover is the remainder: at most one VARLEN_SIG component, last in the wire
-    order (the order of the definition with WIRE_ORDER, else the slot order). A LENGTH_PREFIXED
-    construction delimits every component signature, and allows any number in any position.
+    order (the definition's order for a PQH_SLOT_LIST construction, else the slot order). A
+    LENGTH_PREFIXED construction delimits every component signature, and allows any number in any
+    position.
 
     Args:
         alg: the algorithm, with its construction, slot assignment and wire order.
@@ -802,7 +802,7 @@ def _check_varlen(alg, comps, where):
     c = alg["construction"]
     if c["type"] != "SIG" or "LENGTH_PREFIXED" in c["flags"]:
         return
-    order = alg["wire"] if "WIRE_ORDER" in c["flags"] or c["list"] else \
+    order = alg["wire"] if c["list"] else \
         [alg["slots"][s["name"]] for s in c["slots"] if s["name"] in alg["slots"]]
     varlen = [cid for cid in order if "VARLEN_SIG" in comps[cid]["flags"]]
     if len(varlen) > 1:
@@ -1219,9 +1219,6 @@ def gen_variant(alg):
             out.append(f"    .{p['name']} = PQH_{cu}_{p['name'].upper()}_{v},")
         else:
             out.append(f"    .{p['name']} = PQH_{p['type']}_{v},")
-    if "WIRE_ORDER" in c["flags"]:
-        out.append(f"    .n = {len(alg['wire'])},")
-        out.append("    .wire = {" + ", ".join(f"PQH_COMP_{x}" for x in alg["wire"]) + "},")
     if lst is not None:
         out.append(f"    .n = {len(alg['wire'])},")
         out.append(f"    .{lst['name']} = list_{lst['name']},")

@@ -11,14 +11,15 @@
 #include "../../common/component_kem/component_kem.h"
 #include "../kem_layout.h"
 
-/* Largest number of components of a concatenation KEM. */
+/* Most components of a spec-defined concatenation (tls_hqckem_03: HQC, ML-KEM and an XDH group),
+ * for its fixed arrays; the helpers below take any number. */
 #define PQH_KEM_CONCAT_MAX 3
 
 /**
  * Generates a key pair: one key pair per component, written at the component's offset.
  *
  * @param comp the components, in wire order
- * @param n number of components, 1 to PQH_KEM_CONCAT_MAX
+ * @param n number of components, 1 or more
  * @param[out] pk public key: the components' public keys concatenated
  * @param[out] sk secret key: the components' secret keys concatenated; cleansed on failure
  * @return PQH_SUCCESS, or the first component failure (PQH_ERROR, PQH_ERR_UNSUPPORTED,
@@ -31,7 +32,7 @@ PQH_INTERNAL PQH_STATUS pqh_kem_concat_keypair(const PQH_KEM_COMP_ID *comp, size
  * Encapsulates to each component's public key.
  *
  * @param comp the components, in wire order
- * @param n number of components, 1 to PQH_KEM_CONCAT_MAX
+ * @param n number of components, 1 or more
  * @param[out] ct ciphertext: the components' ciphertexts concatenated
  * @param[out] ss shared secret: the components' shared secrets concatenated; cleansed on failure
  * @param pk public key, as produced by pqh_kem_concat_keypair()
@@ -46,7 +47,7 @@ PQH_INTERNAL PQH_STATUS pqh_kem_concat_encaps(const PQH_KEM_COMP_ID *comp, size_
  * Decapsulates each component's ciphertext with its secret key.
  *
  * @param comp the components, in wire order
- * @param n number of components, 1 to PQH_KEM_CONCAT_MAX
+ * @param n number of components, 1 or more
  * @param[out] ss shared secret: the components' shared secrets concatenated; cleansed on failure
  * @param ct ciphertext, as produced by pqh_kem_concat_encaps()
  * @param sk secret key, as produced by pqh_kem_concat_keypair()
@@ -63,7 +64,7 @@ PQH_INTERNAL PQH_STATUS pqh_kem_concat_decaps(const PQH_KEM_COMP_ID *comp, size_
  * point, ephemeral point, x-coordinate, scalar d). The secret key is marked pqhybrid-defined.
  *
  * @param comp the components, in wire order
- * @param n number of components, at most PQH_KEM_CONCAT_MAX
+ * @param n number of components
  * @param value the value
  * @param[out] out its layout
  */

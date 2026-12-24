@@ -5,16 +5,18 @@
 
 #if defined(PQH_ENABLE_KEM_RFC9954_MLKEM1024NTRUHPS4096821)
 
-static const PQH_RFC9954_PARAMS params = {
-    .has_mlkem = 1,
-    .mlkem = PQH_COMP_ML_KEM_1024,
-    .pq = PQH_COMP_NTRU_HPS4096821,
-    .has_classical = 0,
-    .n = 2,
-    .wire = {PQH_COMP_ML_KEM_1024, PQH_COMP_NTRU_HPS4096821},
+static const PQH_KEM_COMP_ID list_components[] = {
+    PQH_COMP_ML_KEM_1024,
+    PQH_COMP_NTRU_HPS4096821,
 };
 
-PQH_RFC9954_CHECK(ML_KEM_1024, NTRU_HPS4096821, NONE);
+static const PQH_RFC9954_PARAMS params = {
+    .n = 2,
+    .components = list_components,
+};
+
+PQH_RFC9954_CHECK(ML_KEM_1024);
+PQH_RFC9954_CHECK(NTRU_HPS4096821);
 
 static PQH_STATUS keypair(uint8_t *pk, uint8_t *sk) {
     return pqh_rfc9954_keypair(&params, pk, sk);
@@ -40,10 +42,10 @@ const PQH_KEM pqh_kem_template_rfc9954_mlkem1024ntruhps4096821 = {
     .spec_version = "RFC",
     .standard = 0,
     .raw_shared_secret = 1,
-    .length_public_key = PQH_RFC9954_PK_LEN(ML_KEM_1024, NTRU_HPS4096821, NONE),
-    .length_secret_key = PQH_RFC9954_SK_LEN(ML_KEM_1024, NTRU_HPS4096821, NONE),
-    .length_ciphertext = PQH_RFC9954_CT_LEN(ML_KEM_1024, NTRU_HPS4096821, NONE),
-    .length_shared_secret = PQH_RFC9954_SS_LEN(ML_KEM_1024, NTRU_HPS4096821, NONE),
+    .length_public_key = (PQH_RFC9954_PK_PART(ML_KEM_1024) + PQH_RFC9954_PK_PART(NTRU_HPS4096821)),
+    .length_secret_key = (PQH_RFC9954_SK_PART(ML_KEM_1024) + PQH_RFC9954_SK_PART(NTRU_HPS4096821)),
+    .length_ciphertext = (PQH_RFC9954_CT_PART(ML_KEM_1024) + PQH_RFC9954_CT_PART(NTRU_HPS4096821)),
+    .length_shared_secret = (PQH_RFC9954_SS_PART(ML_KEM_1024) + PQH_RFC9954_SS_PART(NTRU_HPS4096821)),
     .keypair = keypair,
     .encaps = encaps,
     .decaps = decaps,

@@ -3,11 +3,10 @@
 /* Generic concatenation hybrids of RFC 9954 (docs/constructions/kem/rfc9954.md). Internal; names
  * follow docs/DESIGN.md, section 6.1.
  *
- * Wire order: the definition's component order (wire), the same in the public key (client key
- * share), the ciphertext (server key share) and the shared secret; the secret key
- * (pqhybrid-defined) is the component secret keys in that order, ML-KEM in expanded form. At
- * least two components; the pq slot is not ML-KEM (ML-KEM with an EC group alone is RFC
- * 10024's). */
+ * Components: any number of KEM components, at least 2 and at least one of them PQ, in the order
+ * the definition lists them (PQH_SLOT_LIST). That is the wire order, the same in the public key
+ * (client key share), the ciphertext (server key share) and the shared secret; the secret key
+ * (pqhybrid-defined) is the component secret keys in that order, ML-KEM in expanded form. */
 
 #ifndef PQH_RFC9954_H
 #define PQH_RFC9954_H
@@ -16,38 +15,20 @@
 #include "../kem_internal.h"
 
 typedef struct {
-    int has_mlkem;
-    PQH_KEM_COMP_ID mlkem; /* ML-KEM, if has_mlkem */
-    PQH_KEM_COMP_ID pq;    /* the other PQ KEM */
-    int has_classical;
-    PQH_KEM_COMP_ID classical; /* X25519, X448, ECDH P-256 or P-384, if has_classical */
-    size_t n;                  /* number of components, 2 or 3 */
-    PQH_KEM_COMP_ID wire[PQH_KEM_CONCAT_MAX]; /* the components in wire order */
+    size_t n;                          /* number of components */
+    const PQH_KEM_COMP_ID *components; /* the components, in wire order */
 } PQH_RFC9954_PARAMS;
 
-#define PQH_RFC9954_PK_LEN(mlkem, pq, classical)                                                   \
-    (PQH_COMP_PK_LEN_##mlkem + PQH_COMP_PK_LEN_##pq + PQH_COMP_PK_LEN_##classical)
-#define PQH_RFC9954_SK_LEN(mlkem, pq, classical)                                                   \
-    (PQH_COMP_SK_LEN_##mlkem + PQH_COMP_SK_LEN_##pq + PQH_COMP_SK_LEN_##classical)
-#define PQH_RFC9954_CT_LEN(mlkem, pq, classical)                                                   \
-    (PQH_COMP_CT_LEN_##mlkem + PQH_COMP_CT_LEN_##pq + PQH_COMP_CT_LEN_##classical)
-#define PQH_RFC9954_SS_LEN(mlkem, pq, classical)                                                   \
-    (PQH_COMP_SS_LEN_##mlkem + PQH_COMP_SS_LEN_##pq + PQH_COMP_SS_LEN_##classical)
+/* One component's share of each size; the generator sums them over the components. */
+#define PQH_RFC9954_PK_PART(id) PQH_COMP_PK_LEN_##id
+#define PQH_RFC9954_SK_PART(id) PQH_COMP_SK_LEN_##id
+#define PQH_RFC9954_CT_PART(id) PQH_COMP_CT_LEN_##id
+#define PQH_RFC9954_SS_PART(id) PQH_COMP_SS_LEN_##id
 
-/* Slot constraints of construction.def, and the two beyond it: at least two components, and pq
- * not ML-KEM. NONE stands for an empty optional slot. */
-#define PQH_RFC9954_CHECK(mlkem, pq, classical)                                                    \
-    _Static_assert(PQH_COMP_FAMILY_##mlkem == PQH_FAMILY_MLKEM ||                                  \
-                       PQH_COMP_FAMILY_##mlkem == PQH_COMP_FAMILY_NONE,                            \
-                   "rfc9954: mlkem must be ML-KEM or NONE");                                       \
-    _Static_assert(PQH_COMP_ROLE_##pq == PQH_ROLE_PQ && PQH_COMP_FAMILY_##pq != PQH_FAMILY_MLKEM,  \
-                   "rfc9954: pq must be a PQ KEM other than ML-KEM");                              \
-    _Static_assert(PQH_COMP_ROLE_##classical == PQH_ROLE_CLASSICAL ||                              \
-                       PQH_COMP_FAMILY_##classical == PQH_COMP_FAMILY_NONE,                        \
-                   "rfc9954: classical must be a classical KEM or NONE");                          \
-    _Static_assert(PQH_COMP_FAMILY_##mlkem != PQH_COMP_FAMILY_NONE ||                              \
-                       PQH_COMP_FAMILY_##classical != PQH_COMP_FAMILY_NONE,                        \
-                   "rfc9954: a hybrid has at least two components")
+/* Check of one component: a KEM component (scripts/generate.py checks the rest: at least 2
+ * components, at least one PQ, none twice). */
+#define PQH_RFC9954_CHECK(id)                                                                      \
+    _Static_assert(PQH_COMP_SS_LEN_##id > 0, "rfc9954: components must be KEMs")
 
 /**
  * Generates a key pair.
