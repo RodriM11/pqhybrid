@@ -15,8 +15,8 @@
 static const uint8_t prefix[PQH_SIG_COMPOSITE_PREFIX_LEN + 1] = "pqhybrid-composite-parallel-sigs";
 
 /**
- * Lists the algorithm's components in order: the EC component if any, ML-DSA, the other PQ
- * signature.
+ * Lists the algorithm's components in order: the EC component and ML-DSA when present, then the
+ * other PQ signature.
  *
  * @param p the algorithm's components
  * @param[out] comp the components, PQH_SIG_COMPOSITE_MAX entries
@@ -28,7 +28,9 @@ static size_t components(const PQH_COMPOSITE_PARALLEL_RFC9955_PARAMS *p, PQH_SIG
     if (p->has_classical) {
         comp[n++] = p->classical;
     }
-    comp[n++] = p->mldsa;
+    if (p->has_mldsa) {
+        comp[n++] = p->mldsa;
+    }
     comp[n++] = p->pq;
     return n;
 }

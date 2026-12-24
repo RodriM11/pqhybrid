@@ -7,8 +7,8 @@
  * this construction's own prefix; ML-DSA gets the label as its context. The signature is the
  * component signatures in order, each preceded by its 4-byte big-endian length
  * (LENGTH_PREFIXED); keys are the component keys concatenated. The order is the slot order: the
- * EC component, ML-DSA, the other PQ signature. No spec defines algorithms, so every algorithm is
- * defined in algorithms.yml. */
+ * EC component, ML-DSA, the other PQ signature; the EC component and ML-DSA are each optional, but
+ * not both. No spec defines algorithms, so every algorithm is defined in algorithms.yml. */
 
 /*               name                        type spec        version flags */
 PQH_CONSTRUCTION(composite_parallel_rfc9955, SIG, "pqhybrid", "v1",   DEFINITIONS_ALLOWED |
@@ -16,7 +16,7 @@ PQH_CONSTRUCTION(composite_parallel_rfc9955, SIG, "pqhybrid", "v1",   DEFINITION
 
 /*       name       type role       family required flags  presence */
 PQH_SLOT(classical, SIG, CLASSICAL, ANY,   0,              OPTIONAL)
-PQH_SLOT(mldsa,     SIG, PQ,        MLDSA, CTX_STR,        REQUIRED)
+PQH_SLOT(mldsa,     SIG, PQ,        MLDSA, CTX_STR,        OPTIONAL)
 PQH_SLOT(pq,        SIG, PQ,        ANY,   0,              REQUIRED)
 
 /* PREFIX_FREE: no label may be the beginning of another label of this construction (nor equal to

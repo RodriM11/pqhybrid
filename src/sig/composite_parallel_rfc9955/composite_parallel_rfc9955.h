@@ -4,7 +4,8 @@
  * docs/constructions/sig/composite_parallel_rfc9955.md). Internal; names follow docs/DESIGN.md,
  * section 6.1.
  *
- * Components, in order: the EC component (optional), ML-DSA, the other PQ signature.
+ * Components, in order: the EC component (optional), ML-DSA (optional), the other PQ signature;
+ * two or three of them, so at least one of the EC component and ML-DSA.
  *
  *   pk  = pk_1 || ... || pk_n                       (each component's public key)
  *   sk  = sk_1 || ... || sk_n                       (each component's private key; ML-DSA
@@ -23,9 +24,10 @@
 typedef struct {
     int has_classical;
     PQH_SIG_COMP_ID classical; /* ECDSA or EdDSA, if has_classical */
-    PQH_SIG_COMP_ID mldsa;     /* ML-DSA */
-    PQH_SIG_COMP_ID pq;        /* the other PQ signature */
-    const uint8_t *label;      /* Label, the context of the components with CTX_STR */
+    int has_mldsa;
+    PQH_SIG_COMP_ID mldsa; /* ML-DSA, if has_mldsa */
+    PQH_SIG_COMP_ID pq;    /* the other PQ signature */
+    const uint8_t *label;  /* Label, the context of the components with CTX_STR */
     size_t label_len;
     PQH_HASH_ID prehash; /* PH */
 } PQH_COMPOSITE_PARALLEL_RFC9955_PARAMS;
@@ -33,29 +35,34 @@ typedef struct {
 /* Longest context string (len(ctx) is one byte). */
 #define PQH_COMPOSITE_PARALLEL_RFC9955_CTX_STR_MAX PQH_SIG_COMPOSITE_CTX_STR_MAX
 
-/* Number of components: 2, or 3 with the EC component. */
-#define PQH_COMPOSITE_PARALLEL_RFC9955_N(classical)                                                \
-    (2 + (PQH_COMP_FAMILY_##classical != PQH_COMP_FAMILY_NONE))
+/* Number of components: the other PQ signature, and the EC component and ML-DSA when present. */
+#define PQH_COMPOSITE_PARALLEL_RFC9955_N(classical, mldsa)                                         \
+    (1 + (PQH_COMP_FAMILY_##classical != PQH_COMP_FAMILY_NONE) +                                   \
+     (PQH_COMP_FAMILY_##mldsa != PQH_COMP_FAMILY_NONE))
 
 #define PQH_COMPOSITE_PARALLEL_RFC9955_PK_LEN(classical, mldsa, pq)                                \
     (PQH_COMP_PK_LEN_##classical + PQH_COMP_PK_LEN_##mldsa + PQH_COMP_PK_LEN_##pq)
 #define PQH_COMPOSITE_PARALLEL_RFC9955_SK_LEN(classical, mldsa, pq)                                \
     (PQH_COMP_SK_LEN_##classical + PQH_COMP_SK_LEN_##mldsa + PQH_COMP_SK_LEN_##pq)
 #define PQH_COMPOSITE_PARALLEL_RFC9955_SIG_LEN(classical, mldsa, pq)                               \
-    (PQH_SIG_COMPOSITE_LEN_BYTES * PQH_COMPOSITE_PARALLEL_RFC9955_N(classical) +                   \
+    (PQH_SIG_COMPOSITE_LEN_BYTES * PQH_COMPOSITE_PARALLEL_RFC9955_N(classical, mldsa) +            \
      PQH_COMP_SIG_MAX_LEN_##classical + PQH_COMP_SIG_MAX_LEN_##mldsa + PQH_COMP_SIG_MAX_LEN_##pq)
 
 /* Slot constraints of construction.def, and those beyond it: the EC component is FIPS 186-5
- * approved (ECDSA, EdDSA), which puts it first; the other PQ signature is not ML-DSA. NONE stands
- * for the empty classical slot. */
+ * approved (ECDSA, EdDSA), which puts it first; at least one of the EC component and ML-DSA is
+ * present; the other PQ signature is not ML-DSA. NONE stands for an empty optional slot. */
 #define PQH_COMPOSITE_PARALLEL_RFC9955_CHECK(classical, mldsa, pq)                                 \
     _Static_assert(PQH_COMP_FAMILY_##classical == PQH_COMP_FAMILY_NONE ||                          \
                        PQH_COMP_FAMILY_##classical == PQH_FAMILY_ECDSA ||                          \
                        PQH_COMP_FAMILY_##classical == PQH_FAMILY_EDDSA,                            \
                    "composite_parallel_rfc9955: classical must be ECDSA, EdDSA or NONE");          \
-    _Static_assert(PQH_COMP_FAMILY_##mldsa == PQH_FAMILY_MLDSA &&                                  \
-                       (PQH_COMP_FLAGS_##mldsa & PQH_COMP_F_CTX_STR),                              \
-                   "composite_parallel_rfc9955: mldsa must be ML-DSA with contexts");              \
+    _Static_assert(PQH_COMP_FAMILY_##mldsa == PQH_COMP_FAMILY_NONE ||                              \
+                       (PQH_COMP_FAMILY_##mldsa == PQH_FAMILY_MLDSA &&                             \
+                        (PQH_COMP_FLAGS_##mldsa & PQH_COMP_F_CTX_STR)),                            \
+                   "composite_parallel_rfc9955: mldsa must be ML-DSA with contexts, or NONE");     \
+    _Static_assert(PQH_COMP_FAMILY_##classical != PQH_COMP_FAMILY_NONE ||                          \
+                       PQH_COMP_FAMILY_##mldsa != PQH_COMP_FAMILY_NONE,                            \
+                   "composite_parallel_rfc9955: needs the EC component, ML-DSA or both");          \
     _Static_assert(PQH_COMP_ROLE_##pq == PQH_ROLE_PQ && PQH_COMP_FAMILY_##pq != PQH_FAMILY_MLDSA,  \
                    "composite_parallel_rfc9955: pq must be a PQ signature other than ML-DSA")
 
