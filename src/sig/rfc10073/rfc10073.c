@@ -16,12 +16,7 @@
 #define TRAD_SK_MAX  48
 
 /* Prefix (section 2.2): "CompositeAlgorithmSignatures2025" in ASCII. */
-static const uint8_t prefix[] = "CompositeAlgorithmSignatures2025";
-#define PREFIX_LEN (sizeof(prefix) - 1)
-
-/* Longest M': Prefix, Label, len(ctx), ctx, PH(M). */
-#define MP_MAX                                                                                     \
-    (PREFIX_LEN + PQH_RFC10073_LABEL_MAX + 1 + PQH_RFC10073_CTX_STR_MAX + PQH_HASH_MAX_LEN)
+static const uint8_t prefix[PQH_SIG_COMPOSITE_PREFIX_LEN + 1] = "CompositeAlgorithmSignatures2025";
 
 /**
  * The curve whose ECPrivateKey (RFC 5915) frames the traditional private key.
@@ -60,7 +55,7 @@ static size_t trad_sk_len(PQH_SIG_COMP_ID id) {
  * PH(M).
  *
  * @param p the algorithm's parameters
- * @param[out] mp M', MP_MAX bytes
+ * @param[out] mp M', PQH_SIG_COMPOSITE_MP_MAX bytes
  * @param[out] mp_len its length
  * @param m message; may be NULL if mlen is 0
  * @param mlen message length
@@ -72,25 +67,8 @@ static size_t trad_sk_len(PQH_SIG_COMP_ID id) {
 static PQH_STATUS message_representative(const PQH_RFC10073_PARAMS *p, uint8_t *mp, size_t *mp_len,
                                          const uint8_t *m, size_t mlen, const uint8_t *ctx,
                                          size_t ctxlen) {
-    size_t n = 0;
-
-    if (p->label_len > PQH_RFC10073_LABEL_MAX || ctxlen > PQH_RFC10073_CTX_STR_MAX) {
-        return PQH_ERROR;
-    }
-    memcpy(mp, prefix, PREFIX_LEN);
-    n += PREFIX_LEN;
-    memcpy(mp + n, p->label, p->label_len);
-    n += p->label_len;
-    mp[n++] = (uint8_t)ctxlen;
-    if (ctxlen > 0) {
-        memcpy(mp + n, ctx, ctxlen);
-        n += ctxlen;
-    }
-    if (pqh_hash(p->prehash, mp + n, m, mlen) != PQH_SUCCESS) {
-        return PQH_ERROR;
-    }
-    *mp_len = n + pqh_hash_len(p->prehash);
-    return PQH_SUCCESS;
+    return pqh_sig_composite_message(mp, mp_len, prefix, p->label, p->label_len, p->prehash, m,
+                                     mlen, ctx, ctxlen);
 }
 
 /* Key generation (header). */
@@ -127,7 +105,7 @@ PQH_STATUS pqh_rfc10073_sign(const PQH_RFC10073_PARAMS *p, uint8_t *sig, size_t 
                              const uint8_t *m, size_t mlen, const uint8_t *ctx, size_t ctxlen,
                              const uint8_t *sk) {
     const size_t len_pq = pqh_sig_comp_meta(p->pq)->sig_max_len;
-    uint8_t pk_m[MLDSA_PK_MAX], sk_m[MLDSA_SK_MAX], sk_t[TRAD_SK_MAX], mp[MP_MAX];
+    uint8_t pk_m[MLDSA_PK_MAX], sk_m[MLDSA_SK_MAX], sk_t[TRAD_SK_MAX], mp[PQH_SIG_COMPOSITE_MP_MAX];
     size_t mp_len = 0, len_m = 0, len_t = 0;
     PQH_EC_CURVE curve;
     PQH_STATUS ret = PQH_SUCCESS, ret_m, ret_t;
@@ -169,7 +147,7 @@ PQH_STATUS pqh_rfc10073_verify(const PQH_RFC10073_PARAMS *p, const uint8_t *m, s
                                const uint8_t *sig, size_t sig_len, const uint8_t *ctx,
                                size_t ctxlen, const uint8_t *pk) {
     const PQH_SIG_COMP_META *pm = pqh_sig_comp_meta(p->pq), *pt = pqh_sig_comp_meta(p->classical);
-    uint8_t mp[MP_MAX];
+    uint8_t mp[PQH_SIG_COMPOSITE_MP_MAX];
     size_t mp_len = 0;
     PQH_STATUS ret_m, ret_t;
 
