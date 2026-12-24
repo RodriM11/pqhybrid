@@ -155,6 +155,18 @@ foreach(_alg IN LISTS PQH_ENABLED_ALGORITHMS)
     endif()
 endforeach()
 
+# The rfc9954 construction on components no shipped algorithm has, when an algorithm of it is in
+# the build.
+foreach(_alg IN LISTS PQH_ENABLED_ALGORITHMS)
+    if(PQH_ALG_CONSTRUCTION_${_alg} STREQUAL "kem/rfc9954" AND NOT TARGET test_rfc9954_components)
+        add_executable(test_rfc9954_components hybrid/test_rfc9954_components.c)
+        target_link_libraries(test_rfc9954_components PRIVATE pqhybrid_obj pqh_compile_options)
+        target_include_directories(test_rfc9954_components PRIVATE ${PROJECT_SOURCE_DIR}/src)
+        add_test(NAME test_rfc9954_components COMMAND test_rfc9954_components)
+        set_tests_properties(test_rfc9954_components PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+endforeach()
+
 # Configure-time logic run in CMake script mode.
 add_test(NAME cmake_backend_flags
          COMMAND ${CMAKE_COMMAND} -DPQH_SOURCE_DIR=${PROJECT_SOURCE_DIR}
