@@ -11,16 +11,21 @@ static const uint8_t param_label[] = {
     0x41, 0x35, 0x31, 0x32, 0x2d, 0x50, 0x41, 0x52,
 };
 
+static const PQH_SIG_COMP_ID list_components[] = {
+    PQH_COMP_ML_DSA_87,
+    PQH_COMP_MAYO_5,
+};
+
 static const PQH_COMPOSITE_PARALLEL_RFC9955_PARAMS params = {
-    .has_classical = 0,
-    .mldsa = PQH_COMP_ML_DSA_87,
-    .pq = PQH_COMP_MAYO_5,
     .label = param_label,
     .label_len = 32,
     .prehash = PQH_HASH_SHA512,
+    .n = 2,
+    .components = list_components,
 };
 
-PQH_COMPOSITE_PARALLEL_RFC9955_CHECK(NONE, ML_DSA_87, MAYO_5);
+PQH_COMPOSITE_PARALLEL_RFC9955_CHECK(ML_DSA_87);
+PQH_COMPOSITE_PARALLEL_RFC9955_CHECK(MAYO_5);
 
 static PQH_STATUS keypair(uint8_t *pk, uint8_t *sk) {
     return pqh_composite_parallel_rfc9955_keypair(&params, pk, sk);
@@ -48,9 +53,9 @@ const PQH_SIG pqh_sig_template_composite_parallel_rfc9955_mldsa87_mayo_5_sha512_
     .spec = "pqhybrid",
     .spec_version = "v1",
     .standard = 0,
-    .length_public_key = PQH_COMPOSITE_PARALLEL_RFC9955_PK_LEN(NONE, ML_DSA_87, MAYO_5),
-    .length_secret_key = PQH_COMPOSITE_PARALLEL_RFC9955_SK_LEN(NONE, ML_DSA_87, MAYO_5),
-    .length_signature = PQH_COMPOSITE_PARALLEL_RFC9955_SIG_LEN(NONE, ML_DSA_87, MAYO_5),
+    .length_public_key = (PQH_COMPOSITE_PARALLEL_RFC9955_PK_PART(ML_DSA_87) + PQH_COMPOSITE_PARALLEL_RFC9955_PK_PART(MAYO_5)),
+    .length_secret_key = (PQH_COMPOSITE_PARALLEL_RFC9955_SK_PART(ML_DSA_87) + PQH_COMPOSITE_PARALLEL_RFC9955_SK_PART(MAYO_5)),
+    .length_signature = (PQH_COMPOSITE_PARALLEL_RFC9955_SIG_PART(ML_DSA_87) + PQH_COMPOSITE_PARALLEL_RFC9955_SIG_PART(MAYO_5)),
     .length_ctx_str_max = PQH_COMPOSITE_PARALLEL_RFC9955_CTX_STR_MAX,
     .keypair = keypair,
     .sign = sign,
