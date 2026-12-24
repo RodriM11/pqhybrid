@@ -259,10 +259,10 @@ typedef struct {
 } PARALLEL_EXPECTED;
 
 /* composite_parallel_rfc9955: every value is the components' values in order (ECDSA P-384, ML-DSA,
- * the round 3 signature); each component signature is preceded by a 4-byte length, and ML-DSA's
- * private key is expanded. Component sizes: FIPS 204; the round 3 submissions (liboqs 0.17.0);
- * SEC 1 and the longest DER ECDSA signature. The label is PQHSIG- and the name; PH is
- * SHA-512. */
+ * the round 3 signature, without the one an algorithm lacks); each component signature is preceded
+ * by a 4-byte length, and ML-DSA's private key is expanded. Component sizes: FIPS 204; the round 3
+ * submissions (liboqs 0.17.0); SEC 1 and the longest DER ECDSA signature. The label is PQHSIG- and
+ * the name; PH is SHA-512. */
 #define PARALLEL(name, pk_len, sk_len, sig_len, n, ...)                                            \
     { name, pk_len, sk_len, sig_len, n, __VA_ARGS__ }
 static const PARALLEL_EXPECTED expected_parallel[] = {
@@ -330,6 +330,38 @@ static const PARALLEL_EXPECTED expected_parallel[] = {
              {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_87, PQH_COMP_MQOM3_CAT5_GF2_SHORTER_CT}),
     PARALLEL("ECDSA-P384-MLDSA87-SDitH3-L5-gf2-short-SHA512-PAR", 2821, 5219, 19890, 3,
              {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_87, PQH_COMP_SDITH_L5_GF2_SHORT}),
+    PARALLEL("ECDSA-P384-MAYO-3-SHA512-PAR", 3083, 80, 793, 2,
+             {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_MAYO_3}),
+    PARALLEL("ECDSA-P384-SNOVA_III_K-SHA512-PAR", 1009, 144, 800, 2,
+             {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_SNOVA_III_K}),
+    PARALLEL("ECDSA-P384-OV-III-pkc-skc-SHA512-PAR", 189329, 80, 321, 2,
+             {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_OV_III_PKC_SKC}),
+    PARALLEL("ECDSA-P384-QRUOV-3q31L10-shake-SHA512-PAR", 34488, 80, 755, 2,
+             {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_QRUOV_3Q31L10_SHAKE}),
+    PARALLEL("ECDSA-P384-SQIsign-p500-27-SHA512-PAR", 226, 465, 418, 2,
+             {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_SQISIGN_P500_27}),
+    PARALLEL("ECDSA-P384-FAEST-EM-192S-SHA512-PAR", 145, 96, 7986, 2,
+             {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_FAEST_EM_192S}),
+    PARALLEL("ECDSA-P384-mqom3_cat3_gf2_shorter_ct-SHA512-PAR", 175, 156, 6044, 2,
+             {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_MQOM3_CAT3_GF2_SHORTER_CT}),
+    PARALLEL("ECDSA-P384-SDitH3-L3-gf2-short-SHA512-PAR", 195, 256, 8596, 2,
+             {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_SDITH_L3_GF2_SHORT}),
+    PARALLEL("ECDSA-P384-MAYO-5-SHA512-PAR", 5651, 88, 1076, 2,
+             {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_MAYO_5}),
+    PARALLEL("ECDSA-P384-SNOVA_V_K-SHA512-PAR", 1313, 144, 1008, 2,
+             {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_SNOVA_V_K}),
+    PARALLEL("ECDSA-P384-OV-V-pkc-skc-SHA512-PAR", 447089, 80, 387, 2,
+             {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_OV_V_PKC_SKC}),
+    PARALLEL("ECDSA-P384-QRUOV-5q31L10-shake-SHA512-PAR", 58613, 80, 919, 2,
+             {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_QRUOV_5Q31L10_SHAKE}),
+    PARALLEL("ECDSA-P384-SQIsign-p664-17-SHA512-PAR", 266, 597, 518, 2,
+             {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_SQISIGN_P664_17}),
+    PARALLEL("ECDSA-P384-FAEST-EM-256S-SHA512-PAR", 161, 112, 14666, 2,
+             {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_FAEST_EM_256S}),
+    PARALLEL("ECDSA-P384-mqom3_cat5_gf2_shorter_ct-SHA512-PAR", 201, 192, 10948, 2,
+             {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_MQOM3_CAT5_GF2_SHORTER_CT}),
+    PARALLEL("ECDSA-P384-SDitH3-L5-gf2-short-SHA512-PAR", 229, 323, 15259, 2,
+             {PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_SDITH_L5_GF2_SHORT}),
 };
 
 /* Prefix of composite_parallel_rfc9955's M' (docs/DESIGN.md, section 6.5). */

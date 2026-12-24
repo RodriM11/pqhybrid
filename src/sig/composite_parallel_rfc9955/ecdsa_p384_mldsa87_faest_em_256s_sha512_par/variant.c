@@ -16,6 +16,7 @@ static const uint8_t param_label[] = {
 static const PQH_COMPOSITE_PARALLEL_RFC9955_PARAMS params = {
     .has_classical = 1,
     .classical = PQH_COMP_ECDSA_P384_SHA384,
+    .has_mldsa = 1,
     .mldsa = PQH_COMP_ML_DSA_87,
     .pq = PQH_COMP_FAEST_EM_256S,
     .label = param_label,

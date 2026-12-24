@@ -13,6 +13,7 @@ static const uint8_t param_label[] = {
 
 static const PQH_COMPOSITE_PARALLEL_RFC9955_PARAMS params = {
     .has_classical = 0,
+    .has_mldsa = 1,
     .mldsa = PQH_COMP_ML_DSA_87,
     .pq = PQH_COMP_SNOVA_V_K,
     .label = param_label,
