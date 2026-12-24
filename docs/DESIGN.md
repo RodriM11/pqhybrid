@@ -214,7 +214,7 @@ pqhybrid/
 │       └── composite_parallel_rfc9955/                                       composite signatures in parallel (§6.5)
 │           ├── construction.def
 │           ├── composite_parallel_rfc9955.{h,c}
-│           └── mldsa65_mayo_3_sha512/  …  ecdsa_p384_mldsa87_sdith3_l5_gf2_short_sha512/   (32)
+│           └── mldsa65_mayo_3_sha512_par/  …  ecdsa_p384_mldsa87_sdith3_l5_gf2_short_sha512_par/   (32)
 ├── tests/                                                            see §15
 ├── scripts/
 │   ├── generate.py                                                   code generator (§12)
@@ -584,11 +584,11 @@ How it is used:
 
 RFC 10073 combines ML-DSA with one traditional signature. pqhybrid adds two constructions of its own, `composite_parallel_rfc9955` and `composite_nested_rfc9955` (named after RFC 9955, which describes both the parallel and the nested construction), that combine ML-DSA with a round 3 additional signature (§7.1), optionally with ECDSA P-384 as well. No specification defines them: every algorithm is defined in `algorithms.yml` (`standard = 0`), and every encoding is **pqhybrid-defined**. They follow the parallel and strong-nesting constructions of the hybrid-signature literature (RFC 9955, *Hybrid Signature Spectrums*; Bindel et al., eprint 2017/460, combiners C_∥ and C_str-nest; Bindel and Hale, eprint 2023/423), extended to three components in the usual way. `composite_parallel_rfc9955` is plan item 9 (§21.2); `composite_nested_rfc9955` is item 10 and comes with its own pull request.
 
-**What both share.** The construction is easiest to follow on one algorithm, ECDSA-P384-MLDSA65-MAYO-3-SHA512:
+**What both share.** The construction is easiest to follow on one algorithm, ECDSA-P384-MLDSA65-MAYO-3-SHA512-PAR:
 
 1. **Components and their order.** ECDSA P-384, then ML-DSA-65, then MAYO-3. The same order is used for the public key, the private key, the signature and the signing order. The rule is the one of the KEMs (§5.5.2, `rfc9954`): the EC component comes first when it is FIPS-approved, or when the PQ component is not approved either; otherwise the PQ component comes first. Ed25519 and ECDSA P-256/P-384 are approved (FIPS 186-5), so the EC component is always first; ML-DSA (FIPS 204) comes before the round 3 signature, which is not approved. An algorithm has two components (ML-DSA and a round 3 signature) or three (with the EC component).
 2. **Keys.** The public key is the components' public keys concatenated in that order; the private key is their private keys concatenated, ML-DSA in its expanded form (FIPS 204), as liboqs provides it. There are no length fields: every key length is fixed per component.
-3. **Message representative.** Each algorithm has a label, `PQHSIG-` followed by its name (here `PQHSIG-ECDSA-P384-MLDSA65-MAYO-3-SHA512`). The components sign
+3. **Message representative.** Each algorithm has a label, `PQHSIG-` followed by its name (here `PQHSIG-ECDSA-P384-MLDSA65-MAYO-3-SHA512-PAR`). The components sign
    M′ = Prefix ‖ Label ‖ len(ctx) ‖ ctx ‖ SHA-512(M),
    as in RFC 10073, §3.2, where Prefix is the construction's own 32-byte ASCII string, `pqhybrid-composite-parallel-sigs` or `pqhybrid-composite-strong-nested`, ctx the caller's context string (at most 255 bytes, since len(ctx) is one byte) and M the message. The prefixes differ from each other and from RFC 10073's `CompositeAlgorithmSignatures2025`, so an M′ of one construction is never an M′ of another; within a construction no label is the beginning of another (`PREFIX_FREE`, §12.2), so M′ also determines the algorithm.
 4. **Component contexts.** The label is also passed as the context string to every component that accepts one (`CTX_STR`). In v1 that is ML-DSA only: the round 3 signatures and the EC components take no context, and sign M′ with an empty one.
@@ -599,7 +599,7 @@ RFC 10073 combines ML-DSA with one traditional signature. pqhybrid adds two cons
 
 **`composite_parallel_rfc9955`.** Every component signs M′ independently (step 3), and the signature is the encoding of step 5. Example: σ₁ = ECDSA-P384(M′), σ₂ = ML-DSA-65(M′, ctx = Label), σ₃ = MAYO-3(M′). A forger must break every component, and an attacker who can forge only some components cannot strip the others: the label binds the algorithm into M′ (and into ML-DSA's context), so a component signature is not valid in another algorithm, nor with fewer components (RFC 9955, non-separability).
 
-**`composite_nested_rfc9955`** (plan item 10). Component i signs M′ followed by the signatures of the components before it, in their encoding: σ₁ = ECDSA-P384(M′), σ₂ = ML-DSA-65(M′ ‖ len₁ ‖ σ₁, ctx = Label), σ₃ = MAYO-3(M′ ‖ len₁ ‖ σ₁ ‖ len₂ ‖ σ₂). Each later component therefore also signs the earlier signatures (strong nesting), so none of them can be removed or replaced without breaking it. Its names end in `-NEST`.
+**`composite_nested_rfc9955`** (plan item 10). Component i signs M′ followed by the signatures of the components before it, in their encoding: σ₁ = ECDSA-P384(M′), σ₂ = ML-DSA-65(M′ ‖ len₁ ‖ σ₁, ctx = Label), σ₃ = MAYO-3(M′ ‖ len₁ ‖ σ₁ ‖ len₂ ‖ σ₂). Each later component therefore also signs the earlier signatures (strong nesting), so none of them can be removed or replaced without breaking it. Its names end in `-NEST` (see below).
 
 **Algorithms.** Categories 3 and 5 only; ML-DSA-65 at category 3, ML-DSA-87 at category 5, and ECDSA P-384 at both. Several round 3 schemes define more than one parameter set per category, so a name gives the exact parameter set pqhybrid uses (§7.1), as the component is named:
 
@@ -614,7 +614,7 @@ RFC 10073 combines ML-DSA with one traditional signature. pqhybrid adds two cons
 | MQOM | `mqom3_cat3_gf2_shorter_ct` | `mqom3_cat5_gf2_shorter_ct` |
 | SDitH | `SDitH3-L3-gf2-short` | `SDitH3-L5-gf2-short` |
 
-A name lists the components in order, then the prehash: `MLDSA65-MAYO-3-SHA512`, `ECDSA-P384-MLDSA87-SDitH3-L5-gf2-short-SHA512`.
+A name lists the components in order, then the prehash, then the construction: `-PAR` for `composite_parallel_rfc9955`, `-NEST` for `composite_nested_rfc9955`. For example, `MLDSA65-MAYO-3-SHA512-PAR` and `ECDSA-P384-MLDSA87-SDitH3-L5-gf2-short-SHA512-NEST`. The suffix keeps the names of the two constructions apart when they combine the same components, and says which construction an algorithm uses.
 
 | Construction | Combinations | Algorithms |
 |---|---|---|
@@ -1420,7 +1420,7 @@ CI fails if:
 | TLS ML-KEM/X448 (`tls_mlkem_x448_04`) | MLKEM1024X448, MLKEM768X448 |
 | TLS HQC-KEM (`tls_hqckem_03`) | HQCKEM192X25519, HQCKEM256X448, HQCKEM192MLKEM768, HQCKEM256MLKEM1024, HQCKEM192MLKEM768X25519, HQCKEM256MLKEM1024X448 (experimental) |
 | CFRG hybrid KEMs (`cfrg_hybrid_kems_12`) | `<PQ>-<group>-<UG\|CG>` for MLKEM768 and HQC3 with X25519 and P256, MLKEM1024 and HQC5 with X448 and P384: 16 pqhybrid-defined algorithms (the draft defines none) |
-| Composite signatures in parallel (`composite_parallel_rfc9955`, §6.5) | MLDSA65-<P3>-SHA512 and MLDSA87-<P5>-SHA512, without and with an ECDSA-P384- prefix, where <P3> and <P5> are the category 3 and 5 parameter sets of each round 3 signature in the table of §6.5 (MAYO, SNOVA, UOV, QR-UOV, SQIsign, FAEST, MQOM, SDitH): 32 pqhybrid-defined algorithms (with `PQH_PQ_BACKEND=liboqs`) |
+| Composite signatures in parallel (`composite_parallel_rfc9955`, §6.5) | MLDSA65-<P3>-SHA512-PAR and MLDSA87-<P5>-SHA512-PAR, without and with an ECDSA-P384- prefix, where <P3> and <P5> are the category 3 and 5 parameter sets of each round 3 signature in the table of §6.5 (MAYO, SNOVA, UOV, QR-UOV, SQIsign, FAEST, MQOM, SDitH): 32 pqhybrid-defined algorithms (with `PQH_PQ_BACKEND=liboqs`) |
 | RFC 9954 combinations (`rfc9954`) | X25519NTRUHPS2048677, SecP256r1NTRUHPS2048677, X25519FrodoKEM976AES, SecP256r1FrodoKEM976AES, X448NTRUHPS4096821, SecP384r1NTRUHPS4096821, X448FrodoKEM1344AES, SecP384r1FrodoKEM1344AES; MLKEM768NTRUHPS2048677, MLKEM768FrodoKEM976AES, MLKEM1024NTRUHPS4096821, MLKEM1024FrodoKEM1344AES; SecP256r1MLKEM768NTRUHPS2048677, SecP256r1MLKEM768FrodoKEM976AES, SecP384r1MLKEM1024NTRUHPS4096821, SecP384r1MLKEM1024FrodoKEM1344AES: 16 pqhybrid-defined algorithms (components outside NIST's standards; no code points) |
 
 Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix) of the latest version of each spec at implementation time. All algorithms listed in `algorithms.yml` are enabled by default.
