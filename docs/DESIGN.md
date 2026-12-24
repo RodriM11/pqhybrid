@@ -592,7 +592,7 @@ RFC 10073 combines ML-DSA with one traditional signature. pqhybrid adds two cons
 3. **Message representative.** Each algorithm has a label, `PQHSIG-` followed by its name (here `PQHSIG-ECDSA-P384-MLDSA65-MAYO-3-SHA512-PAR`). The components sign
    M′ = Prefix ‖ Label ‖ len(ctx) ‖ ctx ‖ SHA-512(M),
    as in RFC 10073, §3.2, where Prefix is the construction's own 32-byte ASCII string, `pqhybrid-composite-parallel-sigs` or `pqhybrid-composite-strong-nested`, ctx the caller's context string (at most 255 bytes, since len(ctx) is one byte) and M the message. The prefixes differ from each other and from RFC 10073's `CompositeAlgorithmSignatures2025`, so an M′ of one construction is never an M′ of another; within a construction no label is the beginning of another (`PREFIX_FREE`, §12.2), so M′ also determines the algorithm.
-4. **Component contexts.** The label is also passed as the context string to every component that accepts one (`CTX_STR`), and the others sign M′ with an empty context. Of the v1 components, ML-DSA and SLH-DSA accept one; the round 3 signatures and the EC components do not. An algorithm without such a component (for instance ECDSA P-384 with a round 3 signature) still keeps the algorithms apart through M′, which contains the label and which every component signs.
+4. **Component contexts.** The label is also passed as the context string to every component that accepts one (`CTX_STR`), and the others sign M′ with an empty context. Of the v1 components, ML-DSA and SLH-DSA accept one; the round 3 signatures and the EC components do not. An algorithm without such a component (ECDSA P-384 with a round 3 signature) still keeps the algorithms apart through M′, which contains the label and which every component signs.
 5. **Signature encoding.** Every component signature is preceded by its length, 4 bytes big-endian:
    signature = len₁ ‖ σ₁ ‖ … ‖ lenₙ ‖ σₙ.
    The lengths cost 4 bytes per component. They make the signature parse unambiguously whatever the components' lengths and order: without them, only one variable-length component could be allowed, and only in the last position (§7.3.1).
@@ -619,7 +619,7 @@ A name lists the components in order, then the prehash, then the construction: `
 
 | Construction | Combinations | Algorithms |
 |---|---|---|
-| `composite_parallel_rfc9955` | ML-DSA + each round 3 signature; ECDSA P-384 + ML-DSA + each round 3 signature | 32 |
+| `composite_parallel_rfc9955` | ML-DSA + each round 3 signature; ECDSA P-384 + each round 3 signature; ECDSA P-384 + ML-DSA + each round 3 signature | 48 |
 | `composite_nested_rfc9955` | ECDSA P-384 + ML-DSA; ML-DSA + each round 3 signature; ECDSA P-384 + ML-DSA + each round 3 signature | 34 |
 
 ECDSA with ML-DSA in parallel is not shipped: it is RFC 10073's design, which pqhybrid ships under that spec. The round 3 signatures are implemented through liboqs only (§7.4), so these algorithms are available with `PQH_PQ_BACKEND=liboqs`.
@@ -1424,7 +1424,7 @@ CI fails if:
 | TLS ML-KEM/X448 (`tls_mlkem_x448_04`) | MLKEM1024X448, MLKEM768X448 |
 | TLS HQC-KEM (`tls_hqckem_03`) | HQCKEM192X25519, HQCKEM256X448, HQCKEM192MLKEM768, HQCKEM256MLKEM1024, HQCKEM192MLKEM768X25519, HQCKEM256MLKEM1024X448 (experimental) |
 | CFRG hybrid KEMs (`cfrg_hybrid_kems_12`) | `<PQ>-<group>-<UG\|CG>` for MLKEM768 and HQC3 with X25519 and P256, MLKEM1024 and HQC5 with X448 and P384: 16 pqhybrid-defined algorithms (the draft defines none) |
-| Composite signatures in parallel (`composite_parallel_rfc9955`, §6.5) | MLDSA65-<P3>-SHA512-PAR and MLDSA87-<P5>-SHA512-PAR, without and with an ECDSA-P384- prefix, where <P3> and <P5> are the category 3 and 5 parameter sets of each round 3 signature in the table of §6.5 (MAYO, SNOVA, UOV, QR-UOV, SQIsign, FAEST, MQOM, SDitH): 32 pqhybrid-defined algorithms (with `PQH_PQ_BACKEND=liboqs`) |
+| Composite signatures in parallel (`composite_parallel_rfc9955`, §6.5) | MLDSA65-<P3>-SHA512-PAR and MLDSA87-<P5>-SHA512-PAR, without and with an ECDSA-P384- prefix, and ECDSA-P384-<P3>-SHA512-PAR and ECDSA-P384-<P5>-SHA512-PAR, where <P3> and <P5> are the category 3 and 5 parameter sets of each round 3 signature in the table of §6.5 (MAYO, SNOVA, UOV, QR-UOV, SQIsign, FAEST, MQOM, SDitH): 48 pqhybrid-defined algorithms (with `PQH_PQ_BACKEND=liboqs`) |
 | RFC 9954 combinations (`rfc9954`) | X25519NTRUHPS2048677, SecP256r1NTRUHPS2048677, X25519FrodoKEM976AES, SecP256r1FrodoKEM976AES, X448NTRUHPS4096821, SecP384r1NTRUHPS4096821, X448FrodoKEM1344AES, SecP384r1FrodoKEM1344AES; MLKEM768NTRUHPS2048677, MLKEM768FrodoKEM976AES, MLKEM1024NTRUHPS4096821, MLKEM1024FrodoKEM1344AES; SecP256r1MLKEM768NTRUHPS2048677, SecP256r1MLKEM768FrodoKEM976AES, SecP384r1MLKEM1024NTRUHPS4096821, SecP384r1MLKEM1024FrodoKEM1344AES: 16 pqhybrid-defined algorithms (components outside NIST's standards; no code points) |
 
 Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix) of the latest version of each spec at implementation time. All algorithms listed in `algorithms.yml` are enabled by default.
@@ -1439,7 +1439,7 @@ Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix
 6. CFRG hybrid KEMs (draft-irtf-cfrg-hybrid-kems-12, UG and CG frameworks), with the generator's `CHOICE` parameters, `SUFFIX_FREE` labels and parameter-implied flags, and the `C2PRI` component flag.
 7. RFC 9954 combinations of PQ KEMs outside NIST's standards (NTRU-HPS, FrodoKEM-AES) with EC groups, with ML-KEM, and with both, with the NTRU-HPS and FrodoKEM components and their NIST KAT vectors.
 8. The round 3 candidates of NIST's additional signatures as liboqs components (MAYO, SNOVA, UOV, QR-UOV, SQIsign, FAEST, MQOM, SDitH at categories 3 and 5), with their known answers.
-9. Composite signatures in parallel (pqhybrid-defined, §6.5): PQ-PQ (ML-DSA with each round 3 signature) and EC-PQ-PQ, at categories 3 and 5; the design of both composite constructions, the shared message representative, length-prefixed signatures (`LENGTH_PREFIXED`), prefix-free labels, and components as a list in the definition's order (`PQH_SLOT_LIST`).
+9. Composite signatures in parallel (pqhybrid-defined, §6.5): PQ-PQ (ML-DSA with each round 3 signature), EC-PQ (ECDSA P-384 with each round 3 signature) and EC-PQ-PQ, at categories 3 and 5; the design of both composite constructions, the shared message representative, length-prefixed signatures (`LENGTH_PREFIXED`), prefix-free labels, and components as a list in the definition's order (`PQH_SLOT_LIST`).
 10. Composite signatures with strong nesting (pqhybrid-defined, §6.5): EC-PQ (ML-DSA), PQ-PQ and EC-PQ-PQ, at categories 3 and 5.
 11. Benchmarks and user documentation.
 
