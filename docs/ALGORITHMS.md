@@ -63,6 +63,38 @@ Hybrid algorithms shipped by pqhybrid 0.1.0. Sizes are in bytes. The PQ backend 
 
 | Algorithm | Construction | Specification | Standard | Public key | Secret key | Signature (max) | Context string (max) | PQ backend |
 |---|---|---|---|---|---|---|---|---|
+| MLDSA65-MAYO3-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 4938 | 4064 | 3998 | 255 | liboqs |
+| MLDSA65-SNOVA3-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2864 | 4128 | 4005 | 255 | liboqs |
+| MLDSA65-UOV3-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 191184 | 4064 | 3526 | 255 | liboqs |
+| MLDSA65-QRUOV3-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 36343 | 4064 | 3960 | 255 | liboqs |
+| MLDSA65-SQIsign3-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2081 | 4449 | 3623 | 255 | liboqs |
+| MLDSA65-FAEST3-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2000 | 4080 | 11191 | 255 | liboqs |
+| MLDSA65-MQOM3-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2030 | 4140 | 9249 | 255 | liboqs |
+| MLDSA65-SDitH3-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2050 | 4240 | 11801 | 255 | liboqs |
+| MLDSA87-MAYO5-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 8146 | 4936 | 5599 | 255 | liboqs |
+| MLDSA87-SNOVA5-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 3808 | 4992 | 5531 | 255 | liboqs |
+| MLDSA87-UOV5-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 449584 | 4928 | 4910 | 255 | liboqs |
+| MLDSA87-QRUOV5-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 61108 | 4928 | 5442 | 255 | liboqs |
+| MLDSA87-SQIsign5-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2761 | 5445 | 5041 | 255 | liboqs |
+| MLDSA87-FAEST5-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2656 | 4960 | 19189 | 255 | liboqs |
+| MLDSA87-MQOM5-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2696 | 5040 | 15471 | 255 | liboqs |
+| MLDSA87-SDitH5-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2724 | 5171 | 19782 | 255 | liboqs |
+| ECDSA-P384-MLDSA65-MAYO3-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 5035 | 4112 | 4106 | 255 | liboqs |
+| ECDSA-P384-MLDSA65-SNOVA3-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2961 | 4176 | 4113 | 255 | liboqs |
+| ECDSA-P384-MLDSA65-UOV3-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 191281 | 4112 | 3634 | 255 | liboqs |
+| ECDSA-P384-MLDSA65-QRUOV3-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 36440 | 4112 | 4068 | 255 | liboqs |
+| ECDSA-P384-MLDSA65-SQIsign3-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2178 | 4497 | 3731 | 255 | liboqs |
+| ECDSA-P384-MLDSA65-FAEST3-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2097 | 4128 | 11299 | 255 | liboqs |
+| ECDSA-P384-MLDSA65-MQOM3-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2127 | 4188 | 9357 | 255 | liboqs |
+| ECDSA-P384-MLDSA65-SDitH3-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2147 | 4288 | 11909 | 255 | liboqs |
+| ECDSA-P384-MLDSA87-MAYO5-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 8243 | 4984 | 5707 | 255 | liboqs |
+| ECDSA-P384-MLDSA87-SNOVA5-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 3905 | 5040 | 5639 | 255 | liboqs |
+| ECDSA-P384-MLDSA87-UOV5-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 449681 | 4976 | 5018 | 255 | liboqs |
+| ECDSA-P384-MLDSA87-QRUOV5-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 61205 | 4976 | 5550 | 255 | liboqs |
+| ECDSA-P384-MLDSA87-SQIsign5-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2858 | 5493 | 5149 | 255 | liboqs |
+| ECDSA-P384-MLDSA87-FAEST5-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2753 | 5008 | 19297 | 255 | liboqs |
+| ECDSA-P384-MLDSA87-MQOM5-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2793 | 5088 | 15579 | 255 | liboqs |
+| ECDSA-P384-MLDSA87-SDitH5-SHA512 | [composite_parallel](constructions/sig/composite_parallel.md) | pqhybrid (1) | no | 2821 | 5219 | 19890 | 255 | liboqs |
 | MLDSA44-Ed25519-SHA512 | [rfc10073](constructions/sig/rfc10073.md) | RFC 10073 (RFC) | yes | 1344 | 64 | 2484 | 255 | openssl |
 | MLDSA44-ECDSA-P256-SHA256 | [rfc10073](constructions/sig/rfc10073.md) | RFC 10073 (RFC) | yes | 1377 | 83 | 2492 | 255 | openssl |
 | MLDSA65-ECDSA-P256-SHA512 | [rfc10073](constructions/sig/rfc10073.md) | RFC 10073 (RFC) | yes | 2017 | 83 | 3381 | 255 | openssl |
