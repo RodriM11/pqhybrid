@@ -697,24 +697,25 @@ PQH_PARAM(label, BYTES, PREFIX_FREE)
         self.assertIn("set(PQH_ALG_REQUIRED_FLAGS_KEM_test_choice_choice_b_exp_uni_CL_X "
                       "PK_FROM_SK)", cm)
 
-    def test_wire_order(self):
-        """With WIRE_ORDER, a definition's components keep the order it lists them in, and a spec
-        algorithm's follow the slots; both become the variant's n and wire."""
+    def test_list_kem(self):
+        """A KEM construction can be a PQH_SLOT_LIST too: the definition's order becomes the
+        variant's list, and its sizes are summed per component."""
         t = self.tree("""
             kem:
-              test_concat:
-                - CONCAT-A-B-X
-                - name: WIRE-X-B-A
+              test_list_kem:
+                - name: LIST-X-B-A
                   components: [CL_X, PQ_B, PQ_A]
         """)
-        t.write("src/kem/test_concat/construction.def", CONCAT_CONSTRUCTION.replace(
-            "RAW_SHARED_SECRET)", "RAW_SHARED_SECRET | DEFINITIONS_ALLOWED | WIRE_ORDER)"))
+        t.write("src/kem/test_list_kem/construction.def", """
+PQH_CONSTRUCTION(test_list_kem, KEM, "list-spec", "1", RAW_SHARED_SECRET | DEFINITIONS_ALLOWED)
+PQH_SLOT_LIST(components, KEM, ANY, ANY, 0, 2, PQ)
+""")
         self.assertEqual(t.run(), 0)
-        v = t.read("src/kem/test_concat/wire_x_b_a/variant.c")
-        self.assertIn("    .n = 3,\n    .wire = {PQH_COMP_CL_X, PQH_COMP_PQ_B, PQH_COMP_PQ_A},", v)
-        self.assertIn(".a = PQH_COMP_PQ_A,", v)
-        v = t.read("src/kem/test_concat/concat_a_b_x/variant.c")
-        self.assertIn(".wire = {PQH_COMP_PQ_A, PQH_COMP_PQ_B, PQH_COMP_CL_X},", v)
+        v = t.read("src/kem/test_list_kem/list_x_b_a/variant.c")
+        self.assertIn("static const PQH_KEM_COMP_ID list_components[] = {\n    PQH_COMP_CL_X,\n"
+                      "    PQH_COMP_PQ_B,\n    PQH_COMP_PQ_A,\n};", v)
+        self.assertIn(".length_ciphertext = (PQH_TEST_LIST_KEM_CT_PART(CL_X) + "
+                      "PQH_TEST_LIST_KEM_CT_PART(PQ_B) + PQH_TEST_LIST_KEM_CT_PART(PQ_A)),", v)
 
     # A signature construction with a list of components instead of slots.
     LIST_CONSTRUCTION = """
