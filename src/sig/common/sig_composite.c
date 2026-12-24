@@ -42,9 +42,19 @@ void pqh_sig_composite_put_len(uint8_t *out, size_t len) {
     out[3] = (uint8_t)len;
 }
 
-/* Splitting (header). The signature is public: the checks may return early. */
-PQH_STATUS pqh_sig_composite_split(const PQH_SIG_COMP_ID *comp, size_t n, const uint8_t *sig,
-                                   size_t sig_len, const uint8_t **part, size_t *part_len) {
+/**
+ * Reads a length field.
+ *
+ * @param in PQH_SIG_COMPOSITE_LEN_BYTES bytes, big-endian
+ * @return The length.
+ */
+static size_t get_len(const uint8_t *in) {
+    return ((size_t)in[0] << 24) | ((size_t)in[1] << 16) | ((size_t)in[2] << 8) | (size_t)in[3];
+}
+
+/* Checking (header). The signature is public: the checks may return early. */
+PQH_STATUS pqh_sig_composite_check(const PQH_SIG_COMP_ID *comp, size_t n, const uint8_t *sig,
+                                   size_t sig_len) {
     size_t at = 0;
 
     for (size_t i = 0; i < n; i++) {
@@ -55,15 +65,12 @@ PQH_STATUS pqh_sig_composite_split(const PQH_SIG_COMP_ID *comp, size_t n, const 
             pqh_log_debug("sig/composite", "signature %zu: no room for its length", i + 1);
             return PQH_ERR_VERIFY;
         }
-        len = ((size_t)sig[at] << 24) | ((size_t)sig[at + 1] << 16) | ((size_t)sig[at + 2] << 8) |
-              (size_t)sig[at + 3];
+        len = get_len(sig + at);
         at += PQH_SIG_COMPOSITE_LEN_BYTES;
         if (len < meta->sig_min_len || len > meta->sig_max_len || len > sig_len - at) {
             pqh_log_debug("sig/composite", "signature %zu: length %zu out of range", i + 1, len);
             return PQH_ERR_VERIFY;
         }
-        part[i] = sig + at;
-        part_len[i] = len;
         at += len;
     }
     if (at != sig_len) {
@@ -71,4 +78,12 @@ PQH_STATUS pqh_sig_composite_split(const PQH_SIG_COMP_ID *comp, size_t n, const 
         return PQH_ERR_VERIFY;
     }
     return PQH_SUCCESS;
+}
+
+/* Next part (header). */
+void pqh_sig_composite_next(const uint8_t *sig, size_t *at, const uint8_t **part,
+                            size_t *part_len) {
+    *part_len = get_len(sig + *at);
+    *part = sig + *at + PQH_SIG_COMPOSITE_LEN_BYTES;
+    *at += PQH_SIG_COMPOSITE_LEN_BYTES + *part_len;
 }

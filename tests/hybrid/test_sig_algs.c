@@ -253,9 +253,9 @@ static void check_description(const EXPECTED *e) {
 /* Expected properties of a composite_parallel_rfc9955 algorithm. */
 typedef struct {
     const char *name;
-    size_t pk_len, sk_len, sig_len; /* signature: longest */
-    size_t n;                       /* number of components */
-    PQH_SIG_COMP_ID comp[3];        /* components in order */
+    size_t pk_len, sk_len, sig_len;             /* signature: longest */
+    size_t n;                                   /* number of components */
+    PQH_SIG_COMP_ID comp[PQH_LAYOUT_MAX_PARTS]; /* components in order */
 } PARALLEL_EXPECTED;
 
 /* composite_parallel_rfc9955: every value is the components' values in order (ECDSA P-384, ML-DSA,
@@ -455,7 +455,7 @@ static int parallel_split(const PARALLEL_EXPECTED *e, const uint8_t *s, size_t s
 static void parallel_structure(const PARALLEL_EXPECTED *e, const uint8_t *s, size_t s_len,
                                const uint8_t *c, size_t clen) {
     char label[256];
-    size_t n = parallel_message(e, c, clen, label), at[4], o_pk = 0;
+    size_t n = parallel_message(e, c, clen, label), at[PQH_LAYOUT_MAX_PARTS + 1], o_pk = 0;
 
     CHECK(parallel_split(e, s, s_len, at));
     for (size_t i = 0; i < e->n; i++) {
@@ -495,7 +495,7 @@ static void parallel_structure(const PARALLEL_EXPECTED *e, const uint8_t *s, siz
  * @return The length of the result.
  */
 static size_t parallel_replace(const PARALLEL_EXPECTED *e, size_t len, size_t len2, size_t i) {
-    size_t at[4], at2[4], o = 0;
+    size_t at[PQH_LAYOUT_MAX_PARTS + 1], at2[PQH_LAYOUT_MAX_PARTS + 1], o = 0;
 
     CHECK(parallel_split(e, sig, len, at) && parallel_split(e, sig2, len2, at2));
     for (size_t j = 0; j < e->n; j++) {
@@ -519,7 +519,7 @@ static size_t parallel_replace(const PARALLEL_EXPECTED *e, size_t len, size_t le
  * @param len length of the signature in sig, made over msg with no context
  */
 static void parallel_rejections(const PQH_SIG *s, const PARALLEL_EXPECTED *e, size_t len) {
-    size_t at[4], len2 = 0;
+    size_t at[PQH_LAYOUT_MAX_PARTS + 1], len2 = 0;
 
     CHECK(parallel_split(e, sig, len, at));
     CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN - 1, sig, len, NULL, 0, pk), PQH_ERR_VERIFY);

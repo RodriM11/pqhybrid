@@ -32,9 +32,6 @@
 /* Length of each length field of a length-prefixed signature. */
 #define PQH_SIG_COMPOSITE_LEN_BYTES 4
 
-/* Largest number of components of a length-prefixed signature. */
-#define PQH_SIG_COMPOSITE_MAX 3
-
 /**
  * Builds the message representative M' = Prefix || Label || len(ctx) || ctx || PH(M).
  *
@@ -65,20 +62,30 @@ PQH_INTERNAL PQH_STATUS pqh_sig_composite_message(uint8_t *mp, size_t *mp_len,
 PQH_INTERNAL void pqh_sig_composite_put_len(uint8_t *out, size_t len);
 
 /**
- * Splits a length-prefixed signature into its component signatures. Strict: each length field
- * must fit in what remains and lie within its component's signature lengths, and nothing may
- * follow the last component signature.
+ * Checks that a signature is a length-prefixed sequence of component signatures: each length
+ * field fits in what remains, each length lies within its component's signature lengths, and
+ * nothing follows the last component signature. Strict; nothing is stored, so any number of
+ * components is checked. Then pqh_sig_composite_next() walks the parts.
  *
  * @param comp the components, in wire order
- * @param n number of components, 1 to PQH_SIG_COMPOSITE_MAX
+ * @param n number of components
  * @param sig the signature
  * @param sig_len its length
- * @param[out] part where each component signature starts in sig (n entries)
- * @param[out] part_len each component signature's length (n entries)
  * @return PQH_SUCCESS, or PQH_ERR_VERIFY for a signature that is not so encoded.
  */
-PQH_INTERNAL PQH_STATUS pqh_sig_composite_split(const PQH_SIG_COMP_ID *comp, size_t n,
-                                                const uint8_t *sig, size_t sig_len,
-                                                const uint8_t **part, size_t *part_len);
+PQH_INTERNAL PQH_STATUS pqh_sig_composite_check(const PQH_SIG_COMP_ID *comp, size_t n,
+                                                const uint8_t *sig, size_t sig_len);
+
+/**
+ * Reads the next part of a signature that pqh_sig_composite_check() accepted: the length field
+ * at *at, and the component signature after it.
+ *
+ * @param sig the signature
+ * @param[in,out] at where the part's length field starts; on return, where the next starts
+ * @param[out] part the component signature
+ * @param[out] part_len its length
+ */
+PQH_INTERNAL void pqh_sig_composite_next(const uint8_t *sig, size_t *at, const uint8_t **part,
+                                         size_t *part_len);
 
 #endif /* PQH_SIG_COMPOSITE_H */
