@@ -36,8 +36,8 @@ FLAGS = ("SEED_KEYGEN", "PK_FROM_SK", "CTX_STR", "VARLEN_SIG", "C2PRI", "ENCAPS_
 # implements: backends do not declare them, and CMake does not require them from a backend.
 PROPERTY_FLAGS = ("VARLEN_SIG", "C2PRI")
 PARAM_TYPES = ("BYTES", "HASH", "CHOICE")
-BYTES_ATTRIBUTES = ("UNIQUE", "SUFFIX_FREE")
-CONSTRUCTION_FLAGS = ("DEFINITIONS_ALLOWED", "RAW_SHARED_SECRET", "WIRE_ORDER")
+BYTES_ATTRIBUTES = ("UNIQUE", "SUFFIX_FREE", "PREFIX_FREE")
+CONSTRUCTION_FLAGS = ("DEFINITIONS_ALLOWED", "RAW_SHARED_SECRET", "WIRE_ORDER", "LENGTH_PREFIXED")
 # Values of HASH parameters: the PQH_HASH_ID enumerators of src/common/symmetric/symmetric.h.
 HASH_IDS = ("SHA256", "SHA384", "SHA512", "SHA3_256", "SHA3_384", "SHA3_512")
 # Symmetric primitives a backend can declare with PQH_BACKEND_SYMMETRIC (docs/DESIGN.md, 8).
@@ -241,17 +241,18 @@ def _hash_id(value, where):
 def _parse_param(args, where):
     """Parses the arguments of a PQH_PARAM macro.
 
-    PQH_PARAM(name, BYTES[, UNIQUE|SUFFIX_FREE]): a byte string; UNIQUE values differ across the
-    construction's algorithms, SUFFIX_FREE values (which are also unique) are none a suffix of
-    another. PQH_PARAM(name, HASH): a hash identifier. PQH_PARAM(name, CHOICE, A|B|...): one of
-    the listed values.
+    PQH_PARAM(name, BYTES[, UNIQUE|SUFFIX_FREE|PREFIX_FREE]): a byte string; UNIQUE values differ
+    across the construction's algorithms, SUFFIX_FREE (PREFIX_FREE) values, which are also unique,
+    are none a suffix (prefix) of another. PQH_PARAM(name, HASH): a hash identifier.
+    PQH_PARAM(name, CHOICE, A|B|...): one of the listed values.
 
     Args:
         args: the macro's arguments.
         where: location (file:line) used in error messages.
 
     Returns:
-        The parameter: name, type, unique, suffix_free and choices (CHOICE only, else []).
+        The parameter: name, type, unique, suffix_free, prefix_free and choices (CHOICE only,
+        else []).
     """
     if len(args) not in (2, 3):
         raise GenError(f"{where}: PQH_PARAM takes 2 or 3 arguments")
@@ -259,13 +260,15 @@ def _parse_param(args, where):
     if ptype not in PARAM_TYPES:
         raise GenError(f"{where}: parameter type must be one of {PARAM_TYPES}")
     extra = [v.strip() for v in args[2].split("|")] if len(args) == 3 else []
-    p = {"name": name, "type": ptype, "unique": False, "suffix_free": False, "choices": []}
+    p = {"name": name, "type": ptype, "unique": False, "suffix_free": False, "prefix_free": False,
+         "choices": []}
     if ptype == "BYTES":
         for a in extra:
             if a not in BYTES_ATTRIBUTES:
                 raise GenError(f"{where}: BYTES attributes are {list(BYTES_ATTRIBUTES)}")
         p["suffix_free"] = "SUFFIX_FREE" in extra
-        p["unique"] = "UNIQUE" in extra or p["suffix_free"]
+        p["prefix_free"] = "PREFIX_FREE" in extra
+        p["unique"] = "UNIQUE" in extra or p["suffix_free"] or p["prefix_free"]
     elif ptype == "HASH":
         if extra:
             raise GenError(f"{where}: a HASH parameter takes no third argument")
@@ -442,6 +445,8 @@ def _parse_construction(path, folder, ctype):
                     raise GenError(f"{where}: unknown construction flag '{f}'")
             if "RAW_SHARED_SECRET" in flags and ctype != "KEM":
                 raise GenError(f"{where}: RAW_SHARED_SECRET applies to KEM constructions only")
+            if "LENGTH_PREFIXED" in flags and ctype != "SIG":
+                raise GenError(f"{where}: LENGTH_PREFIXED applies to signature constructions only")
             c = {"name": folder, "type": ctype, "spec": _cstring(args[2], where).decode(),
                  "spec_version": _cstring(args[3], where).decode(), "flags": flags}
         elif macro == "PQH_SLOT":
@@ -649,8 +654,7 @@ def _assign_slots(c, comp_ids, comps, where):
 
 def _check_slots(c, assign, params, comps, where):
     """Checks a slot assignment against the construction: required slots filled, type, role,
-    family and flags of each component (including flags implied by parameter values), and at
-    most one VARLEN_SIG component.
+    family and flags of each component (including flags implied by parameter values).
 
     Args:
         c: the construction.
@@ -679,9 +683,31 @@ def _check_slots(c, assign, params, comps, where):
         if missing:
             raise GenError(f"{where}: slot '{s['name']}' requires {sorted(missing)}, "
                            f"which '{cid}' does not have")
-    varlen = [cid for cid in assign.values() if "VARLEN_SIG" in comps[cid]["flags"]]
+
+
+def _check_varlen(alg, comps, where):
+    """Checks the variable-length signature components of an algorithm. Without LENGTH_PREFIXED,
+    the construction concatenates the component signatures without their lengths, so the only
+    length it can recover is the remainder: at most one VARLEN_SIG component, last in the wire
+    order (the order of the definition with WIRE_ORDER, else the slot order). A LENGTH_PREFIXED
+    construction delimits every component signature, and allows any number in any position.
+
+    Args:
+        alg: the algorithm, with its construction, slot assignment and wire order.
+        comps: the component catalogue.
+        where: location (file:line or entry) used in error messages.
+    """
+    c = alg["construction"]
+    if c["type"] != "SIG" or "LENGTH_PREFIXED" in c["flags"]:
+        return
+    order = alg["wire"] if "WIRE_ORDER" in c["flags"] else \
+        [alg["slots"][s["name"]] for s in c["slots"] if s["name"] in alg["slots"]]
+    varlen = [cid for cid in order if "VARLEN_SIG" in comps[cid]["flags"]]
     if len(varlen) > 1:
         raise GenError(f"{where}: at most one VARLEN_SIG component per algorithm")
+    if varlen and order[-1] != varlen[0]:
+        raise GenError(f"{where}: the VARLEN_SIG component '{varlen[0]}' must be last in the "
+                       f"wire order")
 
 
 def load_algorithms(root, comps, constructions):
@@ -739,13 +765,13 @@ def load_algorithms(root, comps, constructions):
                 if s["params"][p["name"]] == alg["params"][p["name"]]:
                     raise GenError(f"{path}: '{alg['name']}' reuses the {p['name']} of spec "
                                    f"algorithm '{sname}'")
-    _check_suffix_free(path, algs, constructions)
+    _check_affix_free(path, algs, constructions)
     return algs
 
 
-def _check_suffix_free(path, algs, constructions):
-    """Checks SUFFIX_FREE parameters: within each construction, no value (of a spec algorithm or
-    of a listed algorithm) is a suffix of another.
+def _check_affix_free(path, algs, constructions):
+    """Checks SUFFIX_FREE and PREFIX_FREE parameters: within each construction, no value (of a
+    spec algorithm or of a listed algorithm) is a suffix, or a prefix, of another.
 
     Args:
         path: algorithms.yml, for error messages.
@@ -754,16 +780,21 @@ def _check_suffix_free(path, algs, constructions):
     """
     for c in constructions.values():
         for p in c["params"]:
-            if not p["suffix_free"]:
+            rules = [(kind, test) for kind, flag, test in (
+                ("suffix", "suffix_free", bytes.endswith),
+                ("prefix", "prefix_free", bytes.startswith)) if p[flag]]
+            if not rules:
                 continue
             values = {n: s["params"][p["name"]] for n, s in c["spec_algs"].items()}
             values.update({a["name"]: a["params"][p["name"]] for a in algs
                            if a["construction"] is c})
-            for n1, v1 in values.items():
-                for n2, v2 in values.items():
-                    if n1 != n2 and v2.endswith(v1):
-                        raise GenError(f"{path}: the {p['name']} of '{n1}' is a suffix of that "
-                                       f"of '{n2}'; {c['name']} requires suffix-free values")
+            for kind, test in rules:
+                for n1, v1 in values.items():
+                    for n2, v2 in values.items():
+                        if n1 != n2 and test(v2, v1):
+                            raise GenError(f"{path}: the {p['name']} of '{n1}' is a {kind} of "
+                                           f"that of '{n2}'; {c['name']} requires {kind}-free "
+                                           f"values")
 
 
 def _load_entry(c, entry, comps, where):
@@ -787,9 +818,11 @@ def _load_entry(c, entry, comps, where):
             raise GenError(f"{where}: '{entry}' is not in the spec table of '{c['name']}'")
         assign = {k: v for k, v in spec["slots"].items() if v != "NONE"}
         _check_slots(c, assign, spec["params"], comps, spec["where"])
-        return {"name": entry, "construction": c, "slots": assign, "params": spec["params"],
-                "standard": True,
-                "wire": [assign[s["name"]] for s in c["slots"] if s["name"] in assign]}
+        alg = {"name": entry, "construction": c, "slots": assign, "params": spec["params"],
+               "standard": True,
+               "wire": [assign[s["name"]] for s in c["slots"] if s["name"] in assign]}
+        _check_varlen(alg, comps, spec["where"])
+        return alg
     if not isinstance(entry, dict):
         raise GenError(f"{where}: entries are algorithm names or definitions")
     if "DEFINITIONS_ALLOWED" not in c["flags"]:
@@ -820,8 +853,10 @@ def _load_entry(c, entry, comps, where):
                 raise GenError(f"{where}: {p['name']} must be a {p['type']} identifier")
             params[p["name"]] = _identifier_value(p, v, f"{where}: {p['name']}")
     _check_slots(c, assign, params, comps, where)
-    return {"name": name, "construction": c, "slots": assign, "params": params,
-            "standard": False, "wire": list(comp_ids)}
+    alg = {"name": name, "construction": c, "slots": assign, "params": params,
+           "standard": False, "wire": list(comp_ids)}
+    _check_varlen(alg, comps, where)
+    return alg
 
 
 # --------------------------------------------------------------------------------------------
