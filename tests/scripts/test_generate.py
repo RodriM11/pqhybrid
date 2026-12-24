@@ -716,6 +716,64 @@ PQH_PARAM(label, BYTES, PREFIX_FREE)
         v = t.read("src/kem/test_concat/concat_a_b_x/variant.c")
         self.assertIn(".wire = {PQH_COMP_PQ_A, PQH_COMP_PQ_B, PQH_COMP_CL_X},", v)
 
+    # A signature construction with a list of components instead of slots.
+    LIST_CONSTRUCTION = """
+PQH_CONSTRUCTION(test_list, SIG, "list-spec", "1", DEFINITIONS_ALLOWED | LENGTH_PREFIXED)
+PQH_SLOT_LIST(components, SIG, ANY, ANY, 0, 2, PQ)
+PQH_PARAM(label, BYTES, PREFIX_FREE)
+"""
+
+    def list_tree(self, comps, construction=None):
+        """Creates a fixture tree with the test_list construction and one definition.
+
+        Args:
+            comps: the definition's components, in order.
+            construction: the construction.def text, LIST_CONSTRUCTION by default.
+
+        Returns:
+            The tree.
+        """
+        t = self.tree(f"""
+            sig:
+              test_list:
+                - name: LIST-ALG
+                  components: [{", ".join(comps)}]
+                  label: "lab"
+        """)
+        t.write("src/sig/test_list/construction.def", construction or self.LIST_CONSTRUCTION)
+        return t
+
+    def test_slot_list(self):
+        """A PQH_SLOT_LIST takes any components in the listed order, which is the wire order; the
+        variant lists them and sums the per-component size macros."""
+        t = self.list_tree(["CL_S", "CL_S2", "PQ_S"])
+        self.assertEqual(t.run(), 0)
+        v = t.read("src/sig/test_list/list_alg/variant.c")
+        self.assertIn("static const PQH_SIG_COMP_ID list_components[] = {\n"
+                      "    PQH_COMP_CL_S,\n    PQH_COMP_CL_S2,\n    PQH_COMP_PQ_S,\n};", v)
+        self.assertIn("    .n = 3,\n    .components = list_components,", v)
+        self.assertIn("PQH_TEST_LIST_CHECK(CL_S);\nPQH_TEST_LIST_CHECK(CL_S2);\n"
+                      "PQH_TEST_LIST_CHECK(PQ_S);", v)
+        self.assertIn(".length_signature = (PQH_TEST_LIST_SIG_PART(CL_S) + "
+                      "PQH_TEST_LIST_SIG_PART(CL_S2) + PQH_TEST_LIST_SIG_PART(PQ_S)),", v)
+        self.assertIn("#define PQH_LAYOUT_MAX_PARTS 3", t.read("src/common/layout_generated.h"))
+
+    def test_slot_list_rules(self):
+        """A PQH_SLOT_LIST definition needs its minimum number of components, one of the role it
+        needs, and no component twice; the list replaces the slots."""
+        for comps, message in ((["PQ_S"], "'test_list' needs at least 2 components"),
+                               (["CL_S", "CL_S2"], "'test_list' needs at least one PQ component"),
+                               (["PQ_S", "PQ_S"], "a component is listed twice")):
+            t = self.list_tree(comps)
+            with self.assertRaises(generate.GenError) as cm:
+                generate.outputs(t.root)
+            self.assertIn(message, str(cm.exception))
+        t = self.list_tree(["CL_S", "PQ_S"], self.LIST_CONSTRUCTION.replace(
+            "PQH_PARAM(label", "PQH_SLOT(pq, SIG, PQ, ANY, 0, REQUIRED)\nPQH_PARAM(label"))
+        with self.assertRaises(generate.GenError) as cm:
+            generate.outputs(t.root)
+        self.assertIn("either PQH_SLOT lines or one PQH_SLOT_LIST", str(cm.exception))
+
     def test_choice_unknown_value(self):
         """A CHOICE value must be one of those the construction lists."""
         self.assertError(self.CHOICE_ALGS.replace("mode: EXPANDED", "mode: BOTH"),

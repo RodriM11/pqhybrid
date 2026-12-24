@@ -10,9 +10,8 @@
 #define PQH_LAYOUT_H
 
 #include "internal.h"
-
-/* Most parts of one value: one per component (a construction has at most three). */
-#define PQH_LAYOUT_MAX_PARTS 3
+#include "layout_generated.h" /* PQH_LAYOUT_MAX_PARTS: one part per component, for the
+                                 algorithm with the most components */
 
 typedef struct {
     unsigned int component; /* the component the part belongs to (a PQH_KEM_COMP_ID or
