@@ -1261,7 +1261,7 @@ A pull request push runs 15 jobs, and 18 when it changes the build system, the b
 |---|---|---|
 | `linux.yml` | PRs, main | 9 combinations on Ubuntu 24.04 x86-64 and arm64: gcc and clang; static and shared; `PQH_THREADS=c11`; `PQH_LOGGING` on and off; error marks off; `PQH_PQ_BACKEND=openssl` with each compiler; PQ interop; install and `find_package()` consumer. The component tests run in one job per PQ backend (§15.4) |
 | `versions.yml` | PRs changing `CMakeLists.txt`, `cmake/`, `src/common/backend/` or the actions; main; weekly; on demand | rejection of OpenSSL 3.0 and liboqs 0.16.0 (configure and compile time); liboqs main (informational: `continue-on-error`) |
-| `macos.yml` | main; weekly; on demand | macOS arm64; clang; static with `PQH_LOGGING`, shared without; install and consumer |
+| `macos.yml` | main; weekly; on demand | macOS arm64; clang; one job (one runner to wait for): static with `PQH_LOGGING`, then shared without, each with install and consumer |
 | `sanitizers.yml` | PRs, main | ASan + UBSan: logging on with liboqs, logging off with OpenSSL as PQ backend |
 | `valgrind.yml` | PRs (logging on), main (on and off) | Valgrind memcheck of every test but the component ones, and of one representative component per backend implementation file, on a liboqs and an OpenSSL PQ build, in quick mode (§15.4) |
 | `repo-checks.yml` | PRs, main | one job for clang-format 18, SPDX headers, function descriptions (`scripts/check_docs.py`) and generated files; one for `docs/ALGORITHMS.md` and the construction documents (§19.4) |
