@@ -2,8 +2,8 @@
 
 /* Shared parts of the composite signature constructions (docs/DESIGN.md, section 6.5): the
  * message representative of RFC 10073, section 3.2, which rfc10073, composite_parallel_rfc9955 and
- * composite_nested sign, and the length-prefixed signature encoding of composite_parallel_rfc9955
- * and composite_nested. Internal.
+ * composite_nested_rfc9955 sign, and the length-prefixed signature encoding of
+ * composite_parallel_rfc9955 and composite_nested_rfc9955. Internal.
  *
  *   M'  = Prefix || Label || len(ctx) || ctx || PH(M)
  *   sig = len_1 || sig_1 || ... || len_n || sig_n      (len_i: 4 bytes, big-endian) */

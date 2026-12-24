@@ -11,7 +11,7 @@
 #include "common/log.h"
 
 /* Prefix of M' (docs/DESIGN.md, section 6.5): 32 ASCII bytes, distinct from RFC 10073's and
- * composite_nested's. */
+ * composite_nested_rfc9955's. */
 static const uint8_t prefix[PQH_SIG_COMPOSITE_PREFIX_LEN + 1] = "pqhybrid-composite-parallel-sigs";
 
 /**

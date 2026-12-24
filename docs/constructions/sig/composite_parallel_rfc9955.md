@@ -401,7 +401,7 @@ PKCS #8 form is defined for them.
 - Non-separability (RFC 9955): M′ starts with the construction's prefix and contains the label,
   and ML-DSA signs with the label as context. A component signature therefore does not verify as
   a stand-alone signature of the message, nor within another algorithm, nor in a composite with
-  fewer components. The prefix differs from RFC 10073's and from composite_nested's.
+  fewer components. The prefix differs from RFC 10073's and from composite_nested_rfc9955's.
 - The length fields are public and fixed by the component signatures; they add no secret and
   remove the need for a fixed-length component in any position.
 - Component keys must never be reused outside the composite or in another composite; key
