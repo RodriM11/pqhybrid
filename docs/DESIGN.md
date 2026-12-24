@@ -214,7 +214,7 @@ pqhybrid/
 │       └── composite_parallel/                                       composite signatures in parallel (§6.5)
 │           ├── construction.def
 │           ├── composite_parallel.{h,c}
-│           └── mldsa65_mayo3_sha512/  …  ecdsa_p384_mldsa87_sdith5_sha512/   (32)
+│           └── mldsa65_mayo_3_sha512/  …  ecdsa_p384_mldsa87_sdith3_l5_gf2_short_sha512/   (32)
 ├── tests/                                                            see §15
 ├── scripts/
 │   ├── generate.py                                                   code generator (§12)
@@ -584,13 +584,13 @@ How it is used:
 
 RFC 10073 combines ML-DSA with one traditional signature. pqhybrid adds two constructions of its own, `composite_parallel` and `composite_nested`, that combine ML-DSA with a round 3 additional signature (§7.1), optionally with ECDSA P-384 as well. No specification defines them: every algorithm is defined in `algorithms.yml` (`standard = 0`), and every encoding is **pqhybrid-defined**. They follow the parallel and strong-nesting constructions of the hybrid-signature literature (RFC 9955, *Hybrid Signature Spectrums*; Bindel et al., eprint 2017/460, combiners C_∥ and C_str-nest; Bindel and Hale, eprint 2023/423), extended to three components in the usual way. `composite_parallel` is plan item 9 (§21.2); `composite_nested` is item 10 and comes with its own pull request.
 
-**What both share.** The construction is easiest to follow on one algorithm, ECDSA-P384-MLDSA65-MAYO3-SHA512:
+**What both share.** The construction is easiest to follow on one algorithm, ECDSA-P384-MLDSA65-MAYO-3-SHA512:
 
 1. **Components and their order.** ECDSA P-384, then ML-DSA-65, then MAYO-3. The same order is used for the public key, the private key, the signature and the signing order. The rule is the one of the KEMs (§5.5.2, `rfc9954`): the EC component comes first when it is FIPS-approved, or when the PQ component is not approved either; otherwise the PQ component comes first. Ed25519 and ECDSA P-256/P-384 are approved (FIPS 186-5), so the EC component is always first; ML-DSA (FIPS 204) comes before the round 3 signature, which is not approved. An algorithm has two components (ML-DSA and a round 3 signature) or three (with the EC component).
 2. **Keys.** The public key is the components' public keys concatenated in that order; the private key is their private keys concatenated, ML-DSA in its expanded form (FIPS 204), as liboqs provides it. There are no length fields: every key length is fixed per component.
-3. **Message representative.** Each algorithm has a label, `PQHSIG-` followed by its name (here `PQHSIG-ECDSA-P384-MLDSA65-MAYO3-SHA512`). The components sign
+3. **Message representative.** Each algorithm has a label, `PQHSIG-` followed by its name (here `PQHSIG-ECDSA-P384-MLDSA65-MAYO-3-SHA512`). The components sign
    M′ = Prefix ‖ Label ‖ len(ctx) ‖ ctx ‖ SHA-512(M),
-   as in RFC 10073, §3.2, where Prefix is the construction's own 32-byte ASCII string, `pqhybrid-composite-parallel-sigs` or `pqhybrid-composite-strong-nested`, ctx the caller's context string (at most 255 bytes, since len(ctx) is one byte) and M the message. The prefixes differ from each other and from RFC 10073's `CompositeAlgorithmSignatures2025`, so an M′ of one construction is never an M′ of another; within a construction the labels are prefix-free (`PREFIX_FREE`, §12.2), so M′ also determines the algorithm.
+   as in RFC 10073, §3.2, where Prefix is the construction's own 32-byte ASCII string, `pqhybrid-composite-parallel-sigs` or `pqhybrid-composite-strong-nested`, ctx the caller's context string (at most 255 bytes, since len(ctx) is one byte) and M the message. The prefixes differ from each other and from RFC 10073's `CompositeAlgorithmSignatures2025`, so an M′ of one construction is never an M′ of another; within a construction no label is the beginning of another (`PREFIX_FREE`, §12.2), so M′ also determines the algorithm.
 4. **Component contexts.** The label is also passed as the context string to every component that accepts one (`CTX_STR`). In v1 that is ML-DSA only: the round 3 signatures and the EC components take no context, and sign M′ with an empty one.
 5. **Signature encoding.** Every component signature is preceded by its length, 4 bytes big-endian:
    signature = len₁ ‖ σ₁ ‖ len₂ ‖ σ₂ [‖ len₃ ‖ σ₃].
@@ -601,20 +601,20 @@ RFC 10073 combines ML-DSA with one traditional signature. pqhybrid adds two cons
 
 **`composite_nested`** (plan item 10). Component i signs M′ followed by the signatures of the components before it, in their encoding: σ₁ = ECDSA-P384(M′), σ₂ = ML-DSA-65(M′ ‖ len₁ ‖ σ₁, ctx = Label), σ₃ = MAYO-3(M′ ‖ len₁ ‖ σ₁ ‖ len₂ ‖ σ₂). Each later component therefore also signs the earlier signatures (strong nesting), so none of them can be removed or replaced without breaking it. Its names end in `-NEST`.
 
-**Algorithms.** Categories 3 and 5 only; ML-DSA-65 at category 3, ML-DSA-87 at category 5, and ECDSA P-384 at both. The round 3 parameter sets are those of the components (§7.1), written in the names as scheme and category:
+**Algorithms.** Categories 3 and 5 only; ML-DSA-65 at category 3, ML-DSA-87 at category 5, and ECDSA P-384 at both. Several round 3 schemes define more than one parameter set per category, so a name gives the exact parameter set pqhybrid uses (§7.1), as the component is named:
 
-| Name part | Category 3 | Category 5 |
+| Scheme | Category 3 | Category 5 |
 |---|---|---|
-| `MAYO` | MAYO-3 | MAYO-5 |
-| `SNOVA` | SNOVA_III_K | SNOVA_V_K |
-| `UOV` | OV-III-pkc-skc | OV-V-pkc-skc |
-| `QRUOV` | QRUOV-3q31L10-shake | QRUOV-5q31L10-shake |
-| `SQIsign` | SQIsign-p500-27 | SQIsign-p664-17 |
-| `FAEST` | FAEST-EM-192S | FAEST-EM-256S |
-| `MQOM` | mqom3_cat3_gf2_shorter_ct | mqom3_cat5_gf2_shorter_ct |
-| `SDitH` | SDitH3-L3-gf2-short | SDitH3-L5-gf2-short |
+| MAYO | `MAYO-3` | `MAYO-5` |
+| SNOVA | `SNOVA_III_K` | `SNOVA_V_K` |
+| UOV | `OV-III-pkc-skc` | `OV-V-pkc-skc` |
+| QR-UOV | `QRUOV-3q31L10-shake` | `QRUOV-5q31L10-shake` |
+| SQIsign | `SQIsign-p500-27` | `SQIsign-p664-17` |
+| FAEST | `FAEST-EM-192S` | `FAEST-EM-256S` |
+| MQOM | `mqom3_cat3_gf2_shorter_ct` | `mqom3_cat5_gf2_shorter_ct` |
+| SDitH | `SDitH3-L3-gf2-short` | `SDitH3-L5-gf2-short` |
 
-A name lists the components in order, then the prehash: `MLDSA65-MAYO3-SHA512`, `ECDSA-P384-MLDSA87-SDitH5-SHA512`.
+A name lists the components in order, then the prehash: `MLDSA65-MAYO-3-SHA512`, `ECDSA-P384-MLDSA87-SDitH3-L5-gf2-short-SHA512`.
 
 | Construction | Combinations | Algorithms |
 |---|---|---|
@@ -1135,7 +1135,8 @@ PQH_SPEC_ALG("MLDSA87-ECDSA-P384-SHA512", ML_DSA_87, ECDSA_P384_SHA384,
 
 - `PQH_CONSTRUCTION(name, type, spec, version, flags)`: `name` matches the folder; flags are `0`, `DEFINITIONS_ALLOWED` (algorithms may be defined in `algorithms.yml`), `RAW_SHARED_SECRET` (KEMs whose spec defines no combiner, §6.4) `WIRE_ORDER` (the components' wire order is the order a definition lists them in, or the slot order for a spec algorithm; the generator emits it as the parameters' `n` and `wire`) and/or `LENGTH_PREFIXED` (signatures only: each component signature is preceded by its length, so the `VARLEN_SIG` rules of §7.3.1 do not apply).
 - `PQH_SLOT(name, type, role, family, flags, presence)`: slots in declaration order; `role` is `CLASSICAL`, `PQ` or `ANY`; `family` a family or `ANY`; `flags` the component flags required; `presence` is `REQUIRED` or `OPTIONAL`.
-- `PQH_PARAM(name, type[, attribute])`: `BYTES`, `HASH` or `CHOICE`. A `BYTES` parameter can be `UNIQUE` (values differ across all algorithms of the construction: domain separators) `SUFFIX_FREE` (no value is a suffix of another, which implies `UNIQUE`: the labels of draft-irtf-cfrg-hybrid-kems, §6.5.1) or `PREFIX_FREE` (no value is a prefix of another, which also implies `UNIQUE`: the labels of the composite signatures, §6.5, which M′ follows with further bytes). A `CHOICE` parameter lists its values, `PQH_PARAM(combiner, CHOICE, UNIVERSAL|C2PRI)`; `algorithms.yml` and the spec table give one of them by its short name.
+- `PQH_PARAM(name, type[, attribute])`: `BYTES`, `HASH` or `CHOICE`. A `BYTES` parameter can be `UNIQUE` (values differ across all algorithms of the construction: domain separators) `SUFFIX_FREE` (no value is a suffix of another, which implies `UNIQUE`: the labels of draft-irtf-cfrg-hybrid-kems, §6.5.1) or `PREFIX_FREE` (described below). A `CHOICE` parameter lists its values, `PQH_PARAM(combiner, CHOICE, UNIVERSAL|C2PRI)`; `algorithms.yml` and the spec table give one of them by its short name.
+- **`PREFIX_FREE`**: no value may be the beginning of another value of the construction, and no two values may be equal (so it includes `UNIQUE`). The labels of `rfc10073`, `composite_parallel` and `composite_nested` (§6.5) are `PREFIX_FREE`. The reason is the message they sign, M′ = Prefix ‖ Label ‖ len(ctx) ‖ ctx ‖ PH(M): nothing marks where the label ends, and the byte after it is the context's length, which the caller chooses. Take two algorithms with labels `AB` and `ABC`. In the second, the byte after `AB` is the letter `C`, the byte 67; in the first, it is len(ctx). If the first is used with a 67-byte context that consists of one byte n and then n = 66 more bytes, its M′ is Prefix ‖ `AB` ‖ 67 ‖ 66 ‖ (66 bytes) ‖ PH(M), and that is exactly the M′ of the second with those 66 bytes as its context: Prefix ‖ `ABC` ‖ 66 ‖ (66 bytes) ‖ PH(M). The two algorithms would sign the same bytes, so a component that signs only M′ (ECDSA, Ed25519, a round 3 signature) would accept the first algorithm's component signature in the second. `UNIQUE` does not prevent this, since `AB` and `ABC` differ; `PREFIX_FREE` does. The generator checks every pair of values, those of the spec's algorithms and those defined in `algorithms.yml`, and stops with an error that names both algorithms and both values and asks for another value.
 - `PQH_PARAM_REQUIRES(param, value, slot, flags)`: when the `CHOICE` parameter `param` has `value`, the component in `slot` must carry `flags` (CFRG hybrid KEMs: the seed key format needs `SEED_KEYGEN`, the C2PRI combiner `C2PRI`). The generator checks it, the CMake availability check includes the flags that are not property flags (§7.3.2), and the construction's check macro asserts it.
 - `PQH_SPEC_ALG(name, slots…, params…)`: one per algorithm of the spec; `NONE` for an empty optional slot; byte strings as string literals or `HEX("…")`.
 
@@ -1153,7 +1154,7 @@ The construction's header also provides the size rules and a check macro, invoke
 - in a definition: an unknown component, a set of components that cannot be assigned to the construction's slots unambiguously (by type, role and family), a component lacking a flag its slot or one of its parameter values requires, more than one `VARLEN_SIG` component or one that is not last in the wire order (except for `LENGTH_PREFIXED` constructions), a missing, extra or mistyped parameter, a `CHOICE` value the parameter does not list;
 - in `components.def`: `C2PRI` on a component that is not a PQ KEM, `ENCAPS_DERAND` on a signature component, and a seed or coins length that disagrees with `SEED_KEYGEN` or `ENCAPS_DERAND`;
 - in a backend declaration: an unknown component, a flag the component's standard does not define, or a property flag (§7.3.2);
-- a duplicated algorithm name, a duplicated `UNIQUE` label (domain separators must be unique across the spec table and all definitions), a `SUFFIX_FREE` label that is a suffix of another, or a `PREFIX_FREE` label that is a prefix of another;
+- a duplicated algorithm name, a duplicated `UNIQUE` label (domain separators must be unique across the spec table and all definitions), a `SUFFIX_FREE` label that is a suffix of another, or a `PREFIX_FREE` label that is the beginning of another label of the construction;
 - `LENGTH_PREFIXED` on a KEM construction.
 
 ### 12.4 Outputs
@@ -1419,7 +1420,7 @@ CI fails if:
 | TLS ML-KEM/X448 (`tls_mlkem_x448_04`) | MLKEM1024X448, MLKEM768X448 |
 | TLS HQC-KEM (`tls_hqckem_03`) | HQCKEM192X25519, HQCKEM256X448, HQCKEM192MLKEM768, HQCKEM256MLKEM1024, HQCKEM192MLKEM768X25519, HQCKEM256MLKEM1024X448 (experimental) |
 | CFRG hybrid KEMs (`cfrg_hybrid_kems_12`) | `<PQ>-<group>-<UG\|CG>` for MLKEM768 and HQC3 with X25519 and P256, MLKEM1024 and HQC5 with X448 and P384: 16 pqhybrid-defined algorithms (the draft defines none) |
-| Composite signatures in parallel (`composite_parallel`, §6.5) | MLDSA65-<R3>3-SHA512 and MLDSA87-<R3>5-SHA512, without and with an ECDSA-P384- prefix, for each round 3 signature <R3> of §6.5: MAYO, SNOVA, UOV, QRUOV, SQIsign, FAEST, MQOM, SDitH: 32 pqhybrid-defined algorithms (with `PQH_PQ_BACKEND=liboqs`) |
+| Composite signatures in parallel (`composite_parallel`, §6.5) | MLDSA65-<P3>-SHA512 and MLDSA87-<P5>-SHA512, without and with an ECDSA-P384- prefix, where <P3> and <P5> are the category 3 and 5 parameter sets of each round 3 signature in the table of §6.5 (MAYO, SNOVA, UOV, QR-UOV, SQIsign, FAEST, MQOM, SDitH): 32 pqhybrid-defined algorithms (with `PQH_PQ_BACKEND=liboqs`) |
 | RFC 9954 combinations (`rfc9954`) | X25519NTRUHPS2048677, SecP256r1NTRUHPS2048677, X25519FrodoKEM976AES, SecP256r1FrodoKEM976AES, X448NTRUHPS4096821, SecP384r1NTRUHPS4096821, X448FrodoKEM1344AES, SecP384r1FrodoKEM1344AES; MLKEM768NTRUHPS2048677, MLKEM768FrodoKEM976AES, MLKEM1024NTRUHPS4096821, MLKEM1024FrodoKEM1344AES; SecP256r1MLKEM768NTRUHPS2048677, SecP256r1MLKEM768FrodoKEM976AES, SecP384r1MLKEM1024NTRUHPS4096821, SecP384r1MLKEM1024FrodoKEM1344AES: 16 pqhybrid-defined algorithms (components outside NIST's standards; no code points) |
 
 Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix) of the latest version of each spec at implementation time. All algorithms listed in `algorithms.yml` are enabled by default.

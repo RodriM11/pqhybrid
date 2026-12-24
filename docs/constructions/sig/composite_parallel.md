@@ -4,7 +4,7 @@
 
 ## Specification
 
-None: the construction is **pqhybrid-defined** (docs/DESIGN.md, section 6.5), version 1. It is
+None: the construction is **pqhybrid-defined** (docs/DESIGN.md, section 6.5), version v1. It is
 the parallel combiner of the hybrid-signature literature:
 [RFC 9955](https://www.rfc-editor.org/info/rfc9955), *Hybrid Signature Spectrums* (concatenation,
 non-separability); Bindel, Herath, McKague and Stebila,
@@ -58,224 +58,224 @@ shown.
 
 <!-- BEGIN GENERATED LAYOUTS -->
 ```text
-MLDSA65-MAYO3-SHA512
+MLDSA65-MAYO-3-SHA512
               ┌─ ML-DSA-65 ──────────────────────┬─ MAYO-3 ────────────────────────┐
 public key *  │ pk  1952 B  [0–1951]             │ pk  2986 B  [1952–4937]         │ = 4938 B
 secret key *  │ sk (expanded)  4032 B  [0–4031]  │ sk  32 B  [4032–4063]           │ = 4064 B
 signature *   │ len || sig  3313 B  [0–3312]     │ len || sig  685 B  [3313–3997]  │ = 3998 B
               └──────────────────────────────────┴─────────────────────────────────┘
 
-MLDSA65-SNOVA3-SHA512
+MLDSA65-SNOVA_III_K-SHA512
               ┌─ ML-DSA-65 ──────────────────────┬─ SNOVA_III_K ───────────────────┐
 public key *  │ pk  1952 B  [0–1951]             │ pk  912 B  [1952–2863]          │ = 2864 B
 secret key *  │ sk (expanded)  4032 B  [0–4031]  │ sk  96 B  [4032–4127]           │ = 4128 B
 signature *   │ len || sig  3313 B  [0–3312]     │ len || sig  692 B  [3313–4004]  │ = 4005 B
               └──────────────────────────────────┴─────────────────────────────────┘
 
-MLDSA65-UOV3-SHA512
+MLDSA65-OV-III-pkc-skc-SHA512
               ┌─ ML-DSA-65 ──────────────────────┬─ OV-III-pkc-skc ────────────────┐
 public key *  │ pk  1952 B  [0–1951]             │ pk  189232 B  [1952–191183]     │ = 191184 B
 secret key *  │ sk (expanded)  4032 B  [0–4031]  │ sk  32 B  [4032–4063]           │ = 4064 B
 signature *   │ len || sig  3313 B  [0–3312]     │ len || sig  213 B  [3313–3525]  │ = 3526 B
               └──────────────────────────────────┴─────────────────────────────────┘
 
-MLDSA65-QRUOV3-SHA512
+MLDSA65-QRUOV-3q31L10-shake-SHA512
               ┌─ ML-DSA-65 ──────────────────────┬─ QRUOV-3q31L10-shake ───────────┐
 public key *  │ pk  1952 B  [0–1951]             │ pk  34391 B  [1952–36342]       │ = 36343 B
 secret key *  │ sk (expanded)  4032 B  [0–4031]  │ sk  32 B  [4032–4063]           │ = 4064 B
 signature *   │ len || sig  3313 B  [0–3312]     │ len || sig  647 B  [3313–3959]  │ = 3960 B
               └──────────────────────────────────┴─────────────────────────────────┘
 
-MLDSA65-SQIsign3-SHA512
+MLDSA65-SQIsign-p500-27-SHA512
               ┌─ ML-DSA-65 ──────────────────────┬─ SQIsign-p500-27 ───────────────┐
 public key *  │ pk  1952 B  [0–1951]             │ pk  129 B  [1952–2080]          │ = 2081 B
 secret key *  │ sk (expanded)  4032 B  [0–4031]  │ sk  417 B  [4032–4448]          │ = 4449 B
 signature *   │ len || sig  3313 B  [0–3312]     │ len || sig  310 B  [3313–3622]  │ = 3623 B
               └──────────────────────────────────┴─────────────────────────────────┘
 
-MLDSA65-FAEST3-SHA512
+MLDSA65-FAEST-EM-192S-SHA512
               ┌─ ML-DSA-65 ──────────────────────┬─ FAEST-EM-192S ───────────────────┐
 public key *  │ pk  1952 B  [0–1951]             │ pk  48 B  [1952–1999]             │ = 2000 B
 secret key *  │ sk (expanded)  4032 B  [0–4031]  │ sk  48 B  [4032–4079]             │ = 4080 B
 signature *   │ len || sig  3313 B  [0–3312]     │ len || sig  7878 B  [3313–11190]  │ = 11191 B
               └──────────────────────────────────┴───────────────────────────────────┘
 
-MLDSA65-MQOM3-SHA512
+MLDSA65-mqom3_cat3_gf2_shorter_ct-SHA512
               ┌─ ML-DSA-65 ──────────────────────┬─ mqom3_cat3_gf2_shorter_ct ──────┐
 public key *  │ pk  1952 B  [0–1951]             │ pk  78 B  [1952–2029]            │ = 2030 B
 secret key *  │ sk (expanded)  4032 B  [0–4031]  │ sk  108 B  [4032–4139]           │ = 4140 B
 signature *   │ len || sig  3313 B  [0–3312]     │ len || sig  5936 B  [3313–9248]  │ = 9249 B
               └──────────────────────────────────┴──────────────────────────────────┘
 
-MLDSA65-SDitH3-SHA512
+MLDSA65-SDitH3-L3-gf2-short-SHA512
               ┌─ ML-DSA-65 ──────────────────────┬─ SDitH3-L3-gf2-short ─────────────┐
 public key *  │ pk  1952 B  [0–1951]             │ pk  98 B  [1952–2049]             │ = 2050 B
 secret key *  │ sk (expanded)  4032 B  [0–4031]  │ sk  208 B  [4032–4239]            │ = 4240 B
 signature *   │ len || sig  3313 B  [0–3312]     │ len || sig  8488 B  [3313–11800]  │ = 11801 B
               └──────────────────────────────────┴───────────────────────────────────┘
 
-MLDSA87-MAYO5-SHA512
+MLDSA87-MAYO-5-SHA512
               ┌─ ML-DSA-87 ──────────────────────┬─ MAYO-5 ────────────────────────┐
 public key *  │ pk  2592 B  [0–2591]             │ pk  5554 B  [2592–8145]         │ = 8146 B
 secret key *  │ sk (expanded)  4896 B  [0–4895]  │ sk  40 B  [4896–4935]           │ = 4936 B
 signature *   │ len || sig  4631 B  [0–4630]     │ len || sig  968 B  [4631–5598]  │ = 5599 B
               └──────────────────────────────────┴─────────────────────────────────┘
 
-MLDSA87-SNOVA5-SHA512
+MLDSA87-SNOVA_V_K-SHA512
               ┌─ ML-DSA-87 ──────────────────────┬─ SNOVA_V_K ─────────────────────┐
 public key *  │ pk  2592 B  [0–2591]             │ pk  1216 B  [2592–3807]         │ = 3808 B
 secret key *  │ sk (expanded)  4896 B  [0–4895]  │ sk  96 B  [4896–4991]           │ = 4992 B
 signature *   │ len || sig  4631 B  [0–4630]     │ len || sig  900 B  [4631–5530]  │ = 5531 B
               └──────────────────────────────────┴─────────────────────────────────┘
 
-MLDSA87-UOV5-SHA512
+MLDSA87-OV-V-pkc-skc-SHA512
               ┌─ ML-DSA-87 ──────────────────────┬─ OV-V-pkc-skc ──────────────────┐
 public key *  │ pk  2592 B  [0–2591]             │ pk  446992 B  [2592–449583]     │ = 449584 B
 secret key *  │ sk (expanded)  4896 B  [0–4895]  │ sk  32 B  [4896–4927]           │ = 4928 B
 signature *   │ len || sig  4631 B  [0–4630]     │ len || sig  279 B  [4631–4909]  │ = 4910 B
               └──────────────────────────────────┴─────────────────────────────────┘
 
-MLDSA87-QRUOV5-SHA512
+MLDSA87-QRUOV-5q31L10-shake-SHA512
               ┌─ ML-DSA-87 ──────────────────────┬─ QRUOV-5q31L10-shake ───────────┐
 public key *  │ pk  2592 B  [0–2591]             │ pk  58516 B  [2592–61107]       │ = 61108 B
 secret key *  │ sk (expanded)  4896 B  [0–4895]  │ sk  32 B  [4896–4927]           │ = 4928 B
 signature *   │ len || sig  4631 B  [0–4630]     │ len || sig  811 B  [4631–5441]  │ = 5442 B
               └──────────────────────────────────┴─────────────────────────────────┘
 
-MLDSA87-SQIsign5-SHA512
+MLDSA87-SQIsign-p664-17-SHA512
               ┌─ ML-DSA-87 ──────────────────────┬─ SQIsign-p664-17 ───────────────┐
 public key *  │ pk  2592 B  [0–2591]             │ pk  169 B  [2592–2760]          │ = 2761 B
 secret key *  │ sk (expanded)  4896 B  [0–4895]  │ sk  549 B  [4896–5444]          │ = 5445 B
 signature *   │ len || sig  4631 B  [0–4630]     │ len || sig  410 B  [4631–5040]  │ = 5041 B
               └──────────────────────────────────┴─────────────────────────────────┘
 
-MLDSA87-FAEST5-SHA512
+MLDSA87-FAEST-EM-256S-SHA512
               ┌─ ML-DSA-87 ──────────────────────┬─ FAEST-EM-256S ────────────────────┐
 public key *  │ pk  2592 B  [0–2591]             │ pk  64 B  [2592–2655]              │ = 2656 B
 secret key *  │ sk (expanded)  4896 B  [0–4895]  │ sk  64 B  [4896–4959]              │ = 4960 B
 signature *   │ len || sig  4631 B  [0–4630]     │ len || sig  14558 B  [4631–19188]  │ = 19189 B
               └──────────────────────────────────┴────────────────────────────────────┘
 
-MLDSA87-MQOM5-SHA512
+MLDSA87-mqom3_cat5_gf2_shorter_ct-SHA512
               ┌─ ML-DSA-87 ──────────────────────┬─ mqom3_cat5_gf2_shorter_ct ────────┐
 public key *  │ pk  2592 B  [0–2591]             │ pk  104 B  [2592–2695]             │ = 2696 B
 secret key *  │ sk (expanded)  4896 B  [0–4895]  │ sk  144 B  [4896–5039]             │ = 5040 B
 signature *   │ len || sig  4631 B  [0–4630]     │ len || sig  10840 B  [4631–15470]  │ = 15471 B
               └──────────────────────────────────┴────────────────────────────────────┘
 
-MLDSA87-SDitH5-SHA512
+MLDSA87-SDitH3-L5-gf2-short-SHA512
               ┌─ ML-DSA-87 ──────────────────────┬─ SDitH3-L5-gf2-short ──────────────┐
 public key *  │ pk  2592 B  [0–2591]             │ pk  132 B  [2592–2723]             │ = 2724 B
 secret key *  │ sk (expanded)  4896 B  [0–4895]  │ sk  275 B  [4896–5170]             │ = 5171 B
 signature *   │ len || sig  4631 B  [0–4630]     │ len || sig  15151 B  [4631–19781]  │ = 19782 B
               └──────────────────────────────────┴────────────────────────────────────┘
 
-ECDSA-P384-MLDSA65-MAYO3-SHA512
+ECDSA-P384-MLDSA65-MAYO-3-SHA512
               ┌─ ECDSA-P384-SHA384 ────────────────┬─ ML-DSA-65 ───────────────────────┬─ MAYO-3 ─────────────────┐
 public key *  │ pk  97 B  [0–96]                   │ pk  1952 B  [97–2048]             │ pk  2986 B  [2049–5034]  │ = 5035 B
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4032 B  [48–4079]  │ sk  32 B  [4080–4111]    │ = 4112 B
 signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  3313 B  […]           │ len || sig  685 B  […]   │ = 4010–4106 B
               └────────────────────────────────────┴───────────────────────────────────┴──────────────────────────┘
 
-ECDSA-P384-MLDSA65-SNOVA3-SHA512
+ECDSA-P384-MLDSA65-SNOVA_III_K-SHA512
               ┌─ ECDSA-P384-SHA384 ────────────────┬─ ML-DSA-65 ───────────────────────┬─ SNOVA_III_K ───────────┐
 public key *  │ pk  97 B  [0–96]                   │ pk  1952 B  [97–2048]             │ pk  912 B  [2049–2960]  │ = 2961 B
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4032 B  [48–4079]  │ sk  96 B  [4080–4175]   │ = 4176 B
 signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  3313 B  […]           │ len || sig  692 B  […]  │ = 4017–4113 B
               └────────────────────────────────────┴───────────────────────────────────┴─────────────────────────┘
 
-ECDSA-P384-MLDSA65-UOV3-SHA512
+ECDSA-P384-MLDSA65-OV-III-pkc-skc-SHA512
               ┌─ ECDSA-P384-SHA384 ────────────────┬─ ML-DSA-65 ───────────────────────┬─ OV-III-pkc-skc ─────────────┐
 public key *  │ pk  97 B  [0–96]                   │ pk  1952 B  [97–2048]             │ pk  189232 B  [2049–191280]  │ = 191281 B
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4032 B  [48–4079]  │ sk  32 B  [4080–4111]        │ = 4112 B
 signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  3313 B  […]           │ len || sig  213 B  […]       │ = 3538–3634 B
               └────────────────────────────────────┴───────────────────────────────────┴──────────────────────────────┘
 
-ECDSA-P384-MLDSA65-QRUOV3-SHA512
+ECDSA-P384-MLDSA65-QRUOV-3q31L10-shake-SHA512
               ┌─ ECDSA-P384-SHA384 ────────────────┬─ ML-DSA-65 ───────────────────────┬─ QRUOV-3q31L10-shake ──────┐
 public key *  │ pk  97 B  [0–96]                   │ pk  1952 B  [97–2048]             │ pk  34391 B  [2049–36439]  │ = 36440 B
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4032 B  [48–4079]  │ sk  32 B  [4080–4111]      │ = 4112 B
 signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  3313 B  […]           │ len || sig  647 B  […]     │ = 3972–4068 B
               └────────────────────────────────────┴───────────────────────────────────┴────────────────────────────┘
 
-ECDSA-P384-MLDSA65-SQIsign3-SHA512
+ECDSA-P384-MLDSA65-SQIsign-p500-27-SHA512
               ┌─ ECDSA-P384-SHA384 ────────────────┬─ ML-DSA-65 ───────────────────────┬─ SQIsign-p500-27 ───────┐
 public key *  │ pk  97 B  [0–96]                   │ pk  1952 B  [97–2048]             │ pk  129 B  [2049–2177]  │ = 2178 B
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4032 B  [48–4079]  │ sk  417 B  [4080–4496]  │ = 4497 B
 signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  3313 B  […]           │ len || sig  310 B  […]  │ = 3635–3731 B
               └────────────────────────────────────┴───────────────────────────────────┴─────────────────────────┘
 
-ECDSA-P384-MLDSA65-FAEST3-SHA512
+ECDSA-P384-MLDSA65-FAEST-EM-192S-SHA512
               ┌─ ECDSA-P384-SHA384 ────────────────┬─ ML-DSA-65 ───────────────────────┬─ FAEST-EM-192S ──────────┐
 public key *  │ pk  97 B  [0–96]                   │ pk  1952 B  [97–2048]             │ pk  48 B  [2049–2096]    │ = 2097 B
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4032 B  [48–4079]  │ sk  48 B  [4080–4127]    │ = 4128 B
 signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  3313 B  […]           │ len || sig  7878 B  […]  │ = 11203–11299 B
               └────────────────────────────────────┴───────────────────────────────────┴──────────────────────────┘
 
-ECDSA-P384-MLDSA65-MQOM3-SHA512
+ECDSA-P384-MLDSA65-mqom3_cat3_gf2_shorter_ct-SHA512
               ┌─ ECDSA-P384-SHA384 ────────────────┬─ ML-DSA-65 ───────────────────────┬─ mqom3_cat3_gf2_shorter_ct ┐
 public key *  │ pk  97 B  [0–96]                   │ pk  1952 B  [97–2048]             │ pk  78 B  [2049–2126]      │ = 2127 B
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4032 B  [48–4079]  │ sk  108 B  [4080–4187]     │ = 4188 B
 signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  3313 B  […]           │ len || sig  5936 B  […]    │ = 9261–9357 B
               └────────────────────────────────────┴───────────────────────────────────┴────────────────────────────┘
 
-ECDSA-P384-MLDSA65-SDitH3-SHA512
+ECDSA-P384-MLDSA65-SDitH3-L3-gf2-short-SHA512
               ┌─ ECDSA-P384-SHA384 ────────────────┬─ ML-DSA-65 ───────────────────────┬─ SDitH3-L3-gf2-short ────┐
 public key *  │ pk  97 B  [0–96]                   │ pk  1952 B  [97–2048]             │ pk  98 B  [2049–2146]    │ = 2147 B
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4032 B  [48–4079]  │ sk  208 B  [4080–4287]   │ = 4288 B
 signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  3313 B  […]           │ len || sig  8488 B  […]  │ = 11813–11909 B
               └────────────────────────────────────┴───────────────────────────────────┴──────────────────────────┘
 
-ECDSA-P384-MLDSA87-MAYO5-SHA512
+ECDSA-P384-MLDSA87-MAYO-5-SHA512
               ┌─ ECDSA-P384-SHA384 ────────────────┬─ ML-DSA-87 ───────────────────────┬─ MAYO-5 ─────────────────┐
 public key *  │ pk  97 B  [0–96]                   │ pk  2592 B  [97–2688]             │ pk  5554 B  [2689–8242]  │ = 8243 B
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4896 B  [48–4943]  │ sk  40 B  [4944–4983]    │ = 4984 B
 signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  4631 B  […]           │ len || sig  968 B  […]   │ = 5611–5707 B
               └────────────────────────────────────┴───────────────────────────────────┴──────────────────────────┘
 
-ECDSA-P384-MLDSA87-SNOVA5-SHA512
+ECDSA-P384-MLDSA87-SNOVA_V_K-SHA512
               ┌─ ECDSA-P384-SHA384 ────────────────┬─ ML-DSA-87 ───────────────────────┬─ SNOVA_V_K ──────────────┐
 public key *  │ pk  97 B  [0–96]                   │ pk  2592 B  [97–2688]             │ pk  1216 B  [2689–3904]  │ = 3905 B
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4896 B  [48–4943]  │ sk  96 B  [4944–5039]    │ = 5040 B
 signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  4631 B  […]           │ len || sig  900 B  […]   │ = 5543–5639 B
               └────────────────────────────────────┴───────────────────────────────────┴──────────────────────────┘
 
-ECDSA-P384-MLDSA87-UOV5-SHA512
+ECDSA-P384-MLDSA87-OV-V-pkc-skc-SHA512
               ┌─ ECDSA-P384-SHA384 ────────────────┬─ ML-DSA-87 ───────────────────────┬─ OV-V-pkc-skc ───────────────┐
 public key *  │ pk  97 B  [0–96]                   │ pk  2592 B  [97–2688]             │ pk  446992 B  [2689–449680]  │ = 449681 B
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4896 B  [48–4943]  │ sk  32 B  [4944–4975]        │ = 4976 B
 signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  4631 B  […]           │ len || sig  279 B  […]       │ = 4922–5018 B
               └────────────────────────────────────┴───────────────────────────────────┴──────────────────────────────┘
 
-ECDSA-P384-MLDSA87-QRUOV5-SHA512
+ECDSA-P384-MLDSA87-QRUOV-5q31L10-shake-SHA512
               ┌─ ECDSA-P384-SHA384 ────────────────┬─ ML-DSA-87 ───────────────────────┬─ QRUOV-5q31L10-shake ──────┐
 public key *  │ pk  97 B  [0–96]                   │ pk  2592 B  [97–2688]             │ pk  58516 B  [2689–61204]  │ = 61205 B
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4896 B  [48–4943]  │ sk  32 B  [4944–4975]      │ = 4976 B
 signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  4631 B  […]           │ len || sig  811 B  […]     │ = 5454–5550 B
               └────────────────────────────────────┴───────────────────────────────────┴────────────────────────────┘
 
-ECDSA-P384-MLDSA87-SQIsign5-SHA512
+ECDSA-P384-MLDSA87-SQIsign-p664-17-SHA512
               ┌─ ECDSA-P384-SHA384 ────────────────┬─ ML-DSA-87 ───────────────────────┬─ SQIsign-p664-17 ───────┐
 public key *  │ pk  97 B  [0–96]                   │ pk  2592 B  [97–2688]             │ pk  169 B  [2689–2857]  │ = 2858 B
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4896 B  [48–4943]  │ sk  549 B  [4944–5492]  │ = 5493 B
 signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  4631 B  […]           │ len || sig  410 B  […]  │ = 5053–5149 B
               └────────────────────────────────────┴───────────────────────────────────┴─────────────────────────┘
 
-ECDSA-P384-MLDSA87-FAEST5-SHA512
+ECDSA-P384-MLDSA87-FAEST-EM-256S-SHA512
               ┌─ ECDSA-P384-SHA384 ────────────────┬─ ML-DSA-87 ───────────────────────┬─ FAEST-EM-256S ───────────┐
 public key *  │ pk  97 B  [0–96]                   │ pk  2592 B  [97–2688]             │ pk  64 B  [2689–2752]     │ = 2753 B
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4896 B  [48–4943]  │ sk  64 B  [4944–5007]     │ = 5008 B
 signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  4631 B  […]           │ len || sig  14558 B  […]  │ = 19201–19297 B
               └────────────────────────────────────┴───────────────────────────────────┴───────────────────────────┘
 
-ECDSA-P384-MLDSA87-MQOM5-SHA512
+ECDSA-P384-MLDSA87-mqom3_cat5_gf2_shorter_ct-SHA512
               ┌─ ECDSA-P384-SHA384 ────────────────┬─ ML-DSA-87 ───────────────────────┬─ mqom3_cat5_gf2_shorter_ct ┐
 public key *  │ pk  97 B  [0–96]                   │ pk  2592 B  [97–2688]             │ pk  104 B  [2689–2792]     │ = 2793 B
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4896 B  [48–4943]  │ sk  144 B  [4944–5087]     │ = 5088 B
 signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  4631 B  […]           │ len || sig  10840 B  […]   │ = 15483–15579 B
               └────────────────────────────────────┴───────────────────────────────────┴────────────────────────────┘
 
-ECDSA-P384-MLDSA87-SDitH5-SHA512
+ECDSA-P384-MLDSA87-SDitH3-L5-gf2-short-SHA512
               ┌─ ECDSA-P384-SHA384 ────────────────┬─ ML-DSA-87 ───────────────────────┬─ SDitH3-L5-gf2-short ─────┐
 public key *  │ pk  97 B  [0–96]                   │ pk  2592 B  [97–2688]             │ pk  132 B  [2689–2820]    │ = 2821 B
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4896 B  [48–4943]  │ sk  275 B  [4944–5218]    │ = 5219 B
@@ -322,21 +322,58 @@ only if all succeed.
 
 ## Per-algorithm parameters
 
-- `label` (bytes, prefix-free across the construction's algorithms): "PQHSIG-" followed by the
-  algorithm's name, e.g. "PQHSIG-ECDSA-P384-MLDSA65-MAYO3-SHA512". It is part of M′ and is
-  ML-DSA's context.
+- `label` (bytes, `PREFIX_FREE`): "PQHSIG-" followed by the algorithm's name, e.g.
+  "PQHSIG-ECDSA-P384-MLDSA65-MAYO-3-SHA512". It is part of M′ and is ML-DSA's context.
 - `prehash` (hash): PH, the hash of the message in M′; SHA-512 for every shipped algorithm.
+
+### What `PREFIX_FREE` means for the label
+
+No label may be the beginning of another label of this construction, and no two labels may be
+equal. For example, `PQHSIG-MLDSA65-MAYO-3` is refused, because the shipped label
+`PQHSIG-MLDSA65-MAYO-3-SHA512` begins with it; `PQHSIG-MLDSA65-MAYO-3-SHA512-X` is refused for
+the same reason the other way round.
+
+Why: in M′, nothing marks where the label ends, and the byte after it is len(ctx), chosen by the
+caller. Take two labels `AB` and `ABC`. The second has the letter `C`, the byte 67, where the
+first has len(ctx). With a 67-byte context made of the byte 66 and then 66 more bytes, the first
+algorithm signs
+
+```text
+Prefix ‖ A B ‖ 67 ‖ 66 ‖ (66 bytes) ‖ SHA-512(M)
+```
+
+which is exactly what the second signs with those 66 bytes as its context:
+
+```text
+Prefix ‖ A B C ‖ 66 ‖ (66 bytes) ‖ SHA-512(M)
+```
+
+The ECDSA and round 3 signatures inside a signature of the first algorithm would then also be
+valid inside a signature of the second (ML-DSA's would not, since its context is the label
+itself). Requiring the labels to differ (`UNIQUE`) does not stop this, since `AB` and `ABC`
+differ; `PREFIX_FREE` does.
+
+`scripts/generate.py` compares every pair of labels of the construction and, for a label that
+begins another, stops with an error such as:
+
+```text
+generate.py: error: algorithms.yml: composite_parallel: the label of 'MY-TEST'
+("PQHSIG-MLDSA65-MAYO-3") is the beginning of the label of 'MLDSA65-MAYO-3-SHA512'
+("PQHSIG-MLDSA65-MAYO-3-SHA512").
+  composite_parallel declares its label PREFIX_FREE: no label may be the beginning of another
+  label of the construction. […]
+  Choose a label for 'MY-TEST' that neither begins another label of composite_parallel nor
+  begins with one (docs/DESIGN.md, section 12.2).
+```
 
 ## Defining new algorithms
 
 Allowed, and the only way to have algorithms: a definition gives `name`, `components` (an
 ML-DSA component, another PQ signature, and optionally ECDSA or EdDSA, in any order: the slots
-fix the order), a `label` and a `prehash`. The label is ML-DSA's context, so it has at most 255
-bytes (FIPS 204), which is checked at run time, where a longer label makes every signature and
-verification fail (`PQH_ERROR`). The generator rejects a label that is a prefix of another
-algorithm's (`PREFIX_FREE`): M′ continues after the label with `len(ctx) ‖ ctx`, so a label that
-is a prefix of another could make the two algorithms' M′ coincide. New labels should follow the
-"PQHSIG-<name>" form.
+fix the order), a `label` and a `prehash`. The label must not begin another label of the
+construction, nor begin with one (see above); the generator checks it. The label is also ML-DSA's context, so it has at most
+255 bytes (FIPS 204), which is checked at run time, where a longer label makes every signature
+and verification fail (`PQH_ERROR`).
 
 ## Input validation
 
@@ -399,36 +436,36 @@ Algorithms of this construction shipped by pqhybrid 0.1.0 (sizes in bytes):
 
 | Algorithm | Standard | Public key | Secret key | Signature (max) | Context string (max) |
 |---|---|---|---|---|---|
-| MLDSA65-MAYO3-SHA512 | no | 4938 | 4064 | 3998 | 255 |
-| MLDSA65-SNOVA3-SHA512 | no | 2864 | 4128 | 4005 | 255 |
-| MLDSA65-UOV3-SHA512 | no | 191184 | 4064 | 3526 | 255 |
-| MLDSA65-QRUOV3-SHA512 | no | 36343 | 4064 | 3960 | 255 |
-| MLDSA65-SQIsign3-SHA512 | no | 2081 | 4449 | 3623 | 255 |
-| MLDSA65-FAEST3-SHA512 | no | 2000 | 4080 | 11191 | 255 |
-| MLDSA65-MQOM3-SHA512 | no | 2030 | 4140 | 9249 | 255 |
-| MLDSA65-SDitH3-SHA512 | no | 2050 | 4240 | 11801 | 255 |
-| MLDSA87-MAYO5-SHA512 | no | 8146 | 4936 | 5599 | 255 |
-| MLDSA87-SNOVA5-SHA512 | no | 3808 | 4992 | 5531 | 255 |
-| MLDSA87-UOV5-SHA512 | no | 449584 | 4928 | 4910 | 255 |
-| MLDSA87-QRUOV5-SHA512 | no | 61108 | 4928 | 5442 | 255 |
-| MLDSA87-SQIsign5-SHA512 | no | 2761 | 5445 | 5041 | 255 |
-| MLDSA87-FAEST5-SHA512 | no | 2656 | 4960 | 19189 | 255 |
-| MLDSA87-MQOM5-SHA512 | no | 2696 | 5040 | 15471 | 255 |
-| MLDSA87-SDitH5-SHA512 | no | 2724 | 5171 | 19782 | 255 |
-| ECDSA-P384-MLDSA65-MAYO3-SHA512 | no | 5035 | 4112 | 4106 | 255 |
-| ECDSA-P384-MLDSA65-SNOVA3-SHA512 | no | 2961 | 4176 | 4113 | 255 |
-| ECDSA-P384-MLDSA65-UOV3-SHA512 | no | 191281 | 4112 | 3634 | 255 |
-| ECDSA-P384-MLDSA65-QRUOV3-SHA512 | no | 36440 | 4112 | 4068 | 255 |
-| ECDSA-P384-MLDSA65-SQIsign3-SHA512 | no | 2178 | 4497 | 3731 | 255 |
-| ECDSA-P384-MLDSA65-FAEST3-SHA512 | no | 2097 | 4128 | 11299 | 255 |
-| ECDSA-P384-MLDSA65-MQOM3-SHA512 | no | 2127 | 4188 | 9357 | 255 |
-| ECDSA-P384-MLDSA65-SDitH3-SHA512 | no | 2147 | 4288 | 11909 | 255 |
-| ECDSA-P384-MLDSA87-MAYO5-SHA512 | no | 8243 | 4984 | 5707 | 255 |
-| ECDSA-P384-MLDSA87-SNOVA5-SHA512 | no | 3905 | 5040 | 5639 | 255 |
-| ECDSA-P384-MLDSA87-UOV5-SHA512 | no | 449681 | 4976 | 5018 | 255 |
-| ECDSA-P384-MLDSA87-QRUOV5-SHA512 | no | 61205 | 4976 | 5550 | 255 |
-| ECDSA-P384-MLDSA87-SQIsign5-SHA512 | no | 2858 | 5493 | 5149 | 255 |
-| ECDSA-P384-MLDSA87-FAEST5-SHA512 | no | 2753 | 5008 | 19297 | 255 |
-| ECDSA-P384-MLDSA87-MQOM5-SHA512 | no | 2793 | 5088 | 15579 | 255 |
-| ECDSA-P384-MLDSA87-SDitH5-SHA512 | no | 2821 | 5219 | 19890 | 255 |
+| MLDSA65-MAYO-3-SHA512 | no | 4938 | 4064 | 3998 | 255 |
+| MLDSA65-SNOVA_III_K-SHA512 | no | 2864 | 4128 | 4005 | 255 |
+| MLDSA65-OV-III-pkc-skc-SHA512 | no | 191184 | 4064 | 3526 | 255 |
+| MLDSA65-QRUOV-3q31L10-shake-SHA512 | no | 36343 | 4064 | 3960 | 255 |
+| MLDSA65-SQIsign-p500-27-SHA512 | no | 2081 | 4449 | 3623 | 255 |
+| MLDSA65-FAEST-EM-192S-SHA512 | no | 2000 | 4080 | 11191 | 255 |
+| MLDSA65-mqom3_cat3_gf2_shorter_ct-SHA512 | no | 2030 | 4140 | 9249 | 255 |
+| MLDSA65-SDitH3-L3-gf2-short-SHA512 | no | 2050 | 4240 | 11801 | 255 |
+| MLDSA87-MAYO-5-SHA512 | no | 8146 | 4936 | 5599 | 255 |
+| MLDSA87-SNOVA_V_K-SHA512 | no | 3808 | 4992 | 5531 | 255 |
+| MLDSA87-OV-V-pkc-skc-SHA512 | no | 449584 | 4928 | 4910 | 255 |
+| MLDSA87-QRUOV-5q31L10-shake-SHA512 | no | 61108 | 4928 | 5442 | 255 |
+| MLDSA87-SQIsign-p664-17-SHA512 | no | 2761 | 5445 | 5041 | 255 |
+| MLDSA87-FAEST-EM-256S-SHA512 | no | 2656 | 4960 | 19189 | 255 |
+| MLDSA87-mqom3_cat5_gf2_shorter_ct-SHA512 | no | 2696 | 5040 | 15471 | 255 |
+| MLDSA87-SDitH3-L5-gf2-short-SHA512 | no | 2724 | 5171 | 19782 | 255 |
+| ECDSA-P384-MLDSA65-MAYO-3-SHA512 | no | 5035 | 4112 | 4106 | 255 |
+| ECDSA-P384-MLDSA65-SNOVA_III_K-SHA512 | no | 2961 | 4176 | 4113 | 255 |
+| ECDSA-P384-MLDSA65-OV-III-pkc-skc-SHA512 | no | 191281 | 4112 | 3634 | 255 |
+| ECDSA-P384-MLDSA65-QRUOV-3q31L10-shake-SHA512 | no | 36440 | 4112 | 4068 | 255 |
+| ECDSA-P384-MLDSA65-SQIsign-p500-27-SHA512 | no | 2178 | 4497 | 3731 | 255 |
+| ECDSA-P384-MLDSA65-FAEST-EM-192S-SHA512 | no | 2097 | 4128 | 11299 | 255 |
+| ECDSA-P384-MLDSA65-mqom3_cat3_gf2_shorter_ct-SHA512 | no | 2127 | 4188 | 9357 | 255 |
+| ECDSA-P384-MLDSA65-SDitH3-L3-gf2-short-SHA512 | no | 2147 | 4288 | 11909 | 255 |
+| ECDSA-P384-MLDSA87-MAYO-5-SHA512 | no | 8243 | 4984 | 5707 | 255 |
+| ECDSA-P384-MLDSA87-SNOVA_V_K-SHA512 | no | 3905 | 5040 | 5639 | 255 |
+| ECDSA-P384-MLDSA87-OV-V-pkc-skc-SHA512 | no | 449681 | 4976 | 5018 | 255 |
+| ECDSA-P384-MLDSA87-QRUOV-5q31L10-shake-SHA512 | no | 61205 | 4976 | 5550 | 255 |
+| ECDSA-P384-MLDSA87-SQIsign-p664-17-SHA512 | no | 2858 | 5493 | 5149 | 255 |
+| ECDSA-P384-MLDSA87-FAEST-EM-256S-SHA512 | no | 2753 | 5008 | 19297 | 255 |
+| ECDSA-P384-MLDSA87-mqom3_cat5_gf2_shorter_ct-SHA512 | no | 2793 | 5088 | 15579 | 255 |
+| ECDSA-P384-MLDSA87-SDitH3-L5-gf2-short-SHA512 | no | 2821 | 5219 | 19890 | 255 |
 <!-- END GENERATED ALGORITHMS -->
