@@ -14,12 +14,12 @@ non-separability); Bindel, Herath, McKague and Stebila,
 
 ## Overview
 
-ML-DSA combined with one of the round 3 candidates of NIST's additional signatures (MAYO, SNOVA,
-UOV, QR-UOV, SQIsign, FAEST, MQOM, SDitH), optionally with ECDSA P-384 as well. Every component
+One of the round 3 candidates of NIST's additional signatures (MAYO, SNOVA, UOV, QR-UOV,
+SQIsign, FAEST, MQOM, SDitH) combined with ML-DSA, with ECDSA P-384, or with both. Every component
 signs the same message representative, independently; a composite signature is valid only if
 every component signature is. The result is one signature algorithm with a context string of up
 to 255 bytes. No other implementation defines these algorithms, so they are not interoperable
-and have no OIDs; they are meant for experimenting with the round 3 candidates next to ML-DSA.
+and have no OIDs; they are meant for experimenting with the round 3 candidates next to ML-DSA and ECDSA.
 ECDSA with ML-DSA alone is RFC 10073's design ([rfc10073](rfc10073.md)) and is not defined here.
 
 ## Slots
@@ -27,11 +27,12 @@ ECDSA with ML-DSA alone is RFC 10073's design ([rfc10073](rfc10073.md)) and is n
 | Slot | Type | Role | Family | Required flags | Presence |
 |---|---|---|---|---|---|
 | `classical` | SIG | classical | any (ECDSA or EdDSA) | none | optional |
-| `mldsa` | SIG | PQ | MLDSA | `CTX_STR` | required |
+| `mldsa` | SIG | PQ | MLDSA | `CTX_STR` | optional |
 | `pq` | SIG | PQ | any but ML-DSA | none | required |
 
-ML-DSA needs contexts because it signs with the algorithm's label as its context. The header's
-check macro also requires the EC component to be ECDSA or EdDSA, which are FIPS-approved (FIPS
+ML-DSA needs contexts because it signs with the algorithm's label as its context. The EC
+component and ML-DSA are each optional, but an algorithm has at least one of them, so two or three
+components. The header's check macro checks that, and also requires the EC component to be ECDSA or EdDSA, which are FIPS-approved (FIPS
 186-5) and therefore come first (see Encodings), and the `pq` component not to be ML-DSA. The
 round 3 signatures are implemented through liboqs only, so these algorithms are built with
 `PQH_PQ_BACKEND=liboqs`.
@@ -39,7 +40,8 @@ round 3 signatures are implemented through liboqs only, so these algorithms are 
 ## Encodings
 
 Every value is **pqhybrid-defined** (*). The components appear in one order in every value, and
-sign in that order: the EC component, ML-DSA, the round 3 signature. It is the order rule of the
+sign in that order: the EC component, ML-DSA, the round 3 signature, leaving out the one an
+algorithm does not have (ECDSA P-384 then MAYO-3; ML-DSA-65 then MAYO-3). It is the order rule of the
 KEMs ([rfc9954](../kem/rfc9954.md)): the EC component comes first when it is FIPS-approved, or
 when the PQ component is not approved either. ECDSA P-384 is approved, and so is ML-DSA (FIPS
 204), which comes before the round 3 signature.
@@ -48,7 +50,7 @@ when the PQ component is not approved either. ECDSA P-384 is approved, and so is
 - **Private key:** the components' private keys concatenated; ML-DSA's in the expanded form of
   FIPS 204 (`skEncode`), as liboqs provides it.
 - **Signature:** each component signature preceded by its length, 4 bytes big-endian:
-  `len₁ ‖ σ₁ ‖ len₂ ‖ σ₂ [‖ len₃ ‖ σ₃]`.
+  `len₁ ‖ σ₁ ‖ len₂ ‖ σ₂ [‖ len₃ ‖ σ₃]`, two or three components.
 
 Each diagram has one column per component and one row per value. Every part shows its length
 and its byte range [first–last] within the value; the total is on the right. A signature part is
@@ -281,6 +283,118 @@ public key *  │ pk  97 B  [0–96]                   │ pk  2592 B  [97–268
 secret key *  │ sk  48 B  [0–47]                   │ sk (expanded)  4896 B  [48–4943]  │ sk  275 B  [4944–5218]    │ = 5219 B
 signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  4631 B  […]           │ len || sig  15151 B  […]  │ = 19794–19890 B
               └────────────────────────────────────┴───────────────────────────────────┴───────────────────────────┘
+
+ECDSA-P384-MAYO-3-SHA512-PAR
+              ┌─ ECDSA-P384-SHA384 ────────────────┬─ MAYO-3 ────────────────┐
+public key *  │ pk  97 B  [0–96]                   │ pk  2986 B  [97–3082]   │ = 3083 B
+secret key *  │ sk  48 B  [0–47]                   │ sk  32 B  [48–79]       │ = 80 B
+signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  685 B  […]  │ = 697–793 B
+              └────────────────────────────────────┴─────────────────────────┘
+
+ECDSA-P384-SNOVA_III_K-SHA512-PAR
+              ┌─ ECDSA-P384-SHA384 ────────────────┬─ SNOVA_III_K ───────────┐
+public key *  │ pk  97 B  [0–96]                   │ pk  912 B  [97–1008]    │ = 1009 B
+secret key *  │ sk  48 B  [0–47]                   │ sk  96 B  [48–143]      │ = 144 B
+signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  692 B  […]  │ = 704–800 B
+              └────────────────────────────────────┴─────────────────────────┘
+
+ECDSA-P384-OV-III-pkc-skc-SHA512-PAR
+              ┌─ ECDSA-P384-SHA384 ────────────────┬─ OV-III-pkc-skc ───────────┐
+public key *  │ pk  97 B  [0–96]                   │ pk  189232 B  [97–189328]  │ = 189329 B
+secret key *  │ sk  48 B  [0–47]                   │ sk  32 B  [48–79]          │ = 80 B
+signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  213 B  […]     │ = 225–321 B
+              └────────────────────────────────────┴────────────────────────────┘
+
+ECDSA-P384-QRUOV-3q31L10-shake-SHA512-PAR
+              ┌─ ECDSA-P384-SHA384 ────────────────┬─ QRUOV-3q31L10-shake ────┐
+public key *  │ pk  97 B  [0–96]                   │ pk  34391 B  [97–34487]  │ = 34488 B
+secret key *  │ sk  48 B  [0–47]                   │ sk  32 B  [48–79]        │ = 80 B
+signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  647 B  […]   │ = 659–755 B
+              └────────────────────────────────────┴──────────────────────────┘
+
+ECDSA-P384-SQIsign-p500-27-SHA512-PAR
+              ┌─ ECDSA-P384-SHA384 ────────────────┬─ SQIsign-p500-27 ───────┐
+public key *  │ pk  97 B  [0–96]                   │ pk  129 B  [97–225]     │ = 226 B
+secret key *  │ sk  48 B  [0–47]                   │ sk  417 B  [48–464]     │ = 465 B
+signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  310 B  […]  │ = 322–418 B
+              └────────────────────────────────────┴─────────────────────────┘
+
+ECDSA-P384-FAEST-EM-192S-SHA512-PAR
+              ┌─ ECDSA-P384-SHA384 ────────────────┬─ FAEST-EM-192S ──────────┐
+public key *  │ pk  97 B  [0–96]                   │ pk  48 B  [97–144]       │ = 145 B
+secret key *  │ sk  48 B  [0–47]                   │ sk  48 B  [48–95]        │ = 96 B
+signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  7878 B  […]  │ = 7890–7986 B
+              └────────────────────────────────────┴──────────────────────────┘
+
+ECDSA-P384-mqom3_cat3_gf2_shorter_ct-SHA512-PAR
+              ┌─ ECDSA-P384-SHA384 ────────────────┬─ mqom3_cat3_gf2_shorter_ct ┐
+public key *  │ pk  97 B  [0–96]                   │ pk  78 B  [97–174]         │ = 175 B
+secret key *  │ sk  48 B  [0–47]                   │ sk  108 B  [48–155]        │ = 156 B
+signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  5936 B  […]    │ = 5948–6044 B
+              └────────────────────────────────────┴────────────────────────────┘
+
+ECDSA-P384-SDitH3-L3-gf2-short-SHA512-PAR
+              ┌─ ECDSA-P384-SHA384 ────────────────┬─ SDitH3-L3-gf2-short ────┐
+public key *  │ pk  97 B  [0–96]                   │ pk  98 B  [97–194]       │ = 195 B
+secret key *  │ sk  48 B  [0–47]                   │ sk  208 B  [48–255]      │ = 256 B
+signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  8488 B  […]  │ = 8500–8596 B
+              └────────────────────────────────────┴──────────────────────────┘
+
+ECDSA-P384-MAYO-5-SHA512-PAR
+              ┌─ ECDSA-P384-SHA384 ────────────────┬─ MAYO-5 ────────────────┐
+public key *  │ pk  97 B  [0–96]                   │ pk  5554 B  [97–5650]   │ = 5651 B
+secret key *  │ sk  48 B  [0–47]                   │ sk  40 B  [48–87]       │ = 88 B
+signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  968 B  […]  │ = 980–1076 B
+              └────────────────────────────────────┴─────────────────────────┘
+
+ECDSA-P384-SNOVA_V_K-SHA512-PAR
+              ┌─ ECDSA-P384-SHA384 ────────────────┬─ SNOVA_V_K ─────────────┐
+public key *  │ pk  97 B  [0–96]                   │ pk  1216 B  [97–1312]   │ = 1313 B
+secret key *  │ sk  48 B  [0–47]                   │ sk  96 B  [48–143]      │ = 144 B
+signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  900 B  […]  │ = 912–1008 B
+              └────────────────────────────────────┴─────────────────────────┘
+
+ECDSA-P384-OV-V-pkc-skc-SHA512-PAR
+              ┌─ ECDSA-P384-SHA384 ────────────────┬─ OV-V-pkc-skc ─────────────┐
+public key *  │ pk  97 B  [0–96]                   │ pk  446992 B  [97–447088]  │ = 447089 B
+secret key *  │ sk  48 B  [0–47]                   │ sk  32 B  [48–79]          │ = 80 B
+signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  279 B  […]     │ = 291–387 B
+              └────────────────────────────────────┴────────────────────────────┘
+
+ECDSA-P384-QRUOV-5q31L10-shake-SHA512-PAR
+              ┌─ ECDSA-P384-SHA384 ────────────────┬─ QRUOV-5q31L10-shake ────┐
+public key *  │ pk  97 B  [0–96]                   │ pk  58516 B  [97–58612]  │ = 58613 B
+secret key *  │ sk  48 B  [0–47]                   │ sk  32 B  [48–79]        │ = 80 B
+signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  811 B  […]   │ = 823–919 B
+              └────────────────────────────────────┴──────────────────────────┘
+
+ECDSA-P384-SQIsign-p664-17-SHA512-PAR
+              ┌─ ECDSA-P384-SHA384 ────────────────┬─ SQIsign-p664-17 ───────┐
+public key *  │ pk  97 B  [0–96]                   │ pk  169 B  [97–265]     │ = 266 B
+secret key *  │ sk  48 B  [0–47]                   │ sk  549 B  [48–596]     │ = 597 B
+signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  410 B  […]  │ = 422–518 B
+              └────────────────────────────────────┴─────────────────────────┘
+
+ECDSA-P384-FAEST-EM-256S-SHA512-PAR
+              ┌─ ECDSA-P384-SHA384 ────────────────┬─ FAEST-EM-256S ───────────┐
+public key *  │ pk  97 B  [0–96]                   │ pk  64 B  [97–160]        │ = 161 B
+secret key *  │ sk  48 B  [0–47]                   │ sk  64 B  [48–111]        │ = 112 B
+signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  14558 B  […]  │ = 14570–14666 B
+              └────────────────────────────────────┴───────────────────────────┘
+
+ECDSA-P384-mqom3_cat5_gf2_shorter_ct-SHA512-PAR
+              ┌─ ECDSA-P384-SHA384 ────────────────┬─ mqom3_cat5_gf2_shorter_ct ┐
+public key *  │ pk  97 B  [0–96]                   │ pk  104 B  [97–200]        │ = 201 B
+secret key *  │ sk  48 B  [0–47]                   │ sk  144 B  [48–191]        │ = 192 B
+signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  10840 B  […]   │ = 10852–10948 B
+              └────────────────────────────────────┴────────────────────────────┘
+
+ECDSA-P384-SDitH3-L5-gf2-short-SHA512-PAR
+              ┌─ ECDSA-P384-SHA384 ────────────────┬─ SDitH3-L5-gf2-short ─────┐
+public key *  │ pk  97 B  [0–96]                   │ pk  132 B  [97–228]       │ = 229 B
+secret key *  │ sk  48 B  [0–47]                   │ sk  275 B  [48–322]       │ = 323 B
+signature *   │ len || sig (DER)  12–108 B  [0–…]  │ len || sig  15151 B  […]  │ = 15163–15259 B
+              └────────────────────────────────────┴───────────────────────────┘
 * pqhybrid-defined
 ```
 <!-- END GENERATED LAYOUTS -->
@@ -309,14 +423,16 @@ len(ctx)  length of ctx, one byte (ctx ≤ 255 B)          1 B ─┼─► M'
 ctx       the application's context string          0–255 B ─┤
 PH(M)     SHA-512 of the message                        64 B ─┘
 
-σ_EC     = ECDSA-P384.Sign(sk_EC, M')                       hashes M' with SHA-384
-σ_ML-DSA = ML-DSA.Sign(sk_ML-DSA, M', ctx = Label)          pure ML-DSA, hedged
+σ_EC     = ECDSA-P384.Sign(sk_EC, M')                       if present; hashes M' with SHA-384
+σ_ML-DSA = ML-DSA.Sign(sk_ML-DSA, M', ctx = Label)          if present; pure ML-DSA, hedged
 σ_R3     = R3.Sign(sk_R3, M')                               no context
-signature = [len(σ_EC) ‖ σ_EC ‖] len(σ_ML-DSA) ‖ σ_ML-DSA ‖ len(σ_R3) ‖ σ_R3
+signature = [len(σ_EC) ‖ σ_EC ‖] [len(σ_ML-DSA) ‖ σ_ML-DSA ‖] len(σ_R3) ‖ σ_R3
+            (at least one of the bracketed parts)
 ```
 
 The label is passed as the context to every component that accepts one (`CTX_STR`); in v1 that
-is ML-DSA only. Verification splits the signature by its length fields, rebuilds M′ and checks
+is ML-DSA only, so in an algorithm without ML-DSA no component gets it as context, and the label
+binds the algorithm only through M′, which every component signs. Verification splits the signature by its length fields, rebuilds M′ and checks
 every component signature with its public key, ML-DSA with ctx = Label; the signature is valid
 only if all succeed.
 
@@ -408,6 +524,9 @@ PKCS #8 form is defined for them.
   generation always creates all of them.
 - The round 3 signatures are candidates, not standards; their parameters may change (TODO item
   26).
+- An algorithm of ECDSA P-384 with a round 3 signature has no standardised PQ component: against
+  a quantum adversary it is only as strong as that candidate, and it falls back to ECDSA alone if
+  the candidate is broken.
 
 ## Deviations and limitations
 
@@ -468,4 +587,20 @@ Algorithms of this construction shipped by pqhybrid 0.1.0 (sizes in bytes):
 | ECDSA-P384-MLDSA87-FAEST-EM-256S-SHA512-PAR | no | 2753 | 5008 | 19297 | 255 |
 | ECDSA-P384-MLDSA87-mqom3_cat5_gf2_shorter_ct-SHA512-PAR | no | 2793 | 5088 | 15579 | 255 |
 | ECDSA-P384-MLDSA87-SDitH3-L5-gf2-short-SHA512-PAR | no | 2821 | 5219 | 19890 | 255 |
+| ECDSA-P384-MAYO-3-SHA512-PAR | no | 3083 | 80 | 793 | 255 |
+| ECDSA-P384-SNOVA_III_K-SHA512-PAR | no | 1009 | 144 | 800 | 255 |
+| ECDSA-P384-OV-III-pkc-skc-SHA512-PAR | no | 189329 | 80 | 321 | 255 |
+| ECDSA-P384-QRUOV-3q31L10-shake-SHA512-PAR | no | 34488 | 80 | 755 | 255 |
+| ECDSA-P384-SQIsign-p500-27-SHA512-PAR | no | 226 | 465 | 418 | 255 |
+| ECDSA-P384-FAEST-EM-192S-SHA512-PAR | no | 145 | 96 | 7986 | 255 |
+| ECDSA-P384-mqom3_cat3_gf2_shorter_ct-SHA512-PAR | no | 175 | 156 | 6044 | 255 |
+| ECDSA-P384-SDitH3-L3-gf2-short-SHA512-PAR | no | 195 | 256 | 8596 | 255 |
+| ECDSA-P384-MAYO-5-SHA512-PAR | no | 5651 | 88 | 1076 | 255 |
+| ECDSA-P384-SNOVA_V_K-SHA512-PAR | no | 1313 | 144 | 1008 | 255 |
+| ECDSA-P384-OV-V-pkc-skc-SHA512-PAR | no | 447089 | 80 | 387 | 255 |
+| ECDSA-P384-QRUOV-5q31L10-shake-SHA512-PAR | no | 58613 | 80 | 919 | 255 |
+| ECDSA-P384-SQIsign-p664-17-SHA512-PAR | no | 266 | 597 | 518 | 255 |
+| ECDSA-P384-FAEST-EM-256S-SHA512-PAR | no | 161 | 112 | 14666 | 255 |
+| ECDSA-P384-mqom3_cat5_gf2_shorter_ct-SHA512-PAR | no | 201 | 192 | 10948 | 255 |
+| ECDSA-P384-SDitH3-L5-gf2-short-SHA512-PAR | no | 229 | 323 | 15259 | 255 |
 <!-- END GENERATED ALGORITHMS -->
