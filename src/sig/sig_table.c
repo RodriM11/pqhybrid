@@ -21,6 +21,102 @@ PQH_INTERNAL extern const PQH_SIG pqh_sig_template_rfc10073_mldsa65_ed25519_sha5
 #if defined(PQH_ENABLE_SIG_RFC10073_MLDSA87_ECDSA_P384_SHA512)
 PQH_INTERNAL extern const PQH_SIG pqh_sig_template_rfc10073_mldsa87_ecdsa_p384_sha512;
 #endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_MAYO3_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_mldsa65_mayo3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_SNOVA3_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_mldsa65_snova3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_UOV3_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_mldsa65_uov3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_QRUOV3_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_mldsa65_qruov3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_SQISIGN3_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_mldsa65_sqisign3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_FAEST3_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_mldsa65_faest3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_MQOM3_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_mldsa65_mqom3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_SDITH3_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_mldsa65_sdith3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_MAYO5_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_mldsa87_mayo5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_SNOVA5_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_mldsa87_snova5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_UOV5_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_mldsa87_uov5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_QRUOV5_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_mldsa87_qruov5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_SQISIGN5_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_mldsa87_sqisign5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_FAEST5_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_mldsa87_faest5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_MQOM5_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_mldsa87_mqom5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_SDITH5_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_mldsa87_sdith5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_MAYO3_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_ecdsa_p384_mldsa65_mayo3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_SNOVA3_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_ecdsa_p384_mldsa65_snova3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_UOV3_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_ecdsa_p384_mldsa65_uov3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_QRUOV3_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_ecdsa_p384_mldsa65_qruov3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_SQISIGN3_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_ecdsa_p384_mldsa65_sqisign3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_FAEST3_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_ecdsa_p384_mldsa65_faest3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_MQOM3_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_ecdsa_p384_mldsa65_mqom3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_SDITH3_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_ecdsa_p384_mldsa65_sdith3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_MAYO5_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_ecdsa_p384_mldsa87_mayo5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_SNOVA5_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_ecdsa_p384_mldsa87_snova5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_UOV5_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_ecdsa_p384_mldsa87_uov5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_QRUOV5_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_ecdsa_p384_mldsa87_qruov5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_SQISIGN5_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_ecdsa_p384_mldsa87_sqisign5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_FAEST5_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_ecdsa_p384_mldsa87_faest5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_MQOM5_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_ecdsa_p384_mldsa87_mqom5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_SDITH5_SHA512)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_parallel_ecdsa_p384_mldsa87_sdith5_sha512;
+#endif
 
 const PQH_SIG *const pqh_sig_templates[] = {
 #if defined(PQH_ENABLE_SIG_RFC10073_MLDSA44_ED25519_SHA512)
@@ -40,6 +136,102 @@ const PQH_SIG *const pqh_sig_templates[] = {
 #endif
 #if defined(PQH_ENABLE_SIG_RFC10073_MLDSA87_ECDSA_P384_SHA512)
     &pqh_sig_template_rfc10073_mldsa87_ecdsa_p384_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_MAYO3_SHA512)
+    &pqh_sig_template_composite_parallel_mldsa65_mayo3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_SNOVA3_SHA512)
+    &pqh_sig_template_composite_parallel_mldsa65_snova3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_UOV3_SHA512)
+    &pqh_sig_template_composite_parallel_mldsa65_uov3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_QRUOV3_SHA512)
+    &pqh_sig_template_composite_parallel_mldsa65_qruov3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_SQISIGN3_SHA512)
+    &pqh_sig_template_composite_parallel_mldsa65_sqisign3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_FAEST3_SHA512)
+    &pqh_sig_template_composite_parallel_mldsa65_faest3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_MQOM3_SHA512)
+    &pqh_sig_template_composite_parallel_mldsa65_mqom3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_SDITH3_SHA512)
+    &pqh_sig_template_composite_parallel_mldsa65_sdith3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_MAYO5_SHA512)
+    &pqh_sig_template_composite_parallel_mldsa87_mayo5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_SNOVA5_SHA512)
+    &pqh_sig_template_composite_parallel_mldsa87_snova5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_UOV5_SHA512)
+    &pqh_sig_template_composite_parallel_mldsa87_uov5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_QRUOV5_SHA512)
+    &pqh_sig_template_composite_parallel_mldsa87_qruov5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_SQISIGN5_SHA512)
+    &pqh_sig_template_composite_parallel_mldsa87_sqisign5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_FAEST5_SHA512)
+    &pqh_sig_template_composite_parallel_mldsa87_faest5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_MQOM5_SHA512)
+    &pqh_sig_template_composite_parallel_mldsa87_mqom5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_SDITH5_SHA512)
+    &pqh_sig_template_composite_parallel_mldsa87_sdith5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_MAYO3_SHA512)
+    &pqh_sig_template_composite_parallel_ecdsa_p384_mldsa65_mayo3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_SNOVA3_SHA512)
+    &pqh_sig_template_composite_parallel_ecdsa_p384_mldsa65_snova3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_UOV3_SHA512)
+    &pqh_sig_template_composite_parallel_ecdsa_p384_mldsa65_uov3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_QRUOV3_SHA512)
+    &pqh_sig_template_composite_parallel_ecdsa_p384_mldsa65_qruov3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_SQISIGN3_SHA512)
+    &pqh_sig_template_composite_parallel_ecdsa_p384_mldsa65_sqisign3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_FAEST3_SHA512)
+    &pqh_sig_template_composite_parallel_ecdsa_p384_mldsa65_faest3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_MQOM3_SHA512)
+    &pqh_sig_template_composite_parallel_ecdsa_p384_mldsa65_mqom3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_SDITH3_SHA512)
+    &pqh_sig_template_composite_parallel_ecdsa_p384_mldsa65_sdith3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_MAYO5_SHA512)
+    &pqh_sig_template_composite_parallel_ecdsa_p384_mldsa87_mayo5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_SNOVA5_SHA512)
+    &pqh_sig_template_composite_parallel_ecdsa_p384_mldsa87_snova5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_UOV5_SHA512)
+    &pqh_sig_template_composite_parallel_ecdsa_p384_mldsa87_uov5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_QRUOV5_SHA512)
+    &pqh_sig_template_composite_parallel_ecdsa_p384_mldsa87_qruov5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_SQISIGN5_SHA512)
+    &pqh_sig_template_composite_parallel_ecdsa_p384_mldsa87_sqisign5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_FAEST5_SHA512)
+    &pqh_sig_template_composite_parallel_ecdsa_p384_mldsa87_faest5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_MQOM5_SHA512)
+    &pqh_sig_template_composite_parallel_ecdsa_p384_mldsa87_mqom5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_SDITH5_SHA512)
+    &pqh_sig_template_composite_parallel_ecdsa_p384_mldsa87_sdith5_sha512,
 #endif
     NULL,
 };
@@ -65,6 +257,102 @@ PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_rfc10073_mldsa65_e
 #if defined(PQH_ENABLE_SIG_RFC10073_MLDSA87_ECDSA_P384_SHA512)
 PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_rfc10073_mldsa87_ecdsa_p384_sha512;
 #endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_MAYO3_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_mldsa65_mayo3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_SNOVA3_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_mldsa65_snova3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_UOV3_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_mldsa65_uov3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_QRUOV3_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_mldsa65_qruov3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_SQISIGN3_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_mldsa65_sqisign3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_FAEST3_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_mldsa65_faest3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_MQOM3_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_mldsa65_mqom3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_SDITH3_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_mldsa65_sdith3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_MAYO5_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_mldsa87_mayo5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_SNOVA5_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_mldsa87_snova5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_UOV5_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_mldsa87_uov5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_QRUOV5_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_mldsa87_qruov5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_SQISIGN5_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_mldsa87_sqisign5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_FAEST5_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_mldsa87_faest5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_MQOM5_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_mldsa87_mqom5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_SDITH5_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_mldsa87_sdith5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_MAYO3_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa65_mayo3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_SNOVA3_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa65_snova3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_UOV3_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa65_uov3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_QRUOV3_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa65_qruov3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_SQISIGN3_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa65_sqisign3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_FAEST3_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa65_faest3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_MQOM3_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa65_mqom3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_SDITH3_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa65_sdith3_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_MAYO5_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa87_mayo5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_SNOVA5_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa87_snova5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_UOV5_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa87_uov5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_QRUOV5_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa87_qruov5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_SQISIGN5_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa87_sqisign5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_FAEST5_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa87_faest5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_MQOM5_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa87_mqom5_sha512;
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_SDITH5_SHA512)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa87_sdith5_sha512;
+#endif
 
 const PQH_SIG_LAYOUT_ENTRY *const pqh_sig_layouts[] = {
 #if defined(PQH_ENABLE_SIG_RFC10073_MLDSA44_ED25519_SHA512)
@@ -84,6 +372,102 @@ const PQH_SIG_LAYOUT_ENTRY *const pqh_sig_layouts[] = {
 #endif
 #if defined(PQH_ENABLE_SIG_RFC10073_MLDSA87_ECDSA_P384_SHA512)
     &pqh_sig_layout_rfc10073_mldsa87_ecdsa_p384_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_MAYO3_SHA512)
+    &pqh_sig_layout_composite_parallel_mldsa65_mayo3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_SNOVA3_SHA512)
+    &pqh_sig_layout_composite_parallel_mldsa65_snova3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_UOV3_SHA512)
+    &pqh_sig_layout_composite_parallel_mldsa65_uov3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_QRUOV3_SHA512)
+    &pqh_sig_layout_composite_parallel_mldsa65_qruov3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_SQISIGN3_SHA512)
+    &pqh_sig_layout_composite_parallel_mldsa65_sqisign3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_FAEST3_SHA512)
+    &pqh_sig_layout_composite_parallel_mldsa65_faest3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_MQOM3_SHA512)
+    &pqh_sig_layout_composite_parallel_mldsa65_mqom3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA65_SDITH3_SHA512)
+    &pqh_sig_layout_composite_parallel_mldsa65_sdith3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_MAYO5_SHA512)
+    &pqh_sig_layout_composite_parallel_mldsa87_mayo5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_SNOVA5_SHA512)
+    &pqh_sig_layout_composite_parallel_mldsa87_snova5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_UOV5_SHA512)
+    &pqh_sig_layout_composite_parallel_mldsa87_uov5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_QRUOV5_SHA512)
+    &pqh_sig_layout_composite_parallel_mldsa87_qruov5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_SQISIGN5_SHA512)
+    &pqh_sig_layout_composite_parallel_mldsa87_sqisign5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_FAEST5_SHA512)
+    &pqh_sig_layout_composite_parallel_mldsa87_faest5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_MQOM5_SHA512)
+    &pqh_sig_layout_composite_parallel_mldsa87_mqom5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_MLDSA87_SDITH5_SHA512)
+    &pqh_sig_layout_composite_parallel_mldsa87_sdith5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_MAYO3_SHA512)
+    &pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa65_mayo3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_SNOVA3_SHA512)
+    &pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa65_snova3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_UOV3_SHA512)
+    &pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa65_uov3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_QRUOV3_SHA512)
+    &pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa65_qruov3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_SQISIGN3_SHA512)
+    &pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa65_sqisign3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_FAEST3_SHA512)
+    &pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa65_faest3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_MQOM3_SHA512)
+    &pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa65_mqom3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA65_SDITH3_SHA512)
+    &pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa65_sdith3_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_MAYO5_SHA512)
+    &pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa87_mayo5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_SNOVA5_SHA512)
+    &pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa87_snova5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_UOV5_SHA512)
+    &pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa87_uov5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_QRUOV5_SHA512)
+    &pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa87_qruov5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_SQISIGN5_SHA512)
+    &pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa87_sqisign5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_FAEST5_SHA512)
+    &pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa87_faest5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_MQOM5_SHA512)
+    &pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa87_mqom5_sha512,
+#endif
+#if defined(PQH_ENABLE_SIG_COMPOSITE_PARALLEL_ECDSA_P384_MLDSA87_SDITH5_SHA512)
+    &pqh_sig_layout_composite_parallel_ecdsa_p384_mldsa87_sdith5_sha512,
 #endif
     NULL,
 };

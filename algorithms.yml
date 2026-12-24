@@ -171,3 +171,136 @@ sig:
     - MLDSA65-ECDSA-P384-SHA512
     - MLDSA65-Ed25519-SHA512
     - MLDSA87-ECDSA-P384-SHA512
+
+  # Composite signatures in parallel (docs/DESIGN.md, section 6.5), pqhybrid-defined: ML-DSA
+  # with each round 3 additional signature, without and with ECDSA P-384, at categories 3 and
+  # 5. The name lists the components in order; the label is PQHSIG- and the name.
+  composite_parallel:
+    - name: MLDSA65-MAYO3-SHA512
+      components: [ML_DSA_65, MAYO_3]
+      label: "PQHSIG-MLDSA65-MAYO3-SHA512"
+      prehash: SHA512
+    - name: MLDSA65-SNOVA3-SHA512
+      components: [ML_DSA_65, SNOVA_III_K]
+      label: "PQHSIG-MLDSA65-SNOVA3-SHA512"
+      prehash: SHA512
+    - name: MLDSA65-UOV3-SHA512
+      components: [ML_DSA_65, OV_III_PKC_SKC]
+      label: "PQHSIG-MLDSA65-UOV3-SHA512"
+      prehash: SHA512
+    - name: MLDSA65-QRUOV3-SHA512
+      components: [ML_DSA_65, QRUOV_3Q31L10_SHAKE]
+      label: "PQHSIG-MLDSA65-QRUOV3-SHA512"
+      prehash: SHA512
+    - name: MLDSA65-SQIsign3-SHA512
+      components: [ML_DSA_65, SQISIGN_P500_27]
+      label: "PQHSIG-MLDSA65-SQIsign3-SHA512"
+      prehash: SHA512
+    - name: MLDSA65-FAEST3-SHA512
+      components: [ML_DSA_65, FAEST_EM_192S]
+      label: "PQHSIG-MLDSA65-FAEST3-SHA512"
+      prehash: SHA512
+    - name: MLDSA65-MQOM3-SHA512
+      components: [ML_DSA_65, MQOM3_CAT3_GF2_SHORTER_CT]
+      label: "PQHSIG-MLDSA65-MQOM3-SHA512"
+      prehash: SHA512
+    - name: MLDSA65-SDitH3-SHA512
+      components: [ML_DSA_65, SDITH_L3_GF2_SHORT]
+      label: "PQHSIG-MLDSA65-SDitH3-SHA512"
+      prehash: SHA512
+    - name: MLDSA87-MAYO5-SHA512
+      components: [ML_DSA_87, MAYO_5]
+      label: "PQHSIG-MLDSA87-MAYO5-SHA512"
+      prehash: SHA512
+    - name: MLDSA87-SNOVA5-SHA512
+      components: [ML_DSA_87, SNOVA_V_K]
+      label: "PQHSIG-MLDSA87-SNOVA5-SHA512"
+      prehash: SHA512
+    - name: MLDSA87-UOV5-SHA512
+      components: [ML_DSA_87, OV_V_PKC_SKC]
+      label: "PQHSIG-MLDSA87-UOV5-SHA512"
+      prehash: SHA512
+    - name: MLDSA87-QRUOV5-SHA512
+      components: [ML_DSA_87, QRUOV_5Q31L10_SHAKE]
+      label: "PQHSIG-MLDSA87-QRUOV5-SHA512"
+      prehash: SHA512
+    - name: MLDSA87-SQIsign5-SHA512
+      components: [ML_DSA_87, SQISIGN_P664_17]
+      label: "PQHSIG-MLDSA87-SQIsign5-SHA512"
+      prehash: SHA512
+    - name: MLDSA87-FAEST5-SHA512
+      components: [ML_DSA_87, FAEST_EM_256S]
+      label: "PQHSIG-MLDSA87-FAEST5-SHA512"
+      prehash: SHA512
+    - name: MLDSA87-MQOM5-SHA512
+      components: [ML_DSA_87, MQOM3_CAT5_GF2_SHORTER_CT]
+      label: "PQHSIG-MLDSA87-MQOM5-SHA512"
+      prehash: SHA512
+    - name: MLDSA87-SDitH5-SHA512
+      components: [ML_DSA_87, SDITH_L5_GF2_SHORT]
+      label: "PQHSIG-MLDSA87-SDitH5-SHA512"
+      prehash: SHA512
+    - name: ECDSA-P384-MLDSA65-MAYO3-SHA512
+      components: [ECDSA_P384_SHA384, ML_DSA_65, MAYO_3]
+      label: "PQHSIG-ECDSA-P384-MLDSA65-MAYO3-SHA512"
+      prehash: SHA512
+    - name: ECDSA-P384-MLDSA65-SNOVA3-SHA512
+      components: [ECDSA_P384_SHA384, ML_DSA_65, SNOVA_III_K]
+      label: "PQHSIG-ECDSA-P384-MLDSA65-SNOVA3-SHA512"
+      prehash: SHA512
+    - name: ECDSA-P384-MLDSA65-UOV3-SHA512
+      components: [ECDSA_P384_SHA384, ML_DSA_65, OV_III_PKC_SKC]
+      label: "PQHSIG-ECDSA-P384-MLDSA65-UOV3-SHA512"
+      prehash: SHA512
+    - name: ECDSA-P384-MLDSA65-QRUOV3-SHA512
+      components: [ECDSA_P384_SHA384, ML_DSA_65, QRUOV_3Q31L10_SHAKE]
+      label: "PQHSIG-ECDSA-P384-MLDSA65-QRUOV3-SHA512"
+      prehash: SHA512
+    - name: ECDSA-P384-MLDSA65-SQIsign3-SHA512
+      components: [ECDSA_P384_SHA384, ML_DSA_65, SQISIGN_P500_27]
+      label: "PQHSIG-ECDSA-P384-MLDSA65-SQIsign3-SHA512"
+      prehash: SHA512
+    - name: ECDSA-P384-MLDSA65-FAEST3-SHA512
+      components: [ECDSA_P384_SHA384, ML_DSA_65, FAEST_EM_192S]
+      label: "PQHSIG-ECDSA-P384-MLDSA65-FAEST3-SHA512"
+      prehash: SHA512
+    - name: ECDSA-P384-MLDSA65-MQOM3-SHA512
+      components: [ECDSA_P384_SHA384, ML_DSA_65, MQOM3_CAT3_GF2_SHORTER_CT]
+      label: "PQHSIG-ECDSA-P384-MLDSA65-MQOM3-SHA512"
+      prehash: SHA512
+    - name: ECDSA-P384-MLDSA65-SDitH3-SHA512
+      components: [ECDSA_P384_SHA384, ML_DSA_65, SDITH_L3_GF2_SHORT]
+      label: "PQHSIG-ECDSA-P384-MLDSA65-SDitH3-SHA512"
+      prehash: SHA512
+    - name: ECDSA-P384-MLDSA87-MAYO5-SHA512
+      components: [ECDSA_P384_SHA384, ML_DSA_87, MAYO_5]
+      label: "PQHSIG-ECDSA-P384-MLDSA87-MAYO5-SHA512"
+      prehash: SHA512
+    - name: ECDSA-P384-MLDSA87-SNOVA5-SHA512
+      components: [ECDSA_P384_SHA384, ML_DSA_87, SNOVA_V_K]
+      label: "PQHSIG-ECDSA-P384-MLDSA87-SNOVA5-SHA512"
+      prehash: SHA512
+    - name: ECDSA-P384-MLDSA87-UOV5-SHA512
+      components: [ECDSA_P384_SHA384, ML_DSA_87, OV_V_PKC_SKC]
+      label: "PQHSIG-ECDSA-P384-MLDSA87-UOV5-SHA512"
+      prehash: SHA512
+    - name: ECDSA-P384-MLDSA87-QRUOV5-SHA512
+      components: [ECDSA_P384_SHA384, ML_DSA_87, QRUOV_5Q31L10_SHAKE]
+      label: "PQHSIG-ECDSA-P384-MLDSA87-QRUOV5-SHA512"
+      prehash: SHA512
+    - name: ECDSA-P384-MLDSA87-SQIsign5-SHA512
+      components: [ECDSA_P384_SHA384, ML_DSA_87, SQISIGN_P664_17]
+      label: "PQHSIG-ECDSA-P384-MLDSA87-SQIsign5-SHA512"
+      prehash: SHA512
+    - name: ECDSA-P384-MLDSA87-FAEST5-SHA512
+      components: [ECDSA_P384_SHA384, ML_DSA_87, FAEST_EM_256S]
+      label: "PQHSIG-ECDSA-P384-MLDSA87-FAEST5-SHA512"
+      prehash: SHA512
+    - name: ECDSA-P384-MLDSA87-MQOM5-SHA512
+      components: [ECDSA_P384_SHA384, ML_DSA_87, MQOM3_CAT5_GF2_SHORTER_CT]
+      label: "PQHSIG-ECDSA-P384-MLDSA87-MQOM5-SHA512"
+      prehash: SHA512
+    - name: ECDSA-P384-MLDSA87-SDitH5-SHA512
+      components: [ECDSA_P384_SHA384, ML_DSA_87, SDITH_L5_GF2_SHORT]
+      label: "PQHSIG-ECDSA-P384-MLDSA87-SDitH5-SHA512"
+      prehash: SHA512

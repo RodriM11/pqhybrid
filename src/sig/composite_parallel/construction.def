@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* Composite signatures in parallel, pqhybrid-defined (docs/DESIGN.md, section 6.5;
+ * docs/constructions/sig/composite_parallel.md): two or three components each sign the message
+ * representative of RFC 10073, M' = Prefix || Label || len(ctx) || ctx || PH(M), with this
+ * construction's own prefix; ML-DSA gets the label as its context. The signature is the component
+ * signatures in order, each preceded by its 4-byte big-endian length (LENGTH_PREFIXED); keys are
+ * the component keys concatenated. The order is the slot order: the EC component, ML-DSA, the
+ * other PQ signature. No spec defines algorithms, so every algorithm is defined in
+ * algorithms.yml. */
+
+/*               name                type spec        version flags */
+PQH_CONSTRUCTION(composite_parallel, SIG, "pqhybrid", "1",    DEFINITIONS_ALLOWED | LENGTH_PREFIXED)
+
+/*       name       type role       family required flags  presence */
+PQH_SLOT(classical, SIG, CLASSICAL, ANY,   0,              OPTIONAL)
+PQH_SLOT(mldsa,     SIG, PQ,        MLDSA, CTX_STR,        REQUIRED)
+PQH_SLOT(pq,        SIG, PQ,        ANY,   0,              REQUIRED)
+
+/*        name     type   attribute */
+PQH_PARAM(label,   BYTES, PREFIX_FREE)
+PQH_PARAM(prehash, HASH)
