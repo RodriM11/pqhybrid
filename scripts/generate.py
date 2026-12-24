@@ -322,6 +322,39 @@ def required_flags(c, slots, params):
     return out
 
 
+def size_expr(alg, kind):
+    """C expression of one size of an algorithm: the construction's size macro on its slots, or,
+    for a PQH_SLOT_LIST construction, the sum of its per-component macro over the components.
+
+    Args:
+        alg: the algorithm.
+        kind: PK, SK, CT, SS or SIG.
+
+    Returns:
+        The expression, e.g. "PQH_RFC10073_PK_LEN(ML_DSA_44, ED25519)" or
+        "(PQH_X_PK_PART(ECDSA_P384_SHA384) + PQH_X_PK_PART(MAYO_3))".
+    """
+    cu = alg["construction"]["name"].upper()
+    if alg["construction"]["list"] is None:
+        return f"PQH_{cu}_{kind}_LEN({macro_args(alg)})"
+    return "(" + " + ".join(f"PQH_{cu}_{kind}_PART({cid})" for cid in alg["wire"]) + ")"
+
+
+def alg_components(alg):
+    """The components of an algorithm: in slot order, or in list order for a PQH_SLOT_LIST
+    construction.
+
+    Args:
+        alg: the algorithm.
+
+    Returns:
+        The component IDs.
+    """
+    if alg["construction"]["list"] is not None:
+        return list(alg["wire"])
+    return list(alg["slots"].values())
+
+
 def macro_args(alg):
     """Arguments of a construction's size and check macros for one algorithm: the component IDs
     of its slots in declaration order (NONE for an empty optional slot), then the values of its
@@ -425,9 +458,10 @@ def _parse_construction(path, folder, ctype):
     Returns:
         The construction.
     """
-    allowed = {"PQH_CONSTRUCTION", "PQH_SLOT", "PQH_PARAM", "PQH_PARAM_REQUIRES", "PQH_SPEC_ALG"}
+    allowed = {"PQH_CONSTRUCTION", "PQH_SLOT", "PQH_SLOT_LIST", "PQH_PARAM", "PQH_PARAM_REQUIRES",
+               "PQH_SPEC_ALG"}
     c = None
-    slots, params, requires, spec = [], [], [], []
+    slots, params, requires, spec, lists = [], [], [], [], []
     for macro, args, line in parse_def(path, allowed):
         where = f"{path}:{line}"
         if macro == "PQH_CONSTRUCTION":
@@ -463,6 +497,22 @@ def _parse_construction(path, folder, ctype):
                 raise GenError(f"{where}: last PQH_SLOT argument must be REQUIRED or OPTIONAL")
             slots.append({"name": name, "role": role, "family": family,
                           "flags": _flags(req, where), "optional": opt == "OPTIONAL"})
+        elif macro == "PQH_SLOT_LIST":
+            if len(args) != 7:
+                raise GenError(f"{where}: PQH_SLOT_LIST takes 7 arguments")
+            name, stype, role, family, req, minimum, needs = args
+            if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
+                raise GenError(f"{where}: invalid slot list name '{name}'")
+            if stype != ctype:
+                raise GenError(f"{where}: slot list type must be {ctype}")
+            if role not in ROLES + ("ANY",):
+                raise GenError(f"{where}: slot list role must be CLASSICAL, PQ or ANY")
+            if needs not in ROLES + ("NONE",):
+                raise GenError(f"{where}: last PQH_SLOT_LIST argument must be CLASSICAL, PQ or "
+                               f"NONE")
+            lists.append({"name": name, "role": role, "family": family,
+                          "flags": _flags(req, where), "min": _int(minimum, where),
+                          "needs": None if needs == "NONE" else needs, "where": where})
         elif macro == "PQH_PARAM":
             params.append(_parse_param(args, where))
         elif macro == "PQH_PARAM_REQUIRES":
@@ -474,8 +524,24 @@ def _parse_construction(path, folder, ctype):
             spec.append((args, where))
     if c is None:
         raise GenError(f"{path}: missing PQH_CONSTRUCTION")
-    if not slots:
-        raise GenError(f"{path}: a construction needs at least one PQH_SLOT")
+    c["list"] = None
+    if lists:
+        lst = lists[0]
+        if len(lists) > 1 or slots:
+            raise GenError(f"{lst['where']}: a construction has either PQH_SLOT lines or one "
+                           f"PQH_SLOT_LIST")
+        if requires or spec:
+            raise GenError(f"{lst['where']}: PQH_PARAM_REQUIRES and PQH_SPEC_ALG need PQH_SLOT "
+                           f"lines, not a PQH_SLOT_LIST")
+        if "DEFINITIONS_ALLOWED" not in c["flags"] or "WIRE_ORDER" in c["flags"]:
+            raise GenError(f"{lst['where']}: a PQH_SLOT_LIST construction needs "
+                           f"DEFINITIONS_ALLOWED, and not WIRE_ORDER (the list order is the wire "
+                           f"order)")
+        if lst["min"] < 1:
+            raise GenError(f"{lst['where']}: a PQH_SLOT_LIST needs at least one component")
+        c["list"] = lst
+    elif not slots:
+        raise GenError(f"{path}: a construction needs PQH_SLOT lines or a PQH_SLOT_LIST")
     if len({s["name"] for s in slots}) != len(slots):
         raise GenError(f"{path}: duplicate slot names")
     if len({p["name"] for p in params}) != len(params):
@@ -652,6 +718,42 @@ def _assign_slots(c, comp_ids, comps, where):
     return valid[0]
 
 
+def _check_list(c, comp_ids, comps, where):
+    """Checks the components of a definition against the construction's PQH_SLOT_LIST: at least
+    its minimum number, none twice, each of the list's type, role and family with its flags, and
+    at least one of the role it needs.
+
+    Args:
+        c: the construction.
+        comp_ids: the component IDs listed by the definition, in wire order.
+        comps: the component catalogue.
+        where: location (file:line or entry) used in error messages.
+    """
+    lst = c["list"]
+    for cid in comp_ids:
+        if cid not in comps:
+            raise GenError(f"{where}: unknown component '{cid}'")
+    if len(set(comp_ids)) != len(comp_ids):
+        raise GenError(f"{where}: a component is listed twice")
+    if len(comp_ids) < lst["min"]:
+        raise GenError(f"{where}: '{c['name']}' needs at least {lst['min']} components")
+    for cid in comp_ids:
+        comp = comps[cid]
+        if comp["type"] != c["type"]:
+            raise GenError(f"{where}: '{cid}' is not a {c['type']} component")
+        if lst["role"] != "ANY" and comp["role"] != lst["role"]:
+            raise GenError(f"{where}: '{c['name']}' needs {lst['role']} components; '{cid}' is not")
+        if lst["family"] != "ANY" and comp["family"] != lst["family"]:
+            raise GenError(f"{where}: '{c['name']}' needs {lst['family']} components; '{cid}' is "
+                           f"not")
+        missing = set(lst["flags"]) - set(comp["flags"])
+        if missing:
+            raise GenError(f"{where}: '{c['name']}' requires {sorted(missing)}, which '{cid}' does "
+                           f"not have")
+    if lst["needs"] and not any(comps[cid]["role"] == lst["needs"] for cid in comp_ids):
+        raise GenError(f"{where}: '{c['name']}' needs at least one {lst['needs']} component")
+
+
 def _check_slots(c, assign, params, comps, where):
     """Checks a slot assignment against the construction: required slots filled, type, role,
     family and flags of each component (including flags implied by parameter values).
@@ -700,7 +802,7 @@ def _check_varlen(alg, comps, where):
     c = alg["construction"]
     if c["type"] != "SIG" or "LENGTH_PREFIXED" in c["flags"]:
         return
-    order = alg["wire"] if "WIRE_ORDER" in c["flags"] else \
+    order = alg["wire"] if "WIRE_ORDER" in c["flags"] or c["list"] else \
         [alg["slots"][s["name"]] for s in c["slots"] if s["name"] in alg["slots"]]
     varlen = [cid for cid in order if "VARLEN_SIG" in comps[cid]["flags"]]
     if len(varlen) > 1:
@@ -884,7 +986,11 @@ def _load_entry(c, entry, comps, where):
     comp_ids = entry["components"]
     if not isinstance(comp_ids, list) or not all(isinstance(x, str) for x in comp_ids):
         raise GenError(f"{where}: 'components' must be a list of component IDs")
-    assign = _assign_slots(c, comp_ids, comps, where)
+    if c["list"] is not None:
+        _check_list(c, comp_ids, comps, where)
+        assign = {}
+    else:
+        assign = _assign_slots(c, comp_ids, comps, where)
     params = {}
     for p in c["params"]:
         v = entry[p["name"]]
@@ -894,7 +1000,8 @@ def _load_entry(c, entry, comps, where):
             if not isinstance(v, str):
                 raise GenError(f"{where}: {p['name']} must be a {p['type']} identifier")
             params[p["name"]] = _identifier_value(p, v, f"{where}: {p['name']}")
-    _check_slots(c, assign, params, comps, where)
+    if c["list"] is None:
+        _check_slots(c, assign, params, comps, where)
     alg = {"name": name, "construction": c, "slots": assign, "params": params,
            "standard": False, "wire": list(comp_ids)}
     _check_varlen(alg, comps, where)
@@ -1082,7 +1189,7 @@ def gen_variant(alg):
     cname = c["name"]
     cu = cname.upper()
     enable = f"PQH_ENABLE_{cmake_name(alg).upper()}"
-    slot_args = macro_args(alg)
+    slot_args = macro_args(alg) if c["list"] is None else ""
     out = [SPDX_C,
            f"/* {GENERATED} Source: algorithms.yml, src/{ctype.lower()}/{cname}/construction.def */",
            "", f'#include "../{cname}.h"', "", f"#if defined({enable})", ""]
@@ -1091,6 +1198,11 @@ def gen_variant(alg):
             out.append(f"static const uint8_t param_{p['name']}[] = {_c_bytes(alg['params'][p['name']])};")
     if any(p["type"] == "BYTES" for p in c["params"]):
         out.append("")
+    lst = c["list"]
+    if lst is not None:
+        out.append(f"static const PQH_{ctype}_COMP_ID list_{lst['name']}[] = {{")
+        out += [f"    PQH_COMP_{cid}," for cid in alg["wire"]]
+        out += ["};", ""]
     out.append(f"static const PQH_{cu}_PARAMS params = {{")
     for s in c["slots"]:
         cid = alg["slots"].get(s["name"])
@@ -1110,7 +1222,14 @@ def gen_variant(alg):
     if "WIRE_ORDER" in c["flags"]:
         out.append(f"    .n = {len(alg['wire'])},")
         out.append("    .wire = {" + ", ".join(f"PQH_COMP_{x}" for x in alg["wire"]) + "},")
-    out += ["};", "", f"PQH_{cu}_CHECK({slot_args});", ""]
+    if lst is not None:
+        out.append(f"    .n = {len(alg['wire'])},")
+        out.append(f"    .{lst['name']} = list_{lst['name']},")
+        out += ["};", ""]
+        out += [f"PQH_{cu}_CHECK({cid});" for cid in alg["wire"]]
+        out.append("")
+    else:
+        out += ["};", "", f"PQH_{cu}_CHECK({slot_args});", ""]
     if ctype == "KEM":
         out += [
             "static PQH_STATUS keypair(uint8_t *pk, uint8_t *sk) {",
@@ -1129,10 +1248,10 @@ def gen_variant(alg):
             f"    .spec_version = {_c_str(c['spec_version'])},",
             f"    .standard = {1 if alg['standard'] else 0},",
             f"    .raw_shared_secret = {1 if 'RAW_SHARED_SECRET' in c['flags'] else 0},",
-            f"    .length_public_key = PQH_{cu}_PK_LEN({slot_args}),",
-            f"    .length_secret_key = PQH_{cu}_SK_LEN({slot_args}),",
-            f"    .length_ciphertext = PQH_{cu}_CT_LEN({slot_args}),",
-            f"    .length_shared_secret = PQH_{cu}_SS_LEN({slot_args}),",
+            f"    .length_public_key = {size_expr(alg, 'PK')},",
+            f"    .length_secret_key = {size_expr(alg, 'SK')},",
+            f"    .length_ciphertext = {size_expr(alg, 'CT')},",
+            f"    .length_shared_secret = {size_expr(alg, 'SS')},",
             "    .keypair = keypair,", "    .encaps = encaps,", "    .decaps = decaps,", "};",
             "",
             f"PQH_INTERNAL const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_{symbol(alg)};",
@@ -1160,9 +1279,9 @@ def gen_variant(alg):
             f"    .spec = {_c_str(c['spec'])},",
             f"    .spec_version = {_c_str(c['spec_version'])},",
             f"    .standard = {1 if alg['standard'] else 0},",
-            f"    .length_public_key = PQH_{cu}_PK_LEN({slot_args}),",
-            f"    .length_secret_key = PQH_{cu}_SK_LEN({slot_args}),",
-            f"    .length_signature = PQH_{cu}_SIG_LEN({slot_args}),",
+            f"    .length_public_key = {size_expr(alg, 'PK')},",
+            f"    .length_secret_key = {size_expr(alg, 'SK')},",
+            f"    .length_signature = {size_expr(alg, 'SIG')},",
             f"    .length_ctx_str_max = PQH_{cu}_CTX_STR_MAX,",
             "    .keypair = keypair,", "    .sign = sign,", "    .verify = verify,", "};",
             "",
@@ -1212,6 +1331,27 @@ def gen_table(ctype, algs):
                 f"    &pqh_{lt}_layout_{symbol(a)},", "#endif"]
     out += ["    NULL,", "};", ""]
     return "\n".join(out)
+
+
+def gen_layout_limit(algs):
+    """Generates layout_generated.h: the most parts of one layout value, one per component of the
+    algorithm with the most components (at least 3, the most a slot construction has today), so
+    that a PQH_SLOT_LIST construction has no fixed maximum.
+
+    Args:
+        algs: the algorithms.
+
+    Returns:
+        The file's text.
+    """
+    most = max([3] + [len(alg_components(a)) for a in algs])
+    return "\n".join([
+        SPDX_C, f"/* {GENERATED} Source: algorithms.yml */", "",
+        "#ifndef PQH_LAYOUT_GENERATED_H", "#define PQH_LAYOUT_GENERATED_H", "",
+        "/* Most parts of one value of a layout: one per component of the algorithm with the most",
+        " * components, and at least 3. */",
+        f"#define PQH_LAYOUT_MAX_PARTS {most}", "",
+        "#endif /* PQH_LAYOUT_GENERATED_H */", ""])
 
 
 def gen_cmake(algs, comps, backends):
@@ -1264,13 +1404,17 @@ def gen_cmake(algs, comps, backends):
         out.append(f"set(PQH_ALG_CONSTRUCTION_{n} {c['type'].lower()}/{c['name']})")
         out.append(f"set(PQH_ALG_SOURCE_{n} "
                    f"{c['type'].lower()}/{c['name']}/{dir_name(a['name'])}/variant.c)")
-        out.append(f"set(PQH_ALG_COMPONENTS_{n} {' '.join(a['slots'].values())})")
-        cu = c["name"].upper()
-        slot_args = macro_args(a)
+        out.append(f"set(PQH_ALG_COMPONENTS_{n} {' '.join(alg_components(a))})")
         kinds = ("PK", "SK", "CT", "SS") if c["type"] == "KEM" else ("PK", "SK", "SIG")
         out.append(f"set(PQH_ALG_HEADER_{n} {c['type'].lower()}/{c['name']}/{c['name']}.h)")
         for k in kinds:
-            out.append(f"set(PQH_ALG_{k}_LEN_{n} \"PQH_{cu}_{k}_LEN({slot_args})\")")
+            out.append(f"set(PQH_ALG_{k}_LEN_{n} \"{size_expr(a, k)}\")")
+        if c["list"] is not None:
+            flags = [f for f in c["list"]["flags"] if f not in PROPERTY_FLAGS]
+            if flags:
+                out += [f"set(PQH_ALG_REQUIRED_FLAGS_{n}_{cid} {' '.join(flags)})"
+                        for cid in a["wire"]]
+            continue
         needed = required_flags(c, a["slots"], a["params"])
         for s in c["slots"]:
             cid = a["slots"].get(s["name"])
@@ -1415,6 +1559,7 @@ def outputs(root):
         files[f"src/{c['type'].lower()}/{c['name']}/{dir_name(a['name'])}/variant.c"] = \
             gen_variant(a)
     files["cmake/alg_support_generated.cmake"] = gen_cmake(algs, comps, backends)
+    files["src/common/layout_generated.h"] = gen_layout_limit(algs)
     md_path = os.path.join(root, "docs/BACKENDS.md")
     existing = read_text(md_path)
     files["docs/BACKENDS.md"] = gen_backends_md(backends, comps, existing)
