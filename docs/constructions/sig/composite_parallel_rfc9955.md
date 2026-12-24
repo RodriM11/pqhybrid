@@ -548,18 +548,20 @@ PKCS #8 form is defined for them.
 ## Testing
 
 No published vectors exist. `tests/hybrid/test_sig_algs.c` checks every algorithm against sizes
-written from the components' specifications; round trips with contexts of 0, 16 and 255 bytes
-and the rejection of 256; M′ rebuilt independently, the signature split independently by its
-length fields, and each component signature verified on its own over M′ (ML-DSA with the label
-as context, and not without it); rejection of another message or context, a changed byte in each
-component signature, each length field one more or one less or with its highest byte changed, a
-truncated or extended signature, a component signature taken from another key pair's signature,
-and two component signatures swapped; and the byte layouts.
-`tests/hybrid/test_composite_parallel_rfc9955.c` runs the construction directly on four
-components that no shipped algorithm has (ECDSA P-256, ECDSA P-384, Ed25519 and ML-DSA-65): a
-round trip, the length fields, and a changed byte in each component signature rejected. With `PQH_TEST_QUICK` (Valgrind), the algorithms with FAEST, SQIsign, MQOM or SDitH
-are left out. The components themselves are tested by their own vectors (docs/DESIGN.md, section
-15.2).
+written from the components' specifications; round trips with contexts of 0, 16 and 255 bytes and
+the rejection of 256; M′ rebuilt independently, the signature split independently by its length
+fields, and each component signature verified on its own over M′ (ML-DSA with the label as context,
+and not without it); rejection of another message or context, a changed byte in each component
+signature, each length field one more or one less or with its highest byte changed, a truncated or
+extended signature, a component signature taken from another key pair's signature, and two
+component signatures swapped; that the first component signature taken from another signature of
+the same message under the same key still verifies, which composite_nested_rfc9955 rejects; and the
+byte layouts. `tests/hybrid/test_composite_parallel_rfc9955.c` runs the construction directly on
+four components that no shipped algorithm has (ECDSA P-256, ECDSA P-384, Ed25519 and ML-DSA-65): a
+round trip, the length fields, and a changed byte in each component signature rejected. With
+`PQH_TEST_QUICK` (Valgrind), the algorithms with FAEST, SQIsign, MQOM, SDitH or ML-DSA-87 are left
+out (the last run the same code as those with ML-DSA-65). The components themselves are tested by
+their own vectors (docs/DESIGN.md, section 15.2).
 
 ## Algorithms
 
