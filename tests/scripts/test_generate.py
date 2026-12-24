@@ -61,10 +61,11 @@ Rejected inputs (test_unknown_construction ... test_component_consistency), one 
 DESIGN.md section 12.3: unknown construction or spec algorithm, wildcards, definitions where not
 allowed, missing or unexpected definition fields, unknown components, unassignable slots,
 missing required flags, reused UNIQUE parameters (against the spec table and between
-definitions), duplicate names, more than one VARLEN_SIG component, a backend claiming a flag the
-component's standard does not define, a backend declaring a component twice or an unknown
-symmetric primitive, an unknown hash in a HASH parameter, and inconsistent component
-declarations.
+definitions), duplicate names, more than one VARLEN_SIG component or one not last in the wire
+order (except in a LENGTH_PREFIXED construction), a PREFIX_FREE label that is a prefix of
+another, a backend claiming a flag the component's standard does not define, a backend
+declaring a component twice or an unknown symmetric primitive, an unknown hash in a HASH
+parameter, and inconsistent component declarations.
 
 Running
 -------
@@ -544,6 +545,72 @@ class GeneratorTest(unittest.TestCase):
                   label: x
                   prehash: SHA512
         """, "cannot be assigned")
+
+    # A signature construction whose classical slot comes first, so that a VARLEN_SIG component
+    # is not last in the wire order, with a PREFIX_FREE label.
+    FIRST_CONSTRUCTION = """
+PQH_CONSTRUCTION(test_first, SIG, "first-spec", "1", DEFINITIONS_ALLOWED)
+PQH_SLOT(classical, SIG, CLASSICAL, ANY, 0, REQUIRED)
+PQH_SLOT(pq, SIG, PQ, ANY, 0, REQUIRED)
+PQH_PARAM(label, BYTES, PREFIX_FREE)
+"""
+    FIRST_ALGS = """
+        sig:
+          test_first:
+            - name: FIRST-A
+              components: [PQ_S, CL_S]
+              label: "lab:A"
+            - name: FIRST-B
+              components: [PQ_S, CL_S2]
+              label: "lab:B"
+    """
+
+    def first_tree(self, flags):
+        """Creates a fixture tree with the test_first construction.
+
+        Args:
+            flags: the construction's flags.
+
+        Returns:
+            The tree.
+        """
+        t = self.tree(self.FIRST_ALGS)
+        t.write("src/sig/test_first/construction.def",
+                self.FIRST_CONSTRUCTION.replace("DEFINITIONS_ALLOWED)", flags + ")"))
+        return t
+
+    def test_varlen_last(self):
+        """Without length prefixes, a VARLEN_SIG component must be last in the wire order."""
+        t = self.first_tree("DEFINITIONS_ALLOWED")
+        with self.assertRaises(generate.GenError) as cm:
+            generate.outputs(t.root)
+        self.assertIn("the VARLEN_SIG component 'CL_S' must be last in the wire order",
+                      str(cm.exception))
+
+    def test_length_prefixed(self):
+        """LENGTH_PREFIXED lifts the VARLEN_SIG rules, and applies to signature constructions
+        only."""
+        t = self.first_tree("DEFINITIONS_ALLOWED | LENGTH_PREFIXED")
+        generate.outputs(t.root)
+        t = self.tree("kem: {}\n")
+        t.write("src/kem/test_kem/construction.def",
+                KEM_CONSTRUCTION.replace("DEFINITIONS_ALLOWED)", "LENGTH_PREFIXED)"))
+        with self.assertRaises(generate.GenError) as cm:
+            generate.outputs(t.root)
+        self.assertIn("LENGTH_PREFIXED applies to signature constructions only", str(cm.exception))
+
+    def test_prefix_free_labels(self):
+        """A PREFIX_FREE label may not be a prefix of another."""
+        t = self.first_tree("DEFINITIONS_ALLOWED | LENGTH_PREFIXED")
+        t.write("algorithms.yml", textwrap.dedent(self.FIRST_ALGS.replace('"lab:B"',
+                                                                          '"lab:A-B"')))
+        with self.assertRaises(generate.GenError) as cm:
+            generate.outputs(t.root)
+        msg = str(cm.exception)
+        self.assertIn("test_first: the label of 'FIRST-A' (\"lab:A\") is the beginning of the "
+                      "label of 'FIRST-B' (\"lab:A-B\")", msg)
+        self.assertIn("no label may be the beginning of another label", msg)
+        self.assertIn("Choose a label for 'FIRST-A'", msg)
 
     def test_unknown_hash(self):
         """A HASH parameter must name a PQH_HASH_ID, in a definition and in the spec table."""

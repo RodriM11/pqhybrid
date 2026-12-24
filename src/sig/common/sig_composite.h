@@ -1,0 +1,84 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* Shared parts of the composite signature constructions (docs/DESIGN.md, section 6.5): the
+ * message representative of RFC 10073, section 3.2, which rfc10073, composite_parallel_rfc9955 and
+ * composite_nested_rfc9955 sign, and the length-prefixed signature encoding of
+ * composite_parallel_rfc9955 and composite_nested_rfc9955. Internal.
+ *
+ *   M'  = Prefix || Label || len(ctx) || ctx || PH(M)
+ *   sig = len_1 || sig_1 || ... || len_n || sig_n      (len_i: 4 bytes, big-endian) */
+
+#ifndef PQH_SIG_COMPOSITE_H
+#define PQH_SIG_COMPOSITE_H
+
+#include "../../common/component_sig/component_sig.h"
+#include "../../common/symmetric/digest/digest.h"
+
+/* Length of the prefix of M' in every construction using it (RFC 10073: 32 bytes). */
+#define PQH_SIG_COMPOSITE_PREFIX_LEN 32
+
+/* Longest label: the label is also the context of the components with CTX_STR, at most 255
+ * bytes (FIPS 204, FIPS 205). */
+#define PQH_SIG_COMPOSITE_LABEL_MAX 255
+
+/* Longest context string: len(ctx) is one byte. */
+#define PQH_SIG_COMPOSITE_CTX_STR_MAX 255
+
+/* Longest M'. */
+#define PQH_SIG_COMPOSITE_MP_MAX                                                                   \
+    (PQH_SIG_COMPOSITE_PREFIX_LEN + PQH_SIG_COMPOSITE_LABEL_MAX + 1 +                              \
+     PQH_SIG_COMPOSITE_CTX_STR_MAX + PQH_HASH_MAX_LEN)
+
+/* Length of each length field of a length-prefixed signature. */
+#define PQH_SIG_COMPOSITE_LEN_BYTES 4
+
+/* Largest number of components of a length-prefixed signature. */
+#define PQH_SIG_COMPOSITE_MAX 3
+
+/**
+ * Builds the message representative M' = Prefix || Label || len(ctx) || ctx || PH(M).
+ *
+ * @param[out] mp M', PQH_SIG_COMPOSITE_MP_MAX bytes
+ * @param[out] mp_len its length
+ * @param prefix the construction's prefix, PQH_SIG_COMPOSITE_PREFIX_LEN bytes
+ * @param label the algorithm's label
+ * @param label_len its length, at most PQH_SIG_COMPOSITE_LABEL_MAX
+ * @param prehash PH
+ * @param m message; may be NULL if mlen is 0
+ * @param mlen message length
+ * @param ctx context string; may be NULL if ctxlen is 0
+ * @param ctxlen context length, at most PQH_SIG_COMPOSITE_CTX_STR_MAX
+ * @return PQH_SUCCESS, or PQH_ERROR for a label or context that is too long or a hash failure.
+ */
+PQH_INTERNAL PQH_STATUS pqh_sig_composite_message(uint8_t *mp, size_t *mp_len,
+                                                  const uint8_t *prefix, const uint8_t *label,
+                                                  size_t label_len, PQH_HASH_ID prehash,
+                                                  const uint8_t *m, size_t mlen, const uint8_t *ctx,
+                                                  size_t ctxlen);
+
+/**
+ * Writes a length field of a length-prefixed signature.
+ *
+ * @param[out] out PQH_SIG_COMPOSITE_LEN_BYTES bytes
+ * @param len the length, big-endian
+ */
+PQH_INTERNAL void pqh_sig_composite_put_len(uint8_t *out, size_t len);
+
+/**
+ * Splits a length-prefixed signature into its component signatures. Strict: each length field
+ * must fit in what remains and lie within its component's signature lengths, and nothing may
+ * follow the last component signature.
+ *
+ * @param comp the components, in wire order
+ * @param n number of components, 1 to PQH_SIG_COMPOSITE_MAX
+ * @param sig the signature
+ * @param sig_len its length
+ * @param[out] part where each component signature starts in sig (n entries)
+ * @param[out] part_len each component signature's length (n entries)
+ * @return PQH_SUCCESS, or PQH_ERR_VERIFY for a signature that is not so encoded.
+ */
+PQH_INTERNAL PQH_STATUS pqh_sig_composite_split(const PQH_SIG_COMP_ID *comp, size_t n,
+                                                const uint8_t *sig, size_t sig_len,
+                                                const uint8_t **part, size_t *part_len);
+
+#endif /* PQH_SIG_COMPOSITE_H */

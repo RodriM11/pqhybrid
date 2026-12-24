@@ -17,6 +17,7 @@
 #include "../../common/component_sig/component_sig.h"
 #include "../../common/components/ec_scalar.h"
 #include "../../common/symmetric/digest/digest.h"
+#include "../common/sig_composite.h"
 #include "../sig_internal.h"
 
 typedef struct {
@@ -32,10 +33,10 @@ typedef struct {
 
 /* Longest label: the label is also ML-DSA's context, at most 255 bytes (FIPS 204), so no label
  * ML-DSA accepts is rejected. */
-#define PQH_RFC10073_LABEL_MAX 255
+#define PQH_RFC10073_LABEL_MAX PQH_SIG_COMPOSITE_LABEL_MAX
 
 /* Longest context string (section 2.2: len(ctx) is one byte). */
-#define PQH_RFC10073_CTX_STR_MAX 255
+#define PQH_RFC10073_CTX_STR_MAX PQH_SIG_COMPOSITE_CTX_STR_MAX
 
 /* tradSK: ECDSA private keys are ECPrivateKeys, others raw. */
 #define PQH_RFC10073_TRAD_SK_LEN(classical)                                                        \

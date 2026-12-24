@@ -131,6 +131,25 @@ class CheckDocsTest(unittest.TestCase):
         self.assertEqual(problems, ["f3: @param m missing", "lonely: no description",
                                     "lonely: no description"])
 
+    def test_c_result_type_on_its_own_line(self):
+        """A declaration whose result type clang-format put on the line before its name is
+        documented by the comment above the result type; an undocumented one is reported."""
+        ret, problems = self.check({
+            "b.h": """
+                /**
+                 * Documented.
+                 *
+                 * @param n a number
+                 */
+                PQH_INTERNAL void
+                documented(size_t n);
+
+                PQH_INTERNAL int
+                bare(size_t n);
+                """})
+        self.assertEqual(ret, 1)
+        self.assertEqual(problems, ["bare: no description"])
+
     def test_python(self):
         """Functions need Args: entries and Returns: when they return a value; classes a
         docstring; setUp/tearDown are exempt."""

@@ -12,8 +12,13 @@ PQH_CONSTRUCTION(rfc10073, SIG, "RFC 10073", "RFC",  DEFINITIONS_ALLOWED)
 PQH_SLOT(pq,        SIG, PQ,        MLDSA, SEED_KEYGEN | CTX_STR,  REQUIRED)
 PQH_SLOT(classical, SIG, CLASSICAL, ANY,   0,                      REQUIRED)
 
+/* PREFIX_FREE: no label may be the beginning of another label of this construction (nor equal to
+ * one). M' continues after the label with len(ctx) || ctx, so if label A were the beginning of
+ * label B, a context for A could supply B's remaining bytes, and A and B would sign the same
+ * bytes. The spec's labels below are prefix-free; scripts/generate.py rejects a definition in
+ * algorithms.yml whose label breaks this. */
 /*        name     type   attribute */
-PQH_PARAM(label,   BYTES, UNIQUE)
+PQH_PARAM(label,   BYTES, PREFIX_FREE)
 PQH_PARAM(prehash, HASH)
 
 /* Spec algorithm table (section 6): the algorithms whose components pqhybrid has. Name without
