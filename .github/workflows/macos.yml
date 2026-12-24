@@ -27,15 +27,15 @@ env:
   REF: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
+  # One job builds both configurations one after the other: each run then waits for one macOS
+  # runner instead of two (macOS arm64 runners are scarce; a job that gets none is cancelled after
+  # about 15 minutes). The shared configuration runs even if the static one fails, so that both
+  # are reported.
   build-test:
-    name: ${{ matrix.os }} / ${{ matrix.cc }} / shared=${{ matrix.shared }} / logging=${{ matrix.logging }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {os: macos-15, cc: clang, shared: "OFF", threads: auto, logging: "ON"}
-          - {os: macos-15, cc: clang, shared: "ON", threads: auto, logging: "OFF"}
+    name: macos-15 / clang / static with logging, shared without
+    runs-on: macos-15
+    env:
+      CC: clang
     steps:
       - name: Install dependencies
         run: brew install ninja && python3 -m pip install --break-system-packages pyyaml
@@ -50,15 +50,32 @@ jobs:
         uses: ./.github/actions/openssl
       - name: liboqs
         uses: ./.github/actions/liboqs
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DPQH_THREADS=${{ matrix.threads }} -DPQH_LOGGING=${{ matrix.logging }} -DPQH_WERROR=ON
-      - name: Build
-        run: cmake --build build
-      - name: Test
-        run: ctest --test-dir build --output-on-failure
-      - name: Install and build a find_package() consumer
+
+      - name: "Static, logging on: configure and build"
         run: |
-          cmake --install build --prefix "$RUNNER_TEMP/prefix"
-          cmake -S tests/install -B build-consumer -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/prefix"
-          cmake --build build-consumer
-          LD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" DYLD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}" build-consumer/consumer
+          cmake -S . -B build-static -G Ninja -DCMAKE_C_COMPILER=$CC -DBUILD_SHARED_LIBS=OFF -DPQH_THREADS=auto -DPQH_LOGGING=ON -DPQH_WERROR=ON
+          cmake --build build-static
+      - name: "Static, logging on: test"
+        run: ctest --test-dir build-static --output-on-failure
+      - name: "Static, logging on: install and build a find_package() consumer"
+        run: |
+          cmake --install build-static --prefix "$RUNNER_TEMP/prefix-static"
+          cmake -S tests/install -B consumer-static -G Ninja -DCMAKE_C_COMPILER=$CC -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/prefix-static"
+          cmake --build consumer-static
+          DYLD_LIBRARY_PATH="$RUNNER_TEMP/prefix-static/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}" consumer-static/consumer
+
+      - name: "Shared, logging off: configure and build"
+        if: ${{ !cancelled() }}
+        run: |
+          cmake -S . -B build-shared -G Ninja -DCMAKE_C_COMPILER=$CC -DBUILD_SHARED_LIBS=ON -DPQH_THREADS=auto -DPQH_LOGGING=OFF -DPQH_WERROR=ON
+          cmake --build build-shared
+      - name: "Shared, logging off: test"
+        if: ${{ !cancelled() }}
+        run: ctest --test-dir build-shared --output-on-failure
+      - name: "Shared, logging off: install and build a find_package() consumer"
+        if: ${{ !cancelled() }}
+        run: |
+          cmake --install build-shared --prefix "$RUNNER_TEMP/prefix-shared"
+          cmake -S tests/install -B consumer-shared -G Ninja -DCMAKE_C_COMPILER=$CC -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/prefix-shared"
+          cmake --build consumer-shared
+          DYLD_LIBRARY_PATH="$RUNNER_TEMP/prefix-shared/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}" consumer-shared/consumer
