@@ -205,17 +205,21 @@ pqhybrid/
 │       ├── sig.c
 │       ├── sig_table.c                                               generated: templates and layouts of the enabled algorithms
 │       ├── sig_layout.{h,c}                                          byte layouts of the signature algorithms (§19.1)
-│       ├── common/sig_composite.{h,c}                                composite message representative, length-prefixed signatures (§6.5)
+│       ├── common/sig_composite.{h,c}                                composite message representative, length-prefixed signatures, keys, layouts (§6.5)
 │       ├── rfc10073/                                                 RFC 10073 (composite ML-DSA)
 │       │   ├── construction.def
 │       │   ├── rfc10073.{h,c}
 │       │   ├── mldsa44_ed25519_sha512/  mldsa44_ecdsa_p256_sha256/
 │       │   ├── mldsa65_ecdsa_p256_sha512/  mldsa65_ecdsa_p384_sha512/
 │       │   └── mldsa65_ed25519_sha512/  mldsa87_ecdsa_p384_sha512/
-│       └── composite_parallel_rfc9955/                                       composite signatures in parallel (§6.5)
+│       ├── composite_parallel_rfc9955/                                       composite signatures in parallel (§6.5)
+│       │   ├── construction.def
+│       │   ├── composite_parallel_rfc9955.{h,c}
+│       │   └── mldsa65_mayo_3_sha512_par/  …  ecdsa_p384_sdith3_l5_gf2_short_sha512_par/   (48)
+│       └── composite_nested_rfc9955/                                         composite signatures with strong nesting (§6.5)
 │           ├── construction.def
-│           ├── composite_parallel_rfc9955.{h,c}
-│           └── mldsa65_mayo_3_sha512_par/  …  ecdsa_p384_mldsa87_sdith3_l5_gf2_short_sha512_par/   (32)
+│           ├── composite_nested_rfc9955.{h,c}
+│           └── ecdsa_p384_mldsa65_sha512_nest/  …  ecdsa_p384_sdith3_l5_gf2_short_sha512_nest/   (50)
 ├── tests/                                                            see §15
 ├── scripts/
 │   ├── generate.py                                                   code generator (§12)
@@ -237,6 +241,7 @@ pqhybrid/
 │   │   │                                                             tls_mlkem_x448_04.md  tls_hqckem_03.md
 │   │   │                                                             cfrg_hybrid_kems_12.md  rfc9954.md
 │   │   └── sig/                                                      rfc10073.md  composite_parallel_rfc9955.md
+│   │                                                                 composite_nested_rfc9955.md
 │   └── ADDING_AN_ALGORITHM.md  ADDING_A_CONSTRUCTION.md  ADDING_A_BACKEND.md
 ├── .github/workflows/                                                one workflow per concern (§17)
 ├── .github/actions/openssl/                                          OpenSSL >= 3.5 for CI: built and cached (Linux), Homebrew (macOS)
@@ -397,6 +402,7 @@ Component encodings are listed in §7.2; `‖` is concatenation, in wire order. 
 | `tls_hqckem_03` | HQC ek ‖ [ML-KEM ek] ‖ [classical pk] | **pqhybrid-defined**, as for `rfc10024` | HQC ct ‖ [ML-KEM ct] ‖ [classical ct] | Raw concatenation |
 | `rfc9954` | The components' values in the definition's order, any number from two, at least one PQ. The shipped definitions put the EC group first, unless it is not FIPS-approved and a PQ KEM is; without an EC group, ML-KEM first; then ML-KEM, the other PQ KEM | **pqhybrid-defined**, as for `rfc10024` | Same order | Raw concatenation |
 | `composite_parallel_rfc9955` | **pqhybrid-defined**: the components' public keys in the definition's order (ECDSA: uncompressed point) | **pqhybrid-defined**: the components' private keys in that order (ML-DSA expanded, FIPS 204; EC raw) | **pqhybrid-defined**: len ‖ sig for each component in that order, each len 4 bytes big-endian (ECDSA: DER, variable length) | — |
+| `composite_nested_rfc9955` | **pqhybrid-defined**, as for `composite_parallel_rfc9955` | **pqhybrid-defined**, as for `composite_parallel_rfc9955` | **pqhybrid-defined**, as for `composite_parallel_rfc9955`; component i signs M′ and the signature before it | — |
 
 For the TLS constructions, the expanded ML-KEM form is chosen for secret keys because decapsulation then needs no key expansion; these keys are not meant to be stored or exchanged with other implementations.
 
@@ -583,7 +589,7 @@ How it is used:
 
 ### 6.5 Composite signatures (pqhybrid-defined)
 
-RFC 10073 combines ML-DSA with one traditional signature. pqhybrid adds two constructions of its own, `composite_parallel_rfc9955` and `composite_nested_rfc9955` (named after RFC 9955, which describes both the parallel and the nested construction), that combine any number of signature components, at least two, at least one of them PQ, in the order an algorithm's definition lists them. Nothing in the constructions depends on which schemes the components are. No specification defines them: every algorithm is defined in `algorithms.yml` (`standard = 0`), and every encoding is **pqhybrid-defined**. They follow the parallel and strong-nesting constructions of the hybrid-signature literature (RFC 9955, *Hybrid Signature Spectrums*; Bindel et al., eprint 2017/460, combiners C_∥ and C_str-nest; Bindel and Hale, eprint 2023/423), extended to any number of components in the usual way. `composite_parallel_rfc9955` is plan item 9 (§21.2); `composite_nested_rfc9955` is item 10 and comes with its own pull request.
+RFC 10073 combines ML-DSA with one traditional signature. pqhybrid adds two constructions of its own, `composite_parallel_rfc9955` and `composite_nested_rfc9955` (named after RFC 9955, which describes both the parallel and the nested construction), that combine any number of signature components, at least two, at least one of them PQ, in the order an algorithm's definition lists them. Nothing in the constructions depends on which schemes the components are. No specification defines them: every algorithm is defined in `algorithms.yml` (`standard = 0`), and every encoding is **pqhybrid-defined**. They follow the parallel and strong-nesting constructions of the hybrid-signature literature (RFC 9955, *Hybrid Signature Spectrums*; Bindel et al., eprint 2017/460, combiners C_∥ and C_str-nest; Bindel and Hale, eprint 2023/423), extended to any number of components in the usual way. `composite_parallel_rfc9955` is plan item 9 (§21.2), `composite_nested_rfc9955` item 10.
 
 **What both share.** The construction is easiest to follow on one algorithm, ECDSA-P384-MLDSA65-MAYO-3-SHA512-PAR:
 
@@ -600,7 +606,7 @@ RFC 10073 combines ML-DSA with one traditional signature. pqhybrid adds two cons
 
 **`composite_parallel_rfc9955`.** Every component signs M′ independently (step 3), and the signature is the encoding of step 5. Example: σ₁ = ECDSA-P384(M′), σ₂ = ML-DSA-65(M′, ctx = Label), σ₃ = MAYO-3(M′). A forger must break every component, and an attacker who can forge only some components cannot strip the others: the label binds the algorithm into M′ (and into ML-DSA's context), so a component signature is not valid in another algorithm, nor with fewer components (RFC 9955, non-separability).
 
-**`composite_nested_rfc9955`** (plan item 10). Component i signs M′ followed by the signatures of the components before it, in their encoding: σ₁ = ECDSA-P384(M′), σ₂ = ML-DSA-65(M′ ‖ len₁ ‖ σ₁, ctx = Label), σ₃ = MAYO-3(M′ ‖ len₁ ‖ σ₁ ‖ len₂ ‖ σ₂). Each later component therefore also signs the earlier signatures (strong nesting), so none of them can be removed or replaced without breaking it. Its names end in `-NEST` (see below).
+**`composite_nested_rfc9955`.** Component i signs M′ followed by the signatures of the components before it, in their encoding: for the components 1 to n in the definition's order, σᵢ = Signᵢ(M′ ‖ len₁ ‖ σ₁ ‖ … ‖ lenᵢ₋₁ ‖ σᵢ₋₁), with the label as context for the components that accept one. Example: σ₁ = ECDSA-P384(M′), σ₂ = ML-DSA-65(M′ ‖ len₁ ‖ σ₁, ctx = Label), σ₃ = MAYO-3(M′ ‖ len₁ ‖ σ₁ ‖ len₂ ‖ σ₂). Each later component therefore also signs the earlier signatures (strong nesting, C_str-nest in eprint 2017/460), so none of them can be removed or replaced, even by another valid signature of the same message under the same key, without breaking the later ones; in parallel, such a replacement verifies. What component i signs is the prefix of M′ ‖ signature that ends where its length field starts, so both operations keep M′ and the signature side by side in one stack buffer, bounded by M′'s longest length and the build's longest signature (`PQH_SIG_MAX_LENGTH_SIGNATURE`, §13). Verification checks the length fields first, as in step 6, then verifies every component over its prefix. Its names end in `-NEST` (see below).
 
 **Algorithms.** The shipped algorithms are at categories 3 and 5 only; ML-DSA-65 at category 3, ML-DSA-87 at category 5, and ECDSA P-384 at both. Several round 3 schemes define more than one parameter set per category, so a name gives the exact parameter set pqhybrid uses (§7.1), as the component is named:
 
@@ -620,11 +626,11 @@ A name lists the components in order, then the prehash, then the construction: `
 | Construction | Combinations | Algorithms |
 |---|---|---|
 | `composite_parallel_rfc9955` | ML-DSA + each round 3 signature; ECDSA P-384 + each round 3 signature; ECDSA P-384 + ML-DSA + each round 3 signature | 48 |
-| `composite_nested_rfc9955` | ECDSA P-384 + ML-DSA; ML-DSA + each round 3 signature; ECDSA P-384 + ML-DSA + each round 3 signature | 34 |
+| `composite_nested_rfc9955` | ECDSA P-384 + ML-DSA; ML-DSA + each round 3 signature; ECDSA P-384 + each round 3 signature; ECDSA P-384 + ML-DSA + each round 3 signature | 50 |
 
 ECDSA with ML-DSA in parallel is not shipped: it is RFC 10073's design, which pqhybrid ships under that spec. The round 3 signatures are implemented through liboqs only (§7.4), so these algorithms are available with `PQH_PQ_BACKEND=liboqs`.
 
-**Tests.** No published vectors exist. `tests/hybrid/test_sig_algs.c` checks every algorithm against sizes written from the components' specifications; round trips with contexts of 0, 16 and 255 bytes, and a 256-byte context rejected; M′ rebuilt independently, the signature split independently by its length fields, and each component signature verified on its own; rejection of another message or context, a changed byte in each component signature, each length field changed, a truncated or extended signature, a component signature from another key pair and swapped component signatures; and the byte layouts. `tests/hybrid/test_composite_parallel_rfc9955.c` runs the construction directly on four components that no shipped algorithm has (ECDSA P-256, ECDSA P-384, Ed25519 and ML-DSA-65). Regression vectors of pqhybrid's own outputs need the deterministic test mode (§10.3, §21.3, item 20).
+**Tests.** No published vectors exist. `tests/hybrid/test_sig_algs.c` checks every algorithm against sizes written from the components' specifications; round trips with contexts of 0, 16 and 255 bytes, and a 256-byte context rejected; M′ rebuilt independently, the signature split independently by its length fields, and each component signature verified on its own; rejection of another message or context, a changed byte in each component signature, each length field changed, a truncated or extended signature, a component signature from another key pair and swapped component signatures; and the byte layouts. For nesting, each component signature is verified over M′ followed by the bytes before it, and after the first not over M′ alone; the first component signature taken from another signature of the same message under the same key fails nested and verifies in parallel. `tests/hybrid/test_composite_parallel_rfc9955.c` and `test_composite_nested_rfc9955.c` run the constructions directly on four components that no shipped algorithm has (ECDSA P-256, ECDSA P-384, Ed25519 and ML-DSA-65). Regression vectors of pqhybrid's own outputs need the deterministic test mode (§10.3, §21.3, item 20).
 
 ## 7. Component layer
 
@@ -1236,8 +1242,8 @@ tests/
 │                    test_key_combiners, test_cfrg_hybrid_kems_12 (RandomScalar, combiners);
 │                    test_sig_algs (every enabled signature algorithm against sizes and
 │                    structure from the specs), test_sig_vectors (published vectors),
-│                    test_composite_parallel_rfc9955, test_rfc9954_components (components no
-│                    shipped algorithm has)
+│                    test_composite_parallel_rfc9955, test_composite_nested_rfc9955,
+│                    test_rfc9954_components (components no shipped algorithm has)
 ├── interop/         cross-backend PQ component tests (PQH_TEST_INTEROP): liboqs vs OpenSSL
 ├── kat_regression/  deterministic-mode output hashes
 ├── vectors/         imported upstream vectors (.rsp), per construction/variant and per component
@@ -1283,9 +1289,8 @@ Where a spec publishes no vectors for an instance pqhybrid defines, a script com
 
 - AddressSanitizer + UndefinedBehaviorSanitizer builds.
 - Component tests carry the CTest label `component` (`tests/CMakeLists.txt`): the conformance test of each component, its vector files, the classical known answers and the PQ interop test. A component behaves the same whatever pqhybrid's build options, so one Linux job per PQ backend runs them, the sanitizer jobs run them, and the other jobs leave them out (`ctest -LE component`). Every job runs every other test, the hybrid tests included.
-- Valgrind memcheck (`scripts/run_valgrind.py`, on a liboqs and an OpenSSL PQ build): every test without the label `component`, and the component tests labelled `representative`, those of one component per backend implementation file (ML-KEM-768, X25519, ECDH P-256, ML-DSA-65, SLH-DSA-SHA2-128f, Ed25519, ECDSA P-256), since the other components go through the same pqhybrid code. In quick mode (`PQH_TEST_QUICK`), the tests that loop over components leave out the slow ones (the SLH-DSA small ("s") parameter sets).
+- Valgrind memcheck (`scripts/run_valgrind.py`, on a liboqs and an OpenSSL PQ build): every test without the label `component`, and the component tests labelled `representative`, those of one component per backend implementation file (ML-KEM-768, X25519, ECDH P-256, ML-DSA-65, SLH-DSA-SHA2-128f, Ed25519, ECDSA P-256), since the other components go through the same pqhybrid code. In quick mode (`PQH_TEST_QUICK`), the tests that loop over components leave out the slow ones (the SLH-DSA small ("s") parameter sets and the slow round 3 signatures). Valgrind checks pqhybrid's hybrid code, not the components, so the tests that loop over algorithms (`test_sig_algs`, `test_kem_algs`, `test_key_combiners`) run one algorithm per configuration of each construction: the first one, with no slow component, of each set of algorithms with the same construction, the same per-algorithm choices and components of the same kinds in order. The choices are the prehash for signatures and, for KEMs, the shared-secret and secret-key forms and the CFRG hybrid KEMs' key format and combiner. A signature component's kind is its role, whether it takes a context string, whether its signature length varies, and whether it is ML-DSA, ECDSA or of another family (the code paths the constructions distinguish); a KEM component's kind is its role, family and capability flags (`tests/common/quick.h`). So ML-DSA-65 and ML-DSA-87 are of the same kind, and so are MAYO and UOV, ML-KEM-768 and ML-KEM-1024, X25519 and X448, or ECDH P-256 and P-384. `test_key_combiners` still runs every combiner on the algorithms it keeps.
 - Constant-time checking of pqhybrid's own code (constructions, combiners) with Valgrind, secrets marked as undefined, in the style of liboqs; suppressions for backend internals.
-- Under Valgrind (quick mode), the KEM tests that loop over algorithms, `test_kem_algs` and `test_key_combiners`, check pqhybrid's hybrid code rather than the components, so they run one algorithm per configuration (`tests/common/quick.h`): the same construction, the same per-algorithm choices (for the CFRG hybrid KEMs, the key format and the combiner; for `test_kem_algs`, also the shared-secret and secret-key forms), and components of the same kinds in order. Two components are of the same kind when they have the same role, family and capability flags, as ML-KEM-768 and ML-KEM-1024, X25519 and X448, or ECDH P-256 and P-384. The first algorithm of each configuration runs; `test_key_combiners` still runs every combiner on it.
 - Coverage (gcov/lcov) reported per PR.
 - Fuzzing deferred.
 
@@ -1427,6 +1432,7 @@ CI fails if:
 | TLS HQC-KEM (`tls_hqckem_03`) | HQCKEM192X25519, HQCKEM256X448, HQCKEM192MLKEM768, HQCKEM256MLKEM1024, HQCKEM192MLKEM768X25519, HQCKEM256MLKEM1024X448 (experimental) |
 | CFRG hybrid KEMs (`cfrg_hybrid_kems_12`) | `<PQ>-<group>-<UG\|CG>` for MLKEM768 and HQC3 with X25519 and P256, MLKEM1024 and HQC5 with X448 and P384: 16 pqhybrid-defined algorithms (the draft defines none) |
 | Composite signatures in parallel (`composite_parallel_rfc9955`, §6.5) | MLDSA65-<P3>-SHA512-PAR and MLDSA87-<P5>-SHA512-PAR, without and with an ECDSA-P384- prefix, and ECDSA-P384-<P3>-SHA512-PAR and ECDSA-P384-<P5>-SHA512-PAR, where <P3> and <P5> are the category 3 and 5 parameter sets of each round 3 signature in the table of §6.5 (MAYO, SNOVA, UOV, QR-UOV, SQIsign, FAEST, MQOM, SDitH): 48 pqhybrid-defined algorithms (with `PQH_PQ_BACKEND=liboqs`) |
+| Composite signatures with strong nesting (`composite_nested_rfc9955`, §6.5) | ECDSA-P384-MLDSA65-SHA512-NEST and ECDSA-P384-MLDSA87-SHA512-NEST; MLDSA65-<P3>-SHA512-NEST and MLDSA87-<P5>-SHA512-NEST, without and with an ECDSA-P384- prefix, and ECDSA-P384-<P3>-SHA512-NEST and ECDSA-P384-<P5>-SHA512-NEST, for the parameter sets of §6.5: 50 pqhybrid-defined algorithms (with `PQH_PQ_BACKEND=liboqs`) |
 | RFC 9954 combinations (`rfc9954`) | X25519NTRUHPS2048677, SecP256r1NTRUHPS2048677, X25519FrodoKEM976AES, SecP256r1FrodoKEM976AES, X448NTRUHPS4096821, SecP384r1NTRUHPS4096821, X448FrodoKEM1344AES, SecP384r1FrodoKEM1344AES; MLKEM768NTRUHPS2048677, MLKEM768FrodoKEM976AES, MLKEM1024NTRUHPS4096821, MLKEM1024FrodoKEM1344AES; SecP256r1MLKEM768NTRUHPS2048677, SecP256r1MLKEM768FrodoKEM976AES, SecP384r1MLKEM1024NTRUHPS4096821, SecP384r1MLKEM1024FrodoKEM1344AES: 16 pqhybrid-defined algorithms (components outside NIST's standards; no code points) |
 
 Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix) of the latest version of each spec at implementation time. All algorithms listed in `algorithms.yml` are enabled by default.
@@ -1442,7 +1448,7 @@ Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix
 7. RFC 9954 combinations of PQ KEMs outside NIST's standards (NTRU-HPS, FrodoKEM-AES) with EC groups, with ML-KEM, and with both, with the NTRU-HPS and FrodoKEM components and their NIST KAT vectors.
 8. The round 3 candidates of NIST's additional signatures as liboqs components (MAYO, SNOVA, UOV, QR-UOV, SQIsign, FAEST, MQOM, SDitH at categories 3 and 5), with their known answers.
 9. Composite signatures in parallel (pqhybrid-defined, §6.5): PQ-PQ (ML-DSA with each round 3 signature), EC-PQ (ECDSA P-384 with each round 3 signature) and EC-PQ-PQ, at categories 3 and 5; the design of both composite constructions, the shared message representative, length-prefixed signatures (`LENGTH_PREFIXED`), prefix-free labels, and components as a list in the definition's order (`PQH_SLOT_LIST`).
-10. Composite signatures with strong nesting (pqhybrid-defined, §6.5): EC-PQ (ML-DSA), PQ-PQ and EC-PQ-PQ, at categories 3 and 5.
+10. Composite signatures with strong nesting (pqhybrid-defined, §6.5): EC-PQ (ML-DSA), PQ-PQ and EC-PQ-PQ, at categories 3 and 5, over the same component list as item 9.
 11. Benchmarks and user documentation.
 
 ### 21.3 Deferred work

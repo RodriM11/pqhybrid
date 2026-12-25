@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* Composite signatures with strong nesting (RFC 9955, Hybrid Signature Spectrums: nesting),
+ * pqhybrid-defined (docs/DESIGN.md, section 6.5;
+ * docs/constructions/sig/composite_nested_rfc9955.md): two or more signature components, at least
+ * one of them PQ. Component i signs the message representative of RFC 10073,
+ * M' = Prefix || Label || len(ctx) || ctx || PH(M), with this construction's own prefix, followed
+ * by the signatures of the components before it in their encoding, len_1 || sig_1 || ... ||
+ * len_{i-1} || sig_{i-1}; every component that accepts a context (CTX_STR) gets the label as its
+ * context. The signature is the component signatures, each preceded by its 4-byte big-endian
+ * length (LENGTH_PREFIXED); keys are the component keys concatenated. The order of every value,
+ * and of signing, is the order in which the definition lists the components. No spec defines
+ * algorithms, so every algorithm is defined in algorithms.yml. */
+
+/*               name                      type spec        version flags */
+PQH_CONSTRUCTION(composite_nested_rfc9955, SIG, "pqhybrid", "v1",   DEFINITIONS_ALLOWED |
+                                                                     LENGTH_PREFIXED)
+
+/* Any signature components, in the listed order: at least 2, at least one of them PQ. */
+/*            name        type role family required flags  minimum  needs */
+PQH_SLOT_LIST(components, SIG, ANY, ANY,   0,              2,       PQ)
+
+/* PREFIX_FREE: no label may be the beginning of another label of this construction (nor equal to
+ * one). The signed message continues after the label with len(ctx) || ctx, so if label A were
+ * the beginning of label B, a context for A could supply B's remaining bytes, and A and B would
+ * sign the same bytes. scripts/generate.py rejects such labels. */
+/*        name     type   attribute */
+PQH_PARAM(label,   BYTES, PREFIX_FREE)
+PQH_PARAM(prehash, HASH)
