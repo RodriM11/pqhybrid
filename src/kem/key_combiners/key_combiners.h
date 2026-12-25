@@ -9,7 +9,7 @@
  *
  * Two types: a method (PQH_KEY_COMBINER_METHOD), static and shared, and a combiner
  * (PQH_KEY_COMBINER), one per PQH_KEM object, holding the method and its parameters: the
- * component lengths and the domain separator. */
+ * component lengths and the domain separator, which every method reads from it. */
 
 #ifndef PQH_KEY_COMBINERS_H
 #define PQH_KEY_COMBINERS_H
@@ -18,12 +18,7 @@
 
 #include "common/layout.h"
 
-/* Where each component's secret and ciphertext lie in K1 || ... || Kn and c1 || ... || cn. */
-typedef struct {
-    size_t n;                            /* number of components */
-    size_t ss_len[PQH_LAYOUT_MAX_PARTS]; /* length of Ki */
-    size_t ct_len[PQH_LAYOUT_MAX_PARTS]; /* length of ci */
-} PQH_KEY_COMBINER_SPLIT;
+struct PQH_KEY_COMBINER;
 
 typedef struct {
     const char *name;          /* e.g. "SHA3-256-CT" */
@@ -33,31 +28,29 @@ typedef struct {
      * Derives the combined key.
      *
      * @param[out] out combined key, out_len bytes; cleansed on failure
-     * @param raw_ss K1 || ... || Kn
-     * @param raw_ss_len its length
-     * @param ct c1 || ... || cn
-     * @param ct_len its length
-     * @param split the component lengths, which add up to raw_ss_len and ct_len; used by the
-     *        PRF-then-XOR methods only
-     * @param domain_sep domain separator
-     * @param domain_sep_len its length, at most max_domain_sep_len
+     * @param c the combiner: its lengths and domain separator
+     * @param raw_ss K1 || ... || Kn, c->raw_ss_len bytes
+     * @param ct c1 || ... || cn, c->ct_len bytes
      * @return PQH_SUCCESS, or PQH_ERROR if the symmetric layer fails.
      */
     /* clang-format 18 mislays multi-line function-pointer members */
     /* clang-format off */
-    PQH_STATUS (*derive)(uint8_t *out, const uint8_t *raw_ss, size_t raw_ss_len,
-                         const uint8_t *ct, size_t ct_len, const PQH_KEY_COMBINER_SPLIT *split,
-                         const uint8_t *domain_sep, size_t domain_sep_len);
+    PQH_STATUS (*derive)(uint8_t *out, const struct PQH_KEY_COMBINER *c, const uint8_t *raw_ss,
+                         const uint8_t *ct);
     /* clang-format on */
 } PQH_KEY_COMBINER_METHOD;
 
-/* A combiner of one PQH_KEM object, allocated in one block with its domain separator. */
+/* A combiner of one PQH_KEM object, allocated in one block with its domain separator. The
+ * component lengths come from the algorithm's secret and ciphertext layouts, in wire order. */
 typedef struct PQH_KEY_COMBINER {
     const PQH_KEY_COMBINER_METHOD *method;
-    size_t raw_ss_len;            /* length of the algorithm's raw secret, K1 || ... || Kn */
-    PQH_KEY_COMBINER_SPLIT split; /* the components' lengths, from the algorithm's layouts */
-    size_t domain_sep_len;        /* length of domain_sep */
-    uint8_t domain_sep[];         /* the domain separator */
+    size_t n;                                 /* number of components */
+    size_t ss_part_len[PQH_LAYOUT_MAX_PARTS]; /* length of each Ki */
+    size_t ct_part_len[PQH_LAYOUT_MAX_PARTS]; /* length of each ci */
+    size_t raw_ss_len;                        /* length of K1 || ... || Kn */
+    size_t ct_len;                            /* length of c1 || ... || cn */
+    size_t domain_sep_len;                    /* length of domain_sep */
+    uint8_t domain_sep[];                     /* the domain separator */
 } PQH_KEY_COMBINER;
 
 /* The methods, in the order of PQH_KEM_combiner_identifier(). */
@@ -92,6 +85,26 @@ PQH_INTERNAL PQH_KEY_COMBINER *pqh_key_combiner_new(const PQH_KEY_COMBINER_METHO
                                                     size_t domain_sep_len);
 
 /**
+ * Creates a combiner from component lengths given directly, for an input that is not an
+ * algorithm's (the known-answer tests); pqh_key_combiner_new() reads them from the layouts.
+ *
+ * @param method the method
+ * @param n number of components, 1 to PQH_LAYOUT_MAX_PARTS
+ * @param ss_part_len length of each Ki, n entries
+ * @param ct_part_len length of each ci, n entries
+ * @param domain_sep domain separator, copied; NULL leaves its domain_sep_len bytes for the
+ *        caller to fill
+ * @param domain_sep_len its length
+ * @return The combiner, to be freed with pqh_key_combiner_free(); NULL if n is out of range, the
+ *         domain separator is longer than the method accepts, or memory is exhausted (all
+ *         logged).
+ */
+PQH_INTERNAL PQH_KEY_COMBINER *
+pqh_key_combiner_new_with_lengths(const PQH_KEY_COMBINER_METHOD *method, size_t n,
+                                  const size_t *ss_part_len, const size_t *ct_part_len,
+                                  const uint8_t *domain_sep, size_t domain_sep_len);
+
+/**
  * Frees a combiner. No-op for NULL.
  *
  * @param combiner the combiner
@@ -104,12 +117,10 @@ PQH_INTERNAL void pqh_key_combiner_free(PQH_KEY_COMBINER *combiner);
  * @param combiner the combiner
  * @param[out] out combined key, combiner->method->out_len bytes; cleansed on failure
  * @param raw_ss the raw secret, combiner->raw_ss_len bytes
- * @param ct the ciphertext
- * @param ct_len its length
+ * @param ct the ciphertext, combiner->ct_len bytes
  * @return PQH_SUCCESS, or PQH_ERROR if the symmetric layer fails.
  */
 PQH_INTERNAL PQH_STATUS pqh_key_combiner_derive(const PQH_KEY_COMBINER *combiner, uint8_t *out,
-                                                const uint8_t *raw_ss, const uint8_t *ct,
-                                                size_t ct_len);
+                                                const uint8_t *raw_ss, const uint8_t *ct);
 
 #endif /* PQH_KEY_COMBINERS_H */

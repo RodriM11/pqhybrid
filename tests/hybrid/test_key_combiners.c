@@ -9,12 +9,13 @@
  *     middle ciphertext is left out; for HKDF-SHA256-CT also a 40,000-byte domain separator,
  *     longer than OpenSSL's HKDF accepts as info (32 KiB), which the combiner never passes to it;
  *   - PQH_KEM_new_with_combiner() on every raw-secret algorithm and combiner: object fields, the
- *     component split against the algorithm's lengths, encapsulation and decapsulation agree,
+ *     component lengths against the algorithm's lengths, encapsulation and decapsulation agree,
  *     the output is the combiner applied to the raw secret and the ciphertext, and tampering with
  *     the first or last byte of any component's ciphertext changes it; the default and a caller's
  *     domain separator;
  *   - refusals: algorithms with their own combiner, unknown names, NULL arguments, a domain
- *     separator too long for KMAC256-CT. */
+ *     separator too long for KMAC256-CT, and directly given lengths for no component or more
+ *     than PQH_LAYOUT_MAX_PARTS. */
 
 #include <stdio.h>
 #include <string.h>
@@ -50,10 +51,36 @@ static const struct {
      "1f40ba0b62b01aee328a10246cac95d7368b626b6bf443241761a9424c7e6fe8"},
 };
 
-static const PQH_KEY_COMBINER_SPLIT split2 = {2, {32, 32}, {60, 40}};
-static const PQH_KEY_COMBINER_SPLIT split3 = {3, {20, 20, 24}, {30, 30, 40}};
+static const size_t ss2_parts[] = {32, 32}, ct2_parts[] = {60, 40};
+static const size_t ss3_parts[] = {20, 20, 24}, ct3_parts[] = {30, 30, 40};
 
 static uint8_t pk[MAX], sk[MAX], ct[MAX], ss[64], ss2[64], raw[256], expect[64];
+
+/**
+ * Applies a method to the known-answer input through a combiner made with
+ * pqh_key_combiner_new_with_lengths().
+ *
+ * @param cb the method
+ * @param n number of components
+ * @param ss_parts length of each Ki, n entries, adding up to klen
+ * @param ct_parts length of each ci, n entries, adding up to clen
+ * @param k K1 || ... || Kn
+ * @param c c1 || ... || cn
+ * @param ds domain separator
+ * @param ds_len its length
+ * @param[out] out 32 bytes
+ * @return 1 if the combiner was made and the derivation succeeded, 0 otherwise.
+ */
+static int kat_derive(const PQH_KEY_COMBINER_METHOD *cb, size_t n, const size_t *ss_parts,
+                      const size_t *ct_parts, const uint8_t *k, const uint8_t *c, const uint8_t *ds,
+                      size_t ds_len, uint8_t *out) {
+    PQH_KEY_COMBINER *comb =
+        pqh_key_combiner_new_with_lengths(cb, n, ss_parts, ct_parts, ds, ds_len);
+    int ok = comb != NULL && pqh_key_combiner_derive(comb, out, k, c) == PQH_SUCCESS;
+
+    pqh_key_combiner_free(comb);
+    return ok;
+}
 
 /* Known answers of each combiner. */
 static void test_kat(void) {
@@ -76,9 +103,8 @@ static void test_kat(void) {
         }
         CHECK(cb->out_len == 32);
         pqh_test_unhex(expect, sizeof(expect), kat[i].out);
-        CHECK_EQ_INT(cb->derive(out, k, sizeof(k), c, sizeof(c), &split2, (const uint8_t *)ds,
-                                sizeof(ds) - 1),
-                     PQH_SUCCESS);
+        CHECK(kat_derive(cb, 2, ss2_parts, ct2_parts, k, c, (const uint8_t *)ds, sizeof(ds) - 1,
+                         out));
         CHECK(memcmp(out, expect, 32) == 0);
     }
     for (size_t i = 0; i < sizeof(kat3) / sizeof(kat3[0]); i++) {
@@ -89,9 +115,8 @@ static void test_kat(void) {
             continue;
         }
         pqh_test_unhex(expect, sizeof(expect), kat3[i].out);
-        CHECK_EQ_INT(cb->derive(out, k, sizeof(k), c, sizeof(c), &split3, (const uint8_t *)ds,
-                                sizeof(ds) - 1),
-                     PQH_SUCCESS);
+        CHECK(kat_derive(cb, 3, ss3_parts, ct3_parts, k, c, (const uint8_t *)ds, sizeof(ds) - 1,
+                         out));
         CHECK(memcmp(out, expect, 32) == 0);
     }
     {
@@ -105,8 +130,7 @@ static void test_kat(void) {
                        "34d0125d8159dcc6104e9db58f2bd3c7f214eb216b0c5eed360cdd5999d58350");
         CHECK(cb != NULL && cb->max_domain_sep_len >= sizeof(long_ds));
         CHECK(cb != NULL &&
-              cb->derive(out, k, sizeof(k), c, sizeof(c), &split2, long_ds, sizeof(long_ds)) ==
-                  PQH_SUCCESS &&
+              kat_derive(cb, 2, ss2_parts, ct2_parts, k, c, long_ds, sizeof(long_ds), out) &&
               memcmp(out, expect, 32) == 0);
     }
     CHECK(PQH_KEM_combiner_identifier(PQH_KEM_combiner_count()) == NULL);
@@ -150,24 +174,23 @@ static void test_combined(const char *alg, const char *combiner) {
     CHECK(kem->key_combiner->method == cb && raw_kem->key_combiner == NULL);
     CHECK(kem->key_combiner->raw_ss_len == raw_kem->length_shared_secret);
     {
-        /* the split has a part per component, adding up to the secret and the ciphertext */
-        const PQH_KEY_COMBINER_SPLIT *sp = &kem->key_combiner->split;
+        /* a length per component, adding up to the secret and the ciphertext */
+        const PQH_KEY_COMBINER *kc = kem->key_combiner;
         size_t ss_sum = 0, ct_sum = 0;
 
-        CHECK(sp->n >= 2 && sp->n <= PQH_LAYOUT_MAX_PARTS);
-        for (size_t i = 0; i < sp->n && i < PQH_LAYOUT_MAX_PARTS; i++) {
-            ss_sum += sp->ss_len[i];
-            ct_sum += sp->ct_len[i];
+        CHECK(kc->n >= 2 && kc->n <= PQH_LAYOUT_MAX_PARTS);
+        for (size_t i = 0; i < kc->n && i < PQH_LAYOUT_MAX_PARTS; i++) {
+            ss_sum += kc->ss_part_len[i];
+            ct_sum += kc->ct_part_len[i];
         }
         CHECK(ss_sum == raw_kem->length_shared_secret && ct_sum == raw_kem->length_ciphertext);
+        CHECK(kc->ct_len == raw_kem->length_ciphertext);
     }
     CHECK(kem->key_combiner->domain_sep_len == strlen(ds) &&
           memcmp(kem->key_combiner->domain_sep, ds, strlen(ds)) == 0);
     CHECK(custom->key_combiner->domain_sep_len == 3 &&
           memcmp(custom->key_combiner->domain_sep, "app", 3) == 0);
-    CHECK_EQ_INT(cb->derive(expect, raw, raw_kem->length_shared_secret, ct, kem->length_ciphertext,
-                            &kem->key_combiner->split, (const uint8_t *)ds, strlen(ds)),
-                 PQH_SUCCESS);
+    CHECK_EQ_INT(pqh_key_combiner_derive(kem->key_combiner, expect, raw, ct), PQH_SUCCESS);
     CHECK(memcmp(ss, expect, 32) == 0);
 
     /* another domain separator, another key */
@@ -176,8 +199,8 @@ static void test_combined(const char *alg, const char *combiner) {
 
     /* every component's ciphertext is bound: changing its first or last byte changes the key
      * (or fails), also for the combiner that leaves ci out of the i-th PRF */
-    for (size_t i = 0, start = 0; i < kem->key_combiner->split.n; i++) {
-        size_t len = kem->key_combiner->split.ct_len[i];
+    for (size_t i = 0, start = 0; i < kem->key_combiner->n; i++) {
+        size_t len = kem->key_combiner->ct_part_len[i];
 
         for (int end = 0; end < 2; end++) {
             size_t at = start + (end ? len - 1 : 0);
@@ -221,6 +244,15 @@ static void test_refusals(void) {
         kem = PQH_KEM_new_with_combiner("X25519MLKEM768", "SHA3-256-CT", long_ds, 0);
         CHECK(kem != NULL && kem->key_combiner->domain_sep_len == 0); /* an empty one is allowed */
         PQH_KEM_free(kem);
+    }
+    {
+        /* lengths given directly: no component, or more than a layout can have */
+        static const size_t parts[PQH_LAYOUT_MAX_PARTS + 1] = {0};
+        const PQH_KEY_COMBINER_METHOD *cb = pqh_key_combiner_method_find("SHA3-256-CT");
+
+        CHECK(pqh_key_combiner_new_with_lengths(cb, 0, parts, parts, NULL, 0) == NULL);
+        CHECK(pqh_key_combiner_new_with_lengths(cb, PQH_LAYOUT_MAX_PARTS + 1, parts, parts, NULL,
+                                                0) == NULL);
     }
 }
 
