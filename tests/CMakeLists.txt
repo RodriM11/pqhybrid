@@ -52,6 +52,16 @@ foreach(_src IN LISTS PQH_INTERNAL_TESTS)
     endif()
 endforeach()
 
+# Regression known answers (docs/DESIGN.md, sections 10.3 and 15.2): the deterministic test mode
+# (tests/common/test_rng.c) and the committed values, one file for every build.
+add_executable(test_regression_kats hybrid/test_regression_kats.c common/test_rng.c)
+target_link_libraries(test_regression_kats PRIVATE pqhybrid_obj pqh_compile_options)
+target_include_directories(test_regression_kats PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_test(NAME test_regression_kats
+         COMMAND test_regression_kats
+                 ${CMAKE_CURRENT_SOURCE_DIR}/kat_regression/values.txt)
+set_tests_properties(test_regression_kats PROPERTIES SKIP_RETURN_CODE 77)
+
 # Component tests carry the label `component` (docs/DESIGN.md, section 17): a component behaves
 # the same whatever pqhybrid's build options, so one CI job per PQ backend runs them in full and
 # the others leave them out (ctest -LE component). Those of the components below also carry
