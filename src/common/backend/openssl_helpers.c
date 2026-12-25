@@ -12,6 +12,7 @@
 #include <openssl/kdf.h>
 #include <openssl/params.h>
 #include <openssl/provider.h>
+#include <openssl/rand.h>
 
 #include "../log.h"
 
@@ -21,6 +22,12 @@
  * operations, which callers may run only between the two (docs/DESIGN.md, section 5.1). */
 static OSSL_LIB_CTX *libctx = NULL;
 static OSSL_PROVIDER *default_provider = NULL;
+
+/* Test-only RAND provider (pqh_openssl_set_test_rand()), set before PQH_init(). */
+static OSSL_provider_init_fn *test_rand_init = NULL;
+static const char *test_rand_provider_name = NULL;
+static const char *test_rand_name = NULL;
+static OSSL_PROVIDER *test_rand_provider = NULL;
 static EVP_MD *mds[PQH_OSSL_MD__COUNT];
 static EVP_MAC *macs[PQH_OSSL_MAC__COUNT];
 static EVP_KDF *hkdf = NULL;
@@ -76,6 +83,17 @@ PQH_STATUS pqh_openssl_init(void) {
     libctx = OSSL_LIB_CTX_new();
     if (libctx == NULL) {
         return PQH_OPENSSL_FAIL("OSSL_LIB_CTX_new");
+    }
+    if (test_rand_init != NULL) {
+        /* before anything draws from the context, so that its DRBGs are created of this type */
+        if (OSSL_PROVIDER_add_builtin(libctx, test_rand_provider_name, test_rand_init) != 1 ||
+            (test_rand_provider = OSSL_PROVIDER_load(libctx, test_rand_provider_name)) == NULL ||
+            RAND_set_DRBG_type(libctx, test_rand_name, NULL, NULL, NULL) != 1) {
+            pqh_openssl_cleanup();
+            return PQH_OPENSSL_FAIL("installing the test RAND provider");
+        }
+        pqh_log_warn("backend/openssl", "deterministic test RAND provider %s",
+                     test_rand_provider_name);
     }
     default_provider = OSSL_PROVIDER_load(libctx, "default");
     if (default_provider == NULL) {
@@ -139,8 +157,20 @@ void pqh_openssl_cleanup(void) {
         OSSL_PROVIDER_unload(default_provider);
         default_provider = NULL;
     }
+    if (test_rand_provider != NULL) {
+        OSSL_PROVIDER_unload(test_rand_provider);
+        test_rand_provider = NULL;
+    }
     OSSL_LIB_CTX_free(libctx);
     libctx = NULL;
+}
+
+/* Test-only RAND provider for the next initialisation (header). */
+void pqh_openssl_set_test_rand(OSSL_provider_init_fn *init, const char *name,
+                               const char *rand_name) {
+    test_rand_init = init;
+    test_rand_provider_name = name;
+    test_rand_name = rand_name;
 }
 
 /* pqhybrid's library context, or NULL outside PQH_init() .. PQH_destroy(). */
