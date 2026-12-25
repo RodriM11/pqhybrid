@@ -219,7 +219,7 @@ pqhybrid/
 │       └── composite_nested_rfc9955/                                         composite signatures with strong nesting (§6.5)
 │           ├── construction.def
 │           ├── composite_nested_rfc9955.{h,c}
-│           └── ecdsa_p384_mldsa65_sha512_nest/  …  ecdsa_p384_mldsa87_sdith3_l5_gf2_short_sha512_nest/   (34)
+│           └── ecdsa_p384_mldsa65_sha512_nest/  …  ecdsa_p384_sdith3_l5_gf2_short_sha512_nest/   (50)
 ├── tests/                                                            see §15
 ├── scripts/
 │   ├── generate.py                                                   code generator (§12)
@@ -626,7 +626,7 @@ A name lists the components in order, then the prehash, then the construction: `
 | Construction | Combinations | Algorithms |
 |---|---|---|
 | `composite_parallel_rfc9955` | ML-DSA + each round 3 signature; ECDSA P-384 + each round 3 signature; ECDSA P-384 + ML-DSA + each round 3 signature | 48 |
-| `composite_nested_rfc9955` | ECDSA P-384 + ML-DSA; ML-DSA + each round 3 signature; ECDSA P-384 + ML-DSA + each round 3 signature | 34 |
+| `composite_nested_rfc9955` | ECDSA P-384 + ML-DSA; ML-DSA + each round 3 signature; ECDSA P-384 + each round 3 signature; ECDSA P-384 + ML-DSA + each round 3 signature | 50 |
 
 ECDSA with ML-DSA in parallel is not shipped: it is RFC 10073's design, which pqhybrid ships under that spec. The round 3 signatures are implemented through liboqs only (§7.4), so these algorithms are available with `PQH_PQ_BACKEND=liboqs`.
 
@@ -1432,7 +1432,7 @@ CI fails if:
 | TLS HQC-KEM (`tls_hqckem_03`) | HQCKEM192X25519, HQCKEM256X448, HQCKEM192MLKEM768, HQCKEM256MLKEM1024, HQCKEM192MLKEM768X25519, HQCKEM256MLKEM1024X448 (experimental) |
 | CFRG hybrid KEMs (`cfrg_hybrid_kems_12`) | `<PQ>-<group>-<UG\|CG>` for MLKEM768 and HQC3 with X25519 and P256, MLKEM1024 and HQC5 with X448 and P384: 16 pqhybrid-defined algorithms (the draft defines none) |
 | Composite signatures in parallel (`composite_parallel_rfc9955`, §6.5) | MLDSA65-<P3>-SHA512-PAR and MLDSA87-<P5>-SHA512-PAR, without and with an ECDSA-P384- prefix, and ECDSA-P384-<P3>-SHA512-PAR and ECDSA-P384-<P5>-SHA512-PAR, where <P3> and <P5> are the category 3 and 5 parameter sets of each round 3 signature in the table of §6.5 (MAYO, SNOVA, UOV, QR-UOV, SQIsign, FAEST, MQOM, SDitH): 48 pqhybrid-defined algorithms (with `PQH_PQ_BACKEND=liboqs`) |
-| Composite signatures with strong nesting (`composite_nested_rfc9955`, §6.5) | ECDSA-P384-MLDSA65-SHA512-NEST and ECDSA-P384-MLDSA87-SHA512-NEST; MLDSA65-<P3>-SHA512-NEST and MLDSA87-<P5>-SHA512-NEST, without and with an ECDSA-P384- prefix, for the parameter sets of §6.5: 34 pqhybrid-defined algorithms (with `PQH_PQ_BACKEND=liboqs`) |
+| Composite signatures with strong nesting (`composite_nested_rfc9955`, §6.5) | ECDSA-P384-MLDSA65-SHA512-NEST and ECDSA-P384-MLDSA87-SHA512-NEST; MLDSA65-<P3>-SHA512-NEST and MLDSA87-<P5>-SHA512-NEST, without and with an ECDSA-P384- prefix, and ECDSA-P384-<P3>-SHA512-NEST and ECDSA-P384-<P5>-SHA512-NEST, for the parameter sets of §6.5: 50 pqhybrid-defined algorithms (with `PQH_PQ_BACKEND=liboqs`) |
 | RFC 9954 combinations (`rfc9954`) | X25519NTRUHPS2048677, SecP256r1NTRUHPS2048677, X25519FrodoKEM976AES, SecP256r1FrodoKEM976AES, X448NTRUHPS4096821, SecP384r1NTRUHPS4096821, X448FrodoKEM1344AES, SecP384r1FrodoKEM1344AES; MLKEM768NTRUHPS2048677, MLKEM768FrodoKEM976AES, MLKEM1024NTRUHPS4096821, MLKEM1024FrodoKEM1344AES; SecP256r1MLKEM768NTRUHPS2048677, SecP256r1MLKEM768FrodoKEM976AES, SecP384r1MLKEM1024NTRUHPS4096821, SecP384r1MLKEM1024FrodoKEM1344AES: 16 pqhybrid-defined algorithms (components outside NIST's standards; no code points) |
 
 Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix) of the latest version of each spec at implementation time. All algorithms listed in `algorithms.yml` are enabled by default.
