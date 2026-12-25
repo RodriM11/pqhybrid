@@ -155,5 +155,5 @@ ciphertext layouts.
   component's ciphertext changes the key; the default and a caller's domain separator;
 - the refusals of Input validation.
 
-Regression KATs per algorithm and combiner need the deterministic test mode (docs/DESIGN.md,
-section 21.3, item 20).
+Every raw-secret algorithm with every combiner also has a regression known answer, from the
+deterministic test mode (`tests/hybrid/test_regression_kats.c`, docs/DESIGN.md, section 15.2).

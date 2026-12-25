@@ -149,6 +149,10 @@ part of the shared secret. It also checks that tampering with one component chan
 part, and that an invalid ML-KEM key is rejected. HQC has no ACVP vectors; its component tests
 are round trips and tampering.
 
+Every algorithm also has a regression known answer, from the deterministic test mode
+(`tests/hybrid/test_regression_kats.c`, docs/DESIGN.md, section 15.2), so that a change in its
+outputs is noticed.
+
 ## Algorithms
 
 <!-- BEGIN GENERATED ALGORITHMS -->
