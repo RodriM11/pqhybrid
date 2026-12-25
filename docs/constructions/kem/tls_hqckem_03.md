@@ -104,8 +104,8 @@ key is the 32-byte seed form. The ML-KEM and X25519/X448 encodings are as in
 ## Combiner
 
 None. The shared secret is the concatenation above, for the TLS 1.3 key schedule;
-`raw_shared_secret` is 1. Outside TLS, use `PQH_KEM_new_with_combiner()` (docs/DESIGN.md,
-section 6.4).
+`raw_shared_secret` is 1. Outside TLS, use `PQH_KEM_new_with_combiner()` with one of the key
+combiners of [key_combiners](key_combiners.md).
 
 ## Per-algorithm parameters
 
