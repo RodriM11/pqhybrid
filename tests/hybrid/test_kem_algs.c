@@ -20,13 +20,16 @@
  *     its wire order, with the components' lengths, and every value's parts add up to its size.
  *
  * An enabled algorithm missing from the table fails the test, so that the table follows
- * algorithms.yml. */
+ * algorithms.yml. With PQH_TEST_QUICK set (Valgrind), only the first algorithm of each
+ * configuration runs (tests/common/quick.h; for the CFRG hybrid KEMs the key format and the
+ * combiner are part of it). */
 
 #include <stdio.h>
 #include <string.h>
 
 #include <pqhybrid/pqhybrid.h>
 
+#include "../common/quick.h"
 #include "../common/test.h"
 #include "common/component_kem/component_kem.h"
 #include "kem/kem_layout.h"
@@ -41,6 +44,7 @@ typedef struct {
     size_t n;                /* number of components */
     PQH_KEM_COMP_ID comp[3]; /* components in wire order */
     int sk_pqhybrid;         /* 1: secret key pqhybrid-defined (besides the concatenations') */
+    int c2pri;               /* CFRG hybrid KEMs: 1 for the C2PRI combiner (CG), 0 for UG */
 } EXPECTED;
 
 /* Sizes from draft-ietf-lamps-pq-composite-kem-24 (section 7 and appendix A: secret key = 64-byte
@@ -55,6 +59,7 @@ static const EXPECTED expected_combined[] = {
      0,
      2,
      {PQH_COMP_ML_KEM_768, PQH_COMP_ECDH_P256},
+     0,
      0},
     {"MLKEM1024-ECDH-P384-SHA3-256",
      1665,
@@ -64,6 +69,7 @@ static const EXPECTED expected_combined[] = {
      0,
      2,
      {PQH_COMP_ML_KEM_1024, PQH_COMP_ECDH_P384},
+     0,
      0},
     {"MLKEM768-X25519-SHA3-256",
      1216,
@@ -73,6 +79,7 @@ static const EXPECTED expected_combined[] = {
      0,
      2,
      {PQH_COMP_ML_KEM_768, PQH_COMP_X25519},
+     0,
      0},
     {"MLKEM768-ECDH-P384-SHA3-256",
      1281,
@@ -82,6 +89,7 @@ static const EXPECTED expected_combined[] = {
      0,
      2,
      {PQH_COMP_ML_KEM_768, PQH_COMP_ECDH_P384},
+     0,
      0},
     {"MLKEM1024-X448-SHA3-256",
      1624,
@@ -91,16 +99,26 @@ static const EXPECTED expected_combined[] = {
      0,
      2,
      {PQH_COMP_ML_KEM_1024, PQH_COMP_X448},
+     0,
      0},
-    {"X-Wing", 1216, 32, 1120, 32, 0, 2, {PQH_COMP_ML_KEM_768, PQH_COMP_X25519}, 0},
+    {"X-Wing", 1216, 32, 1120, 32, 0, 2, {PQH_COMP_ML_KEM_768, PQH_COMP_X25519}, 0, 0},
 };
 
 /* Sizes from RFC 10024 (section 4), draft-preussmattsson-tls-mlkem1024-x448-04 (section 3) and
  * draft-preussmattsson-tls-hqckem-03 (section 3). Secret keys are pqhybrid-defined: the
  * components' secret keys, ML-KEM expanded (FIPS 203: 2400 / 3168 bytes). */
 static const EXPECTED expected[] = {
-    {"X25519MLKEM768", 1216, 2432, 1120, 64, 1, 2, {PQH_COMP_ML_KEM_768, PQH_COMP_X25519}, 0},
-    {"SecP256r1MLKEM768", 1249, 2432, 1153, 64, 1, 2, {PQH_COMP_ECDH_P256, PQH_COMP_ML_KEM_768}, 0},
+    {"X25519MLKEM768", 1216, 2432, 1120, 64, 1, 2, {PQH_COMP_ML_KEM_768, PQH_COMP_X25519}, 0, 0},
+    {"SecP256r1MLKEM768",
+     1249,
+     2432,
+     1153,
+     64,
+     1,
+     2,
+     {PQH_COMP_ECDH_P256, PQH_COMP_ML_KEM_768},
+     0,
+     0},
     {"SecP384r1MLKEM1024",
      1665,
      3216,
@@ -109,13 +127,23 @@ static const EXPECTED expected[] = {
      1,
      2,
      {PQH_COMP_ECDH_P384, PQH_COMP_ML_KEM_1024},
+     0,
      0},
-    {"MLKEM1024X448", 1624, 3224, 1624, 88, 1, 2, {PQH_COMP_ML_KEM_1024, PQH_COMP_X448}, 0},
-    {"MLKEM768X448", 1240, 2456, 1144, 88, 1, 2, {PQH_COMP_ML_KEM_768, PQH_COMP_X448}, 0},
-    {"HQCKEM192X25519", 4546, 64, 9010, 64, 1, 2, {PQH_COMP_HQC_3, PQH_COMP_X25519}, 0},
-    {"HQCKEM256X448", 7293, 88, 14477, 88, 1, 2, {PQH_COMP_HQC_5, PQH_COMP_X448}, 0},
-    {"HQCKEM192MLKEM768", 5698, 2432, 10066, 64, 1, 2, {PQH_COMP_HQC_3, PQH_COMP_ML_KEM_768}, 0},
-    {"HQCKEM256MLKEM1024", 8805, 3200, 15989, 64, 1, 2, {PQH_COMP_HQC_5, PQH_COMP_ML_KEM_1024}, 0},
+    {"MLKEM1024X448", 1624, 3224, 1624, 88, 1, 2, {PQH_COMP_ML_KEM_1024, PQH_COMP_X448}, 0, 0},
+    {"MLKEM768X448", 1240, 2456, 1144, 88, 1, 2, {PQH_COMP_ML_KEM_768, PQH_COMP_X448}, 0, 0},
+    {"HQCKEM192X25519", 4546, 64, 9010, 64, 1, 2, {PQH_COMP_HQC_3, PQH_COMP_X25519}, 0, 0},
+    {"HQCKEM256X448", 7293, 88, 14477, 88, 1, 2, {PQH_COMP_HQC_5, PQH_COMP_X448}, 0, 0},
+    {"HQCKEM192MLKEM768", 5698, 2432, 10066, 64, 1, 2, {PQH_COMP_HQC_3, PQH_COMP_ML_KEM_768}, 0, 0},
+    {"HQCKEM256MLKEM1024",
+     8805,
+     3200,
+     15989,
+     64,
+     1,
+     2,
+     {PQH_COMP_HQC_5, PQH_COMP_ML_KEM_1024},
+     0,
+     0},
     {"HQCKEM192MLKEM768X25519",
      5730,
      2464,
@@ -124,6 +152,7 @@ static const EXPECTED expected[] = {
      1,
      3,
      {PQH_COMP_HQC_3, PQH_COMP_ML_KEM_768, PQH_COMP_X25519},
+     0,
      0},
     {"HQCKEM256MLKEM1024X448",
      8861,
@@ -133,6 +162,7 @@ static const EXPECTED expected[] = {
      1,
      3,
      {PQH_COMP_HQC_5, PQH_COMP_ML_KEM_1024, PQH_COMP_X448},
+     0,
      0},
 };
 
@@ -140,26 +170,27 @@ static const EXPECTED expected[] = {
  * concatenated, PQ first; the shared secret is 32 bytes (KDF output, min of the components'); the
  * seed decapsulation key is max(KEM_PQ.Nseed = 64, Group_T.Nseed = 32) = 64 bytes; the
  * alternative decapsulation key (section 5.2, used for HQC) is dk_PQ || ek_PQ || dk_T || ek_T,
- * pqhybrid-defined. Component sizes: FIPS 203, HQC as in liboqs 0.17.0, RFC 7748, SEC 1. */
-#define CFRG(name, pk_len, sk_len, ct_len, pq, t, expanded)                                        \
-    { name, pk_len, sk_len, ct_len, 32, 0, 2, {pq, t}, expanded }
+ * pqhybrid-defined. Component sizes: FIPS 203, HQC as in liboqs 0.17.0, RFC 7748, SEC 1.
+ * expanded: 1 for that alternative key format; c2pri: 1 for the C2PRI combiner (CG). */
+#define CFRG(name, pk_len, sk_len, ct_len, pq, t, expanded, c2pri)                                 \
+    { name, pk_len, sk_len, ct_len, 32, 0, 2, {pq, t}, expanded, c2pri }
 static const EXPECTED expected_cfrg[] = {
-    CFRG("MLKEM768-X25519-UG", 1216, 64, 1120, PQH_COMP_ML_KEM_768, PQH_COMP_X25519, 0),
-    CFRG("MLKEM768-P256-UG", 1249, 64, 1153, PQH_COMP_ML_KEM_768, PQH_COMP_ECDH_P256, 0),
-    CFRG("HQC3-X25519-UG", 4546, 4610, 9010, PQH_COMP_HQC_3, PQH_COMP_X25519, 1),
-    CFRG("HQC3-P256-UG", 4579, 4643, 9043, PQH_COMP_HQC_3, PQH_COMP_ECDH_P256, 1),
-    CFRG("MLKEM1024-X448-UG", 1624, 64, 1624, PQH_COMP_ML_KEM_1024, PQH_COMP_X448, 0),
-    CFRG("MLKEM1024-P384-UG", 1665, 64, 1665, PQH_COMP_ML_KEM_1024, PQH_COMP_ECDH_P384, 0),
-    CFRG("HQC5-X448-UG", 7293, 7381, 14477, PQH_COMP_HQC_5, PQH_COMP_X448, 1),
-    CFRG("HQC5-P384-UG", 7334, 7414, 14518, PQH_COMP_HQC_5, PQH_COMP_ECDH_P384, 1),
-    CFRG("MLKEM768-X25519-CG", 1216, 64, 1120, PQH_COMP_ML_KEM_768, PQH_COMP_X25519, 0),
-    CFRG("MLKEM768-P256-CG", 1249, 64, 1153, PQH_COMP_ML_KEM_768, PQH_COMP_ECDH_P256, 0),
-    CFRG("HQC3-X25519-CG", 4546, 4610, 9010, PQH_COMP_HQC_3, PQH_COMP_X25519, 1),
-    CFRG("HQC3-P256-CG", 4579, 4643, 9043, PQH_COMP_HQC_3, PQH_COMP_ECDH_P256, 1),
-    CFRG("MLKEM1024-X448-CG", 1624, 64, 1624, PQH_COMP_ML_KEM_1024, PQH_COMP_X448, 0),
-    CFRG("MLKEM1024-P384-CG", 1665, 64, 1665, PQH_COMP_ML_KEM_1024, PQH_COMP_ECDH_P384, 0),
-    CFRG("HQC5-X448-CG", 7293, 7381, 14477, PQH_COMP_HQC_5, PQH_COMP_X448, 1),
-    CFRG("HQC5-P384-CG", 7334, 7414, 14518, PQH_COMP_HQC_5, PQH_COMP_ECDH_P384, 1),
+    CFRG("MLKEM768-X25519-UG", 1216, 64, 1120, PQH_COMP_ML_KEM_768, PQH_COMP_X25519, 0, 0),
+    CFRG("MLKEM768-P256-UG", 1249, 64, 1153, PQH_COMP_ML_KEM_768, PQH_COMP_ECDH_P256, 0, 0),
+    CFRG("HQC3-X25519-UG", 4546, 4610, 9010, PQH_COMP_HQC_3, PQH_COMP_X25519, 1, 0),
+    CFRG("HQC3-P256-UG", 4579, 4643, 9043, PQH_COMP_HQC_3, PQH_COMP_ECDH_P256, 1, 0),
+    CFRG("MLKEM1024-X448-UG", 1624, 64, 1624, PQH_COMP_ML_KEM_1024, PQH_COMP_X448, 0, 0),
+    CFRG("MLKEM1024-P384-UG", 1665, 64, 1665, PQH_COMP_ML_KEM_1024, PQH_COMP_ECDH_P384, 0, 0),
+    CFRG("HQC5-X448-UG", 7293, 7381, 14477, PQH_COMP_HQC_5, PQH_COMP_X448, 1, 0),
+    CFRG("HQC5-P384-UG", 7334, 7414, 14518, PQH_COMP_HQC_5, PQH_COMP_ECDH_P384, 1, 0),
+    CFRG("MLKEM768-X25519-CG", 1216, 64, 1120, PQH_COMP_ML_KEM_768, PQH_COMP_X25519, 0, 1),
+    CFRG("MLKEM768-P256-CG", 1249, 64, 1153, PQH_COMP_ML_KEM_768, PQH_COMP_ECDH_P256, 0, 1),
+    CFRG("HQC3-X25519-CG", 4546, 4610, 9010, PQH_COMP_HQC_3, PQH_COMP_X25519, 1, 1),
+    CFRG("HQC3-P256-CG", 4579, 4643, 9043, PQH_COMP_HQC_3, PQH_COMP_ECDH_P256, 1, 1),
+    CFRG("MLKEM1024-X448-CG", 1624, 64, 1624, PQH_COMP_ML_KEM_1024, PQH_COMP_X448, 0, 1),
+    CFRG("MLKEM1024-P384-CG", 1665, 64, 1665, PQH_COMP_ML_KEM_1024, PQH_COMP_ECDH_P384, 0, 1),
+    CFRG("HQC5-X448-CG", 7293, 7381, 14477, PQH_COMP_HQC_5, PQH_COMP_X448, 1, 1),
+    CFRG("HQC5-P384-CG", 7334, 7414, 14518, PQH_COMP_HQC_5, PQH_COMP_ECDH_P384, 1, 1),
 };
 
 /* Sizes of the pqhybrid-defined RFC 9954 combinations: every value is the components' values
@@ -168,7 +199,7 @@ static const EXPECTED expected_cfrg[] = {
  * groups. Component sizes: FIPS 203; NTRU-HPS and FrodoKEM as in
  * their NIST submissions (liboqs 0.17.0); RFC 7748; SEC 1. */
 #define RFC9954(name, pk_len, sk_len, ct_len, ss_len, n, ...)                                      \
-    { name, pk_len, sk_len, ct_len, ss_len, 1, n, __VA_ARGS__, 0 }
+    { name, pk_len, sk_len, ct_len, ss_len, 1, n, __VA_ARGS__, 0, 0 }
 static const EXPECTED expected_rfc9954[] = {
     RFC9954("X25519NTRUHPS2048677", 962, 1266, 962, 64, 2,
             {PQH_COMP_X25519, PQH_COMP_NTRU_HPS2048677}),
@@ -370,12 +401,53 @@ static void check_mlkem_ek(const PQH_KEM *kem, const EXPECTED *e) {
 }
 
 /**
+ * Quick mode's choice of an algorithm (tests/common/quick.h): whether one already run has the
+ * same configuration, that is the same construction, the same shared-secret and secret-key
+ * forms, the same combiner choice, and components of the same kinds in order. Records the
+ * algorithm as run when it is chosen.
+ *
+ * @param kem the algorithm's object, for its construction
+ * @param e its expected properties
+ * @param[out] same the name of the algorithm already run with the same configuration, or NULL
+ * @return 1 to leave the algorithm out, 0 to run it (always 0 outside quick mode).
+ */
+static int quick_skip(const PQH_KEM *kem, const EXPECTED *e, const char **same) {
+    static struct {
+        const char *construction;
+        const EXPECTED *e;
+    } run[64];
+    static size_t n_run = 0;
+
+    *same = NULL;
+    if (!pqh_test_quick()) {
+        return 0;
+    }
+    for (size_t r = 0; r < n_run; r++) {
+        const EXPECTED *o = run[r].e;
+        if (strcmp(run[r].construction, kem->construction) == 0 && o->n == e->n &&
+            o->concat == e->concat && o->sk_pqhybrid == e->sk_pqhybrid && o->c2pri == e->c2pri &&
+            pqh_test_same_kem_kinds(o->comp, e->comp, e->n)) {
+            *same = o->name;
+            return 1;
+        }
+    }
+    CHECK(n_run < sizeof(run) / sizeof(run[0]));
+    if (n_run < sizeof(run) / sizeof(run[0])) {
+        run[n_run].construction = kem->construction;
+        run[n_run].e = e;
+        n_run++;
+    }
+    return 0;
+}
+
+/**
  * Tests one algorithm.
  *
  * @param name algorithm name
  */
 static void test_alg(const char *name) {
     const EXPECTED *e = find(name);
+    const char *same = NULL;
     PQH_KEM *kem = PQH_KEM_new(name);
 
     CHECK(kem != NULL);
@@ -386,6 +458,11 @@ static void test_alg(const char *name) {
         return;
     }
     if (kem == NULL) {
+        return;
+    }
+    if (quick_skip(kem, e, &same)) {
+        printf("%s: skipped (quick mode: same configuration as %s)\n", name, same);
+        PQH_KEM_free(kem);
         return;
     }
     CHECK(kem->length_public_key == e->pk_len);

@@ -1225,7 +1225,7 @@ const char *PQH_log_level_string(PQH_LOG_LEVEL level);
 
 ```
 tests/
-├── common/          test DRBG, .rsp parser (rsp.h), hex helpers (hex.h), test macros
+├── common/          test DRBG, .rsp parser (rsp.h), hex helpers (hex.h), test macros, quick mode's configurations (quick.h)
 ├── unit/            dispatch, metadata, encodings, slicing, config macros
 ├── conformance/     component KEM/SIG suite, run against the selected backend per role;
 │                    classical known answers; vector runner (test_component_vectors, for
@@ -1285,6 +1285,7 @@ Where a spec publishes no vectors for an instance pqhybrid defines, a script com
 - Component tests carry the CTest label `component` (`tests/CMakeLists.txt`): the conformance test of each component, its vector files, the classical known answers and the PQ interop test. A component behaves the same whatever pqhybrid's build options, so one Linux job per PQ backend runs them, the sanitizer jobs run them, and the other jobs leave them out (`ctest -LE component`). Every job runs every other test, the hybrid tests included.
 - Valgrind memcheck (`scripts/run_valgrind.py`, on a liboqs and an OpenSSL PQ build): every test without the label `component`, and the component tests labelled `representative`, those of one component per backend implementation file (ML-KEM-768, X25519, ECDH P-256, ML-DSA-65, SLH-DSA-SHA2-128f, Ed25519, ECDSA P-256), since the other components go through the same pqhybrid code. In quick mode (`PQH_TEST_QUICK`), the tests that loop over components leave out the slow ones (the SLH-DSA small ("s") parameter sets).
 - Constant-time checking of pqhybrid's own code (constructions, combiners) with Valgrind, secrets marked as undefined, in the style of liboqs; suppressions for backend internals.
+- Under Valgrind (quick mode), the KEM tests that loop over algorithms, `test_kem_algs` and `test_key_combiners`, check pqhybrid's hybrid code rather than the components, so they run one algorithm per configuration (`tests/common/quick.h`): the same construction, the same per-algorithm choices (for the CFRG hybrid KEMs, the key format and the combiner; for `test_kem_algs`, also the shared-secret and secret-key forms), and components of the same kinds in order. Two components are of the same kind when they have the same role, family and capability flags, as ML-KEM-768 and ML-KEM-1024, X25519 and X448, or ECDH P-256 and P-384. The first algorithm of each configuration runs; `test_key_combiners` still runs every combiner on it.
 - Coverage (gcov/lcov) reported per PR.
 - Fuzzing deferred.
 
