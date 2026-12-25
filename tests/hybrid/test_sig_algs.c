@@ -29,9 +29,13 @@
  *     component signature taken from another key pair's signature, and two component signatures
  *     swapped; the first component signature taken from another signature under the same key
  *     verifies in parallel and fails nested; the description of each value has the components in
- *     order, length fields included, and every value is pqhybrid-defined. With PQH_TEST_QUICK
- *     set, the algorithms with a slow component (pqh_test_skip_slow()) or with ML-DSA-87 are
- *     left out.
+ *     order, length fields included, and every value is pqhybrid-defined.
+ *
+ * With PQH_TEST_QUICK set (Valgrind), the test checks the construction code, not the components,
+ * so it runs one algorithm per configuration: per construction, prehash and sequence of component
+ * kinds (same_kind()), the first in the algorithm table whose components are not slow
+ * (pqh_test_skip_slow()). The others are left out, and so is a configuration whose algorithms all
+ * have a slow component.
  *
  * An enabled algorithm missing from the table fails the test, so that the table follows
  * algorithms.yml. */
@@ -767,19 +771,91 @@ static void test_composite(const PQH_SIG *s, const COMPOSITE_EXPECTED *e) {
 }
 
 /**
- * Whether quick mode (PQH_TEST_QUICK, used under Valgrind) leaves out a composite algorithm: one
- * with a slow component (pqh_test_skip_slow()), or with ML-DSA-87, whose composites run the same
- * code as those with ML-DSA-65.
+ * Whether two components are of the same kind for the constructions: the same role, both or
+ * neither taking a context string (CTX_STR), both or neither with a variable signature length
+ * (VARLEN_SIG), and both ML-DSA, both ECDSA or both of another family (ML-DSA keys and ECDSA
+ * keys and signatures are encoded and described differently). ML-DSA-65 and ML-DSA-87 are of
+ * the same kind, and so are MAYO-3 and UOV-V.
+ *
+ * @param a a component
+ * @param b another component
+ * @return 1 if they are of the same kind, 0 otherwise.
+ */
+static int same_kind(PQH_SIG_COMP_ID a, PQH_SIG_COMP_ID b) {
+    const PQH_SIG_COMP_META *ma = pqh_sig_comp_meta(a), *mb = pqh_sig_comp_meta(b);
+    const uint32_t flags = PQH_COMP_F_CTX_STR | PQH_COMP_F_VARLEN_SIG;
+    int fa =
+        ma->family == PQH_FAMILY_MLDSA || ma->family == PQH_FAMILY_ECDSA ? (int)ma->family : -1;
+    int fb =
+        mb->family == PQH_FAMILY_MLDSA || mb->family == PQH_FAMILY_ECDSA ? (int)mb->family : -1;
+
+    return ma->role == mb->role && (ma->flags & flags) == (mb->flags & flags) && fa == fb;
+}
+
+/**
+ * Quick mode's choice of a composite algorithm (file comment): whether a component is slow, or an
+ * algorithm already run has the same configuration (construction and component kinds in order;
+ * the prehash is SHA-512 throughout). Records the algorithm as run when it is chosen.
  *
  * @param e the expected properties
- * @return 1 to leave the algorithm out.
+ * @param[out] same the algorithm already run with the same configuration, or NULL
+ * @return 1 to leave the algorithm out, 0 to run it (always 0 outside quick mode).
  */
-static int quick_skip(const COMPOSITE_EXPECTED *e) {
+static int composite_quick_skip(const COMPOSITE_EXPECTED *e, const COMPOSITE_EXPECTED **same) {
+    static const COMPOSITE_EXPECTED
+        *run[sizeof(expected_composite) / sizeof(expected_composite[0])];
+    static size_t n_run = 0;
+
+    *same = NULL;
+    if (!pqh_test_quick()) {
+        return 0;
+    }
     for (size_t i = 0; i < e->n; i++) {
-        if (pqh_test_skip_slow(pqh_sig_comp_meta(e->comp[i])->name) ||
-            (pqh_test_quick() && e->comp[i] == PQH_COMP_ML_DSA_87)) {
+        if (pqh_test_skip_slow(pqh_sig_comp_meta(e->comp[i])->name)) {
             return 1;
         }
+    }
+    for (size_t r = 0; r < n_run; r++) {
+        int eq = run[r]->nested == e->nested && run[r]->n == e->n;
+        for (size_t i = 0; eq && i < e->n; i++) {
+            eq = same_kind(run[r]->comp[i], e->comp[i]);
+        }
+        if (eq) {
+            *same = run[r];
+            return 1;
+        }
+    }
+    if (n_run < sizeof(run) / sizeof(run[0])) {
+        run[n_run++] = e;
+    }
+    return 0;
+}
+
+/**
+ * Quick mode's choice of an RFC 10073 algorithm: whether one already run has the same
+ * configuration (component kinds and prehash). Records the algorithm as run when it is chosen.
+ *
+ * @param e the expected properties
+ * @param[out] same the algorithm already run with the same configuration, or NULL
+ * @return 1 to leave the algorithm out, 0 to run it (always 0 outside quick mode).
+ */
+static int quick_skip(const EXPECTED *e, const EXPECTED **same) {
+    static const EXPECTED *run[sizeof(expected) / sizeof(expected[0])];
+    static size_t n_run = 0;
+
+    *same = NULL;
+    if (!pqh_test_quick()) {
+        return 0;
+    }
+    for (size_t r = 0; r < n_run; r++) {
+        if (same_kind(run[r]->pq, e->pq) && same_kind(run[r]->classical, e->classical) &&
+            run[r]->prehash == e->prehash) {
+            *same = run[r];
+            return 1;
+        }
+    }
+    if (n_run < sizeof(run) / sizeof(run[0])) {
+        run[n_run++] = e;
     }
     return 0;
 }
@@ -792,6 +868,8 @@ static int quick_skip(const COMPOSITE_EXPECTED *e) {
 static void test_alg(const char *name) {
     const EXPECTED *e = find(name);
     const COMPOSITE_EXPECTED *ep = find_composite(name);
+    const COMPOSITE_EXPECTED *ep_same = NULL;
+    const EXPECTED *e_same = NULL;
     PQH_SIG *s = PQH_SIG_new(name);
     size_t len = 0, len2 = 0;
 
@@ -800,8 +878,10 @@ static void test_alg(const char *name) {
         ctx[i] = (uint8_t)i;
     }
     if (s != NULL && ep != NULL) {
-        if (quick_skip(ep)) {
-            printf("%s: skipped (quick mode)\n", name);
+        if (composite_quick_skip(ep, &ep_same)) {
+            printf("%s: skipped (quick mode%s%s)\n", name,
+                   ep_same ? ": same configuration as " : "",
+                   ep_same ? ep_same->name : ": slow component");
         } else {
             test_composite(s, ep);
             printf("%s: ok\n", name);
@@ -816,6 +896,11 @@ static void test_alg(const char *name) {
         return;
     }
     if (s == NULL) {
+        return;
+    }
+    if (quick_skip(e, &e_same)) {
+        printf("%s: skipped (quick mode: same configuration as %s)\n", name, e_same->name);
+        PQH_SIG_free(s);
         return;
     }
     CHECK(strcmp(s->construction, "rfc10073") == 0 && s->standard == 1);

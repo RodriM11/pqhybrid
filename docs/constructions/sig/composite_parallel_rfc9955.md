@@ -559,9 +559,11 @@ the same message under the same key still verifies, which composite_nested_rfc99
 byte layouts. `tests/hybrid/test_composite_parallel_rfc9955.c` runs the construction directly on
 four components that no shipped algorithm has (ECDSA P-256, ECDSA P-384, Ed25519 and ML-DSA-65): a
 round trip, the length fields, and a changed byte in each component signature rejected. With
-`PQH_TEST_QUICK` (Valgrind), the algorithms with FAEST, SQIsign, MQOM, SDitH or ML-DSA-87 are left
-out (the last run the same code as those with ML-DSA-65). The components themselves are tested by
-their own vectors (docs/DESIGN.md, section 15.2).
+`PQH_TEST_QUICK` (Valgrind), which checks the construction code rather than the components, one
+algorithm runs per configuration: the same components' kinds in order (role, context string,
+variable signature length, ML-DSA, ECDSA or another family), the first without FAEST, SQIsign,
+MQOM or SDitH, which are slow (docs/DESIGN.md, section 15.4). The components themselves are tested
+by their own vectors (docs/DESIGN.md, section 15.2).
 
 ## Algorithms
 
