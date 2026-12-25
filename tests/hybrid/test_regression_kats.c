@@ -13,14 +13,16 @@
  * "-" for no combiner, as the DRBG's 48-byte entropy input. Every entry runs twice and must give
  * the same value: the deterministic mode leaves no other random source.
  *
- * The values are compared with the committed file given as the first argument (one per PQ
- * backend, tests/kat_regression/<backend>.txt), when it was generated with the backend
- * versions loaded now; otherwise only the determinism is checked, and the test says so. An
- * enabled entry missing from a matching file fails. With "--write <file>" the test writes the
- * file instead (scripts/update_kats.py).
+ * The values are compared with the committed file given as the first argument
+ * (tests/kat_regression/values.txt). They depend only on the algorithms and the DRBG's stream,
+ * not on which backend implements a component or its version, so one file serves every build;
+ * each build compares the entries it enables, and an enabled entry missing from the file fails.
+ * With "--write <file>" the test writes this build's entries instead (scripts/update_kats.py,
+ * which merges the builds of every PQ backend).
  *
  * The first lines of the DRBG's NIST self-test (the seed of the first entry of every NIST PQC
- * .rsp file) and the routing of each random source are checked first.
+ * .rsp file) and the routing of each random source are checked first, and after
+ * pqh_test_rng_end() that no source is left on the DRBG's stream.
  *
  * With PQH_TEST_QUICK set (Valgrind), only the first algorithm of each construction, and of the
  * combiners the first raw-secret algorithm, run; nothing is compared. */
@@ -28,9 +30,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include <openssl/crypto.h>
 #include <openssl/evp.h>
-#include <openssl/opensslv.h>
 #include <openssl/rand.h>
 
 #include <pqhybrid/pqhybrid.h>
@@ -64,27 +64,11 @@ typedef struct {
 
 static ENTRY committed[MAX_ENTRIES], computed[MAX_ENTRIES];
 static size_t n_committed = 0, n_computed = 0;
-static char committed_versions[2][512];
 
 static uint8_t pk[PK_MAX], sk[SK_MAX], ct[PQH_KEM_MAX_LENGTH_CIPHERTEXT],
     sig[PQH_SIG_MAX_LENGTH_SIGNATURE], ss[PQH_KEM_MAX_LENGTH_SHARED_SECRET],
     ss2[PQH_KEM_MAX_LENGTH_SHARED_SECRET];
 static const uint8_t msg[] = "pqhybrid regression message";
-
-/**
- * The backend versions loaded now, as written in a values file.
- *
- * @param[out] openssl e.g. "openssl 3.5.10"
- * @param[out] liboqs e.g. "liboqs 0.17.0", or "liboqs -" without the liboqs backend
- */
-static void loaded_versions(char openssl[64], char liboqs[64]) {
-    snprintf(openssl, 64, "openssl %s", OpenSSL_version(OPENSSL_VERSION_STRING));
-#if defined(PQH_HAVE_BACKEND_LIBOQS)
-    snprintf(liboqs, 64, "liboqs %s", OQS_version());
-#else
-    snprintf(liboqs, 64, "liboqs -");
-#endif
-}
 
 /**
  * The seed of an entry (file comment).
@@ -272,8 +256,7 @@ static void compute_all(void) {
 }
 
 /**
- * Reads a values file: two version lines, then "algorithm combiner value" lines; lines starting
- * with "#" are comments.
+ * Reads a values file: "algorithm combiner value" lines; lines starting with "#" are comments.
  *
  * @param path the file
  * @return 1 if read, 0 if it cannot be opened or a line is malformed (reported).
@@ -281,7 +264,6 @@ static void compute_all(void) {
 static int read_values(const char *path) {
     FILE *f = fopen(path, "r");
     char line[512];
-    int versions = 0;
 
     if (f == NULL) {
         fprintf(stderr, "%s: cannot open\n", path);
@@ -294,10 +276,6 @@ static int read_values(const char *path) {
             line[--len] = '\0';
         }
         if (len == 0 || line[0] == '#') {
-            continue;
-        }
-        if (versions < 2) {
-            snprintf(committed_versions[versions++], sizeof(committed_versions[0]), "%s", line);
             continue;
         }
         if (n_committed >= MAX_ENTRIES) {
@@ -317,10 +295,6 @@ static int read_values(const char *path) {
         }
     }
     fclose(f);
-    if (versions < 2) {
-        fprintf(stderr, "%s: no version lines\n", path);
-        return 0;
-    }
     return 1;
 }
 
@@ -331,22 +305,14 @@ static int read_values(const char *path) {
  * @return 1 if written, 0 otherwise (reported).
  */
 static int write_values(const char *path) {
-    char openssl[64], liboqs[64];
     FILE *f = fopen(path, "w");
 
     if (f == NULL) {
         fprintf(stderr, "%s: cannot write\n", path);
         return 0;
     }
-    loaded_versions(openssl, liboqs);
-    fprintf(f,
-            "# SPDX-License-Identifier: Apache-2.0\n"
-            "# Regression known answers (docs/DESIGN.md, section 15.2), written by\n"
-            "# scripts/update_kats.py: the backend versions they were generated with, then\n"
-            "# per entry the algorithm, the key combiner (\"-\" for none) and SHA-256 of the\n"
-            "# outputs (tests/hybrid/test_regression_kats.c).\n"
-            "%s\n%s\n",
-            openssl, liboqs);
+    fprintf(f, "# Regression known answers of one build (docs/DESIGN.md, section 15.2): per entry\n"
+               "# the algorithm, the key combiner (\"-\" for none) and SHA-256 of the outputs.\n");
     for (size_t i = 0; i < n_computed; i++) {
         fprintf(f, "%s %s %s\n", computed[i].name, computed[i].combiner, computed[i].value);
     }
@@ -425,10 +391,39 @@ static void check_rng(void) {
 #endif
 }
 
+/**
+ * After pqh_test_rng_end(): a new PQH_init() has none of the sources on the DRBG's stream, and a
+ * second deterministic run starts from its seed again.
+ */
+static void check_lifted(void) {
+    uint8_t entropy[48] = {0}, stream[48], got[48];
+
+    pqh_test_drbg_init(entropy);
+    CHECK(pqh_test_drbg_bytes(stream, sizeof(stream)));
+    CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
+    pqh_test_drbg_init(entropy);
+    CHECK_EQ_INT(pqh_randombytes(got, sizeof(got)), PQH_SUCCESS);
+    CHECK(memcmp(got, stream, sizeof(got)) != 0);
+    pqh_test_drbg_init(entropy);
+    CHECK(RAND_priv_bytes_ex(pqh_openssl_libctx(), got, sizeof(got), 0) == 1);
+    CHECK(memcmp(got, stream, sizeof(got)) != 0);
+#if defined(PQH_HAVE_BACKEND_LIBOQS)
+    pqh_test_drbg_init(entropy);
+    OQS_randombytes(got, sizeof(got));
+    CHECK(memcmp(got, stream, sizeof(got)) != 0);
+#endif
+    PQH_destroy();
+
+    /* begin and end again: the stream restarts from the seed */
+    CHECK_EQ_INT(pqh_test_rng_begin(entropy), PQH_SUCCESS);
+    CHECK(RAND_priv_bytes_ex(pqh_openssl_libctx(), got, sizeof(got), 0) == 1);
+    CHECK(memcmp(got, stream, sizeof(got)) == 0);
+    pqh_test_rng_end();
+}
+
 int main(int argc, char **argv) {
     static const uint8_t zero_seed[48] = {0};
     const char *write_path = NULL, *read_path = NULL;
-    char openssl[64], liboqs[64];
 
     if (argc == 3 && strcmp(argv[1], "--write") == 0) {
         write_path = argv[2];
@@ -438,9 +433,14 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: %s <values file> | --write <values file>\n", argv[0]);
         return 2;
     }
-    CHECK_EQ_INT(pqh_init_with_test_rng(zero_seed), PQH_SUCCESS);
+    if (pqh_test_rng_begin(zero_seed) != PQH_SUCCESS) {
+        fprintf(stderr, "deterministic mode could not start\n");
+        return 1;
+    }
     check_rng();
     compute_all();
+    pqh_test_rng_end();
+    check_lifted();
     printf("%zu entries, each deterministic\n", n_computed);
     if (write_path != NULL) {
         if (pqh_test_quick() || !write_values(write_path)) {
@@ -449,18 +449,11 @@ int main(int argc, char **argv) {
             pqh_test_failures++;
         }
     } else if (!pqh_test_quick()) {
-        loaded_versions(openssl, liboqs);
-        if (!read_values(read_path)) {
-            pqh_test_failures++;
-        } else if (strcmp(committed_versions[0], openssl) != 0 ||
-                   strcmp(committed_versions[1], liboqs) != 0) {
-            printf("committed values are for %s, %s; loaded: %s, %s; not compared\n",
-                   committed_versions[0], committed_versions[1], openssl, liboqs);
-        } else {
+        if (read_values(read_path)) {
             compare();
+        } else {
+            pqh_test_failures++;
         }
     }
-    PQH_destroy();
-    pqh_test_rng_release();
     return TEST_RESULT();
 }
