@@ -123,6 +123,7 @@ pqhybrid/
 │   │   │   └── rand_openssl.c                                        OpenSSL DRBG (pqhybrid library context)
 │   │   ├── layout.{h,c}                                              byte layouts: parts of a value, shared by KEMs and signatures (§19.1)
 │   │   ├── layout_generated.h                                        generated: parts per value, for the algorithm with the most components (§12.2)
+│   │   ├── names_generated.h                                         generated: length of the longest algorithm name (§6.4)
 │   │   ├── components/
 │   │   │   ├── components.def                                        component catalogue (hand-written, §7.1)
 │   │   │   ├── comp_ids.{h,c}                                        component IDs and metadata (generated from components.def)
@@ -555,18 +556,14 @@ typedef struct PQH_KEY_COMBINER {
     size_t ct_part_len[PQH_LAYOUT_MAX_PARTS];   /* each ci */
     size_t raw_ss_len, ct_len;                  /* their sums */
     size_t domain_sep_len;
-    uint8_t domain_sep[];
+    uint8_t domain_sep[];   /* flexible array member: its bytes follow the struct in the
+                               same allocation, sizeof(PQH_KEY_COMBINER) + domain_sep_len */
 } PQH_KEY_COMBINER;
 
 const PQH_KEY_COMBINER_METHOD *pqh_key_combiner_method_find(const char *name);
 PQH_KEY_COMBINER *pqh_key_combiner_new(const PQH_KEY_COMBINER_METHOD *method, const char *alg_name,
                                        size_t raw_ss_len, const uint8_t *domain_sep,
                                        size_t domain_sep_len);   /* NULL domain_sep: the default */
-PQH_KEY_COMBINER *pqh_key_combiner_new_with_lengths(const PQH_KEY_COMBINER_METHOD *method, size_t n,
-                                                    const size_t *ss_part_len,
-                                                    const size_t *ct_part_len,
-                                                    const uint8_t *domain_sep,
-                                                    size_t domain_sep_len);   /* tests */
 void              pqh_key_combiner_free(PQH_KEY_COMBINER *combiner);
 PQH_STATUS        pqh_key_combiner_derive(const PQH_KEY_COMBINER *combiner, uint8_t *out,
                                           const uint8_t *raw_ss, const uint8_t *ct);
@@ -574,14 +571,14 @@ PQH_STATUS        pqh_key_combiner_derive(const PQH_KEY_COMBINER *combiner, uint
 
 How it is used:
 
-- `PQH_KEM_new_with_combiner()` checks `raw_shared_secret` and looks the method up. `pqh_key_combiner_new()` reads the component lengths from the algorithm's layouts, checks the domain separator's length against the method's limit, and builds the default separator or copies the caller's; `PQH_KEM_new_with_combiner()` then checks that the ciphertext lengths add up to the algorithm's ciphertext. The object then gets `key_combiner`, `combiner` (the method's name) and `length_shared_secret = method->out_len`. The symmetric layer always provides every primitive the combiners use, so there is no per-combiner dependency to check; one is added if a symmetric backend ever provides a subset.
+- `PQH_KEM_new_with_combiner()` checks `raw_shared_secret` and looks the method up. `pqh_key_combiner_new()` reads the component lengths from the algorithm's layouts and, without a caller's domain separator, builds the default one in a stack buffer (bounded by the generated `PQH_ALG_NAME_MAX_LEN`); then one allocation checks the separator's length against the method's limit and copies it; `PQH_KEM_new_with_combiner()` then checks that the ciphertext lengths add up to the algorithm's ciphertext. The object then gets `key_combiner`, `combiner` (the method's name) and `length_shared_secret = method->out_len`. The symmetric layer always provides every primitive the combiners use, so there is no per-combiner dependency to check; one is added if a symmetric backend ever provides a subset.
 - `encaps` and `decaps` first run the construction as for a raw object, into a stack buffer for the raw secret. Both the raw secret and the ciphertext are already in the algorithm's wire order, so they are exactly the K₁ ‖ … ‖ Kₙ and c₁ ‖ … ‖ cₙ inputs of the combiner; the PRF-then-XOR combiners find each Kᵢ and cᵢ in them with the combiner's component lengths. The raw secret is then cleansed. On any failure, the output is cleansed.
 - `PQH_KEM_free()` frees the combiner with its domain separator (public data, so it is not cleansed).
 - The exact encodings are pqhybrid's, not a published specification: they interoperate only with implementations adopting the same definitions. Combiners defined by future specifications (e.g. CFRG generic hybrid KEM combiners) are added under their spec names.
 - Combiners use the symmetric layer and add the corresponding symmetric primitives to the build dependencies of raw-secret algorithms.
 - Binding the encapsulation keys (`-CT-EK` combiners) is deferred (§21.3).
 - No combiner assembles its inputs into a buffer. `SHA3-256-CT` hashes them incrementally. `KMAC256-CT` takes them as separate KMAC inputs (key, data, customisation string). `HKDF-SHA256-CT` produces a single SHA-256 block, so its HKDF-Expand is one HMAC, T(1) = HMAC-SHA256(PRK, c₁ ‖ … ‖ cₙ ‖ domain_sep ‖ 0x01) (RFC 5869 §2.3), computed incrementally. This also avoids the backend's own limit on HKDF info (OpenSSL: 32 KiB), so its domain separator has no length limit. `KMAC256-PRF-XOR-CT` passes each Kᵢ and the whole ciphertext to KMAC as they are. The HMAC-SHA256 PRF-then-XOR combiners feed each HMAC the ciphertext parts it takes, then the domain separator, so leaving cᵢ out needs no copy; their domain separators have no length limit either. Each PRF output is XORed into the output as it is computed, and the 32-byte temporary is cleansed.
-- Tests (`tests/hybrid/test_key_combiners.c`): known answers per combiner computed independently, with two components and, for the HMAC-SHA256 PRF-then-XOR combiners, three (so that a middle ciphertext is left out); every raw-secret algorithm with every combiner, its component lengths adding up to the algorithm's secret and ciphertext lengths, its output equal to the combiner applied to the raw secret and the ciphertext; changing the first or last byte of any component's ciphertext changes the derived key; the default and a caller's domain separator; the refusals. Regression KATs per (algorithm, combiner) need the deterministic test mode (§10.3, §21.3 item 20).
+- Tests (`tests/hybrid/test_key_combiners.c`): known answers per combiner computed independently, through the combiners of X25519MLKEM768 (two components) and HQCKEM192MLKEM768X25519 (three, so that a middle ciphertext is left out); every raw-secret algorithm with every combiner, its component lengths adding up to the algorithm's secret and ciphertext lengths, its output equal to the combiner applied to the raw secret and the ciphertext; changing the first or last byte of any component's ciphertext changes the derived key; the default and a caller's domain separator; the refusals. Regression KATs per (algorithm, combiner) need the deterministic test mode (§10.3, §21.3 item 20).
 
 ### 6.5 Composite signatures (pqhybrid-defined)
 
@@ -1168,6 +1165,7 @@ The generator writes code for every algorithm listed in `algorithms.yml`; CMake 
 - `src/common/components/comp_ids.{h,c}`, `component_kem_table.c`, `component_sig_table.c`
 - `src/{kem,sig}/<construction>/<variant>/variant.c`; variant files of algorithms no longer listed are removed (`--check` reports them)
 - `src/common/layout_generated.h`: the most parts of a layout value, one per component of the algorithm with the most components (at least 3)
+- `src/common/names_generated.h`: `PQH_ALG_NAME_MAX_LEN`, the length of the longest algorithm name, which bounds the key combiners' default domain separator
 - `src/kem/kem_table.c` and `src/sig/sig_table.c`, the template tables (each also lists its algorithms' layout functions, generated in their `variant.c`); public headers have no generated content
 - `cmake/alg_support_generated.cmake`: the list of algorithms (CMake names `KEM_<construction>_<variant>`, `SIG_…`, giving the options `PQH_ENABLE_KEM_<…>`), and per algorithm its construction, source and components
 - test registration lists

@@ -758,6 +758,7 @@ PQH_PARAM(label, BYTES, PREFIX_FREE)
         self.assertIn(".length_signature = (PQH_TEST_LIST_SIG_PART(CL_S) + "
                       "PQH_TEST_LIST_SIG_PART(CL_S2) + PQH_TEST_LIST_SIG_PART(PQ_S)),", v)
         self.assertIn("#define PQH_LAYOUT_MAX_PARTS 3", t.read("src/common/layout_generated.h"))
+        self.assertIn("#define PQH_ALG_NAME_MAX_LEN 8", t.read("src/common/names_generated.h"))
 
     def test_slot_list_rules(self):
         """A PQH_SLOT_LIST definition needs its minimum number of components, one of the role it

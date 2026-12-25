@@ -50,7 +50,8 @@ typedef struct PQH_KEY_COMBINER {
     size_t raw_ss_len;                        /* length of K1 || ... || Kn */
     size_t ct_len;                            /* length of c1 || ... || cn */
     size_t domain_sep_len;                    /* length of domain_sep */
-    uint8_t domain_sep[];                     /* the domain separator */
+    uint8_t domain_sep[]; /* the domain separator: a flexible array member, allocated with the
+                             struct (sizeof(PQH_KEY_COMBINER) + domain_sep_len bytes) */
 } PQH_KEY_COMBINER;
 
 /* The methods, in the order of PQH_KEM_combiner_identifier(). */
@@ -83,26 +84,6 @@ PQH_INTERNAL PQH_KEY_COMBINER *pqh_key_combiner_new(const PQH_KEY_COMBINER_METHO
                                                     const char *alg_name, size_t raw_ss_len,
                                                     const uint8_t *domain_sep,
                                                     size_t domain_sep_len);
-
-/**
- * Creates a combiner from component lengths given directly, for an input that is not an
- * algorithm's (the known-answer tests); pqh_key_combiner_new() reads them from the layouts.
- *
- * @param method the method
- * @param n number of components, 1 to PQH_LAYOUT_MAX_PARTS
- * @param ss_part_len length of each Ki, n entries
- * @param ct_part_len length of each ci, n entries
- * @param domain_sep domain separator, copied; NULL leaves its domain_sep_len bytes for the
- *        caller to fill
- * @param domain_sep_len its length
- * @return The combiner, to be freed with pqh_key_combiner_free(); NULL if n is out of range, the
- *         domain separator is longer than the method accepts, or memory is exhausted (all
- *         logged).
- */
-PQH_INTERNAL PQH_KEY_COMBINER *
-pqh_key_combiner_new_with_lengths(const PQH_KEY_COMBINER_METHOD *method, size_t n,
-                                  const size_t *ss_part_len, const size_t *ct_part_len,
-                                  const uint8_t *domain_sep, size_t domain_sep_len);
 
 /**
  * Frees a combiner. No-op for NULL.

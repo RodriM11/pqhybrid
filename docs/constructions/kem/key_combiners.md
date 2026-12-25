@@ -145,9 +145,10 @@ ciphertext layouts.
 `tests/hybrid/test_key_combiners.c`:
 
 - known answers of every combiner, computed independently with Python's `hashlib` and `hmac` and
-  pycryptodome's KMAC256, with two components (K 32 + 32 bytes, c 60 + 40 bytes) and, for the
-  HMAC-SHA256 PRF-then-XOR combiners, three (K 20 + 20 + 24, c 30 + 30 + 40), so that a middle
-  ciphertext is left out;
+  pycryptodome's KMAC256, through the combiners of two algorithms: X25519MLKEM768 (K 32 + 32
+  bytes, c 1088 + 32 bytes) and HQCKEM192MLKEM768X25519 (K 32 + 32 + 32, c 8978 + 1088 + 32), so
+  that the `-OTHERS` combiner also leaves out a middle ciphertext; and a 40,000-byte domain
+  separator with `HKDF-SHA256-CT`;
 - every raw-secret algorithm with every combiner: its component lengths add up to the
   algorithm's secret and ciphertext; encapsulation and decapsulation agree; the output is the
   combiner applied to the raw secret and the ciphertext; changing the first or last byte of any

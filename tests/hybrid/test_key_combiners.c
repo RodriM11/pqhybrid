@@ -2,20 +2,20 @@
 
 /* Key combiners (docs/DESIGN.md, section 6.4):
  *
- *   - known answers per combiner, computed independently (Python hashlib/hmac and pycryptodome's
- *     KMAC256) from K = 01..40, c = (7i + 3) mod 256 for i < 100, domain_sep
- *     "pqhybrid:test:combiner", with two components (K split 32 + 32, c split 60 + 40); for the
- *     HMAC-SHA256 PRF-then-XOR combiners also three (K 20 + 20 + 24, c 30 + 30 + 40), so that a
- *     middle ciphertext is left out; for HKDF-SHA256-CT also a 40,000-byte domain separator,
- *     longer than OpenSSL's HKDF accepts as info (32 KiB), which the combiner never passes to it;
+ *   - known answers of every combiner through the combiners of two algorithms, computed
+ *     independently (Python hashlib/hmac and pycryptodome's KMAC256) from K = 01, 02, ...,
+ *     c = (7i + 3) mod 256 and domain_sep "pqhybrid:test:combiner": X25519MLKEM768, two
+ *     components, and HQCKEM192MLKEM768X25519, three, so that the -OTHERS combiner leaves out a
+ *     middle ciphertext (skipped in a build without the algorithm); for HKDF-SHA256-CT also a
+ *     40,000-byte domain separator, longer than OpenSSL's HKDF accepts as info (32 KiB), which
+ *     the combiner never passes to it;
  *   - PQH_KEM_new_with_combiner() on every raw-secret algorithm and combiner: object fields, the
  *     component lengths against the algorithm's lengths, encapsulation and decapsulation agree,
  *     the output is the combiner applied to the raw secret and the ciphertext, and tampering with
  *     the first or last byte of any component's ciphertext changes it; the default and a caller's
  *     domain separator;
  *   - refusals: algorithms with their own combiner, unknown names, NULL arguments, a domain
- *     separator too long for KMAC256-CT, and directly given lengths for no component or more
- *     than PQH_LAYOUT_MAX_PARTS. */
+ *     separator too long for KMAC256-CT. */
 
 #include <stdio.h>
 #include <string.h>
@@ -28,111 +28,111 @@
 
 #define MAX 65536
 
+/* Known answers, computed independently (file comment), for two algorithms: X25519MLKEM768
+ * (K 32 + 32 bytes, c 1088 + 32 bytes) and HQCKEM192MLKEM768X25519 (K 32 + 32 + 32 bytes,
+ * c 8978 + 1088 + 32 bytes), with K = 01, 02, ... and c = (7i + 3) mod 256. */
 static const struct {
+    const char *alg;
     const char *name;
     const char *out;
 } kat[] = {
-    {"SHA3-256-CT", "316f4a79fe5800385d156cf2c66bdb2eea8a1f1099d3478d8c3a40cbc7fa12a7"},
-    {"HKDF-SHA256-CT", "c86a1309d5a652ce64672e613bed06df23e3d4125b04d91b7ed3f25dfa048baa"},
-    {"KMAC256-CT", "4ea4ecb0b2959be26b38c5badc1fd5ddf18e5fe9d15cab2702f9f7439e1a13dd"},
-    {"KMAC256-PRF-XOR-CT", "5907281fa8bc3918fe8b9c464e43240179d77177aa80a1aa24c8ef5781fd395b"},
-    {"HMAC-SHA256-PRF-XOR-CT", "67667a1f7b42e690660703c46e289d216d9636e5ad0942f6794f53192e0664c8"},
-    {"HMAC-SHA256-PRF-XOR-CT-OTHERS",
-     "87e62be522d709e0a868ab07b88302e5cfa8a5c9f11c1c1f746f35aa2691f5d4"},
+    {"X25519MLKEM768", "SHA3-256-CT",
+     "f6147032fc731a1e41b92432f57346adf134bec8c678525637a606df0b0c3da7"},
+    {"X25519MLKEM768", "HKDF-SHA256-CT",
+     "82a04c79bd262e6dd86e738b188dd481d0ad6af658e560c7b06b63904a93f0e3"},
+    {"X25519MLKEM768", "KMAC256-CT",
+     "0a669bfa158813ef7bb010845ed82a1513b5be268c2e1cee5a24489d228ffc90"},
+    {"X25519MLKEM768", "KMAC256-PRF-XOR-CT",
+     "8174c7404b5688479bc1e29d9c40cce2af580d3d0bf7612f524cc39a42ccccc0"},
+    {"X25519MLKEM768", "HMAC-SHA256-PRF-XOR-CT",
+     "3e313ec9eb13b81c5142ad7917b5a3c1b2049827fb0c0dbd518771b9448fe26a"},
+    {"X25519MLKEM768", "HMAC-SHA256-PRF-XOR-CT-OTHERS",
+     "da98ca55485a13608e593871be5f2aef7582ca537c1e2fa719786aecb5cff36f"},
+    {"HQCKEM192MLKEM768X25519", "SHA3-256-CT",
+     "2539f8f3e45b6c78c4c7bf0aa6077f5a77a10163b3d756180a3d638d9a818687"},
+    {"HQCKEM192MLKEM768X25519", "HKDF-SHA256-CT",
+     "92569889cc832b2201f5da173c2d1bfa99259638161b152ac287cf5146fb80be"},
+    {"HQCKEM192MLKEM768X25519", "KMAC256-CT",
+     "5088e08046a2817c0cc717c65a57661783bdcfe71858b012e8b8b8cabe1b66a3"},
+    {"HQCKEM192MLKEM768X25519", "KMAC256-PRF-XOR-CT",
+     "9fefd6ec948239c951cc3c398655d0d2d9f7a7ca5e74e7fe5aa4f1ed49ecee86"},
+    {"HQCKEM192MLKEM768X25519", "HMAC-SHA256-PRF-XOR-CT",
+     "8a671ed8b4e7f6e0966bb5aac657e1c259b3b3a3f8491f1c41b90ad5a908860e"},
+    {"HQCKEM192MLKEM768X25519", "HMAC-SHA256-PRF-XOR-CT-OTHERS",
+     "75dfa343c1093eeafc4a1549693a20530a1856cc486e6fea7a70defd2fcebc00"},
 };
-
-/* Three-component known answers of the HMAC-SHA256 PRF-then-XOR combiners. */
-static const struct {
-    const char *name;
-    const char *out;
-} kat3[] = {
-    {"HMAC-SHA256-PRF-XOR-CT", "d731c525e6b140aba0cee7e6bd5d58f2e3253aa40cc175d9f6f8a1ca67148fb1"},
-    {"HMAC-SHA256-PRF-XOR-CT-OTHERS",
-     "1f40ba0b62b01aee328a10246cac95d7368b626b6bf443241761a9424c7e6fe8"},
-};
-
-static const size_t ss2_parts[] = {32, 32}, ct2_parts[] = {60, 40};
-static const size_t ss3_parts[] = {20, 20, 24}, ct3_parts[] = {30, 30, 40};
 
 static uint8_t pk[MAX], sk[MAX], ct[MAX], ss[64], ss2[64], raw[256], expect[64];
 
 /**
- * Applies a method to the known-answer input through a combiner made with
- * pqh_key_combiner_new_with_lengths().
+ * Applies an algorithm's combiner to the known-answer input of its lengths.
  *
- * @param cb the method
- * @param n number of components
- * @param ss_parts length of each Ki, n entries, adding up to klen
- * @param ct_parts length of each ci, n entries, adding up to clen
- * @param k K1 || ... || Kn
- * @param c c1 || ... || cn
+ * @param alg algorithm name
+ * @param name combiner name
  * @param ds domain separator
  * @param ds_len its length
  * @param[out] out 32 bytes
- * @return 1 if the combiner was made and the derivation succeeded, 0 otherwise.
+ * @return 1 if derived, 0 if the algorithm is not in this build, -1 if the combiner could not be
+ *         made or failed.
  */
-static int kat_derive(const PQH_KEY_COMBINER_METHOD *cb, size_t n, const size_t *ss_parts,
-                      const size_t *ct_parts, const uint8_t *k, const uint8_t *c, const uint8_t *ds,
-                      size_t ds_len, uint8_t *out) {
-    PQH_KEY_COMBINER *comb =
-        pqh_key_combiner_new_with_lengths(cb, n, ss_parts, ct_parts, ds, ds_len);
-    int ok = comb != NULL && pqh_key_combiner_derive(comb, out, k, c) == PQH_SUCCESS;
+static int kat_derive(const char *alg, const char *name, const uint8_t *ds, size_t ds_len,
+                      uint8_t *out) {
+    PQH_KEM *kem = PQH_KEM_new_with_combiner(alg, name, ds, ds_len);
+    int ret = -1;
 
-    pqh_key_combiner_free(comb);
-    return ok;
+    if (kem == NULL) {
+        PQH_KEM *raw_kem = PQH_KEM_new(alg);
+        ret = raw_kem == NULL ? 0 : -1;
+        PQH_KEM_free(raw_kem);
+        return ret;
+    }
+    for (size_t i = 0; i < kem->key_combiner->raw_ss_len; i++) {
+        raw[i] = (uint8_t)(i + 1);
+    }
+    for (size_t i = 0; i < kem->key_combiner->ct_len; i++) {
+        ct[i] = (uint8_t)(i * 7 + 3);
+    }
+    ret = pqh_key_combiner_derive(kem->key_combiner, out, raw, ct) == PQH_SUCCESS ? 1 : -1;
+    PQH_KEM_free(kem);
+    return ret;
 }
 
 /* Known answers of each combiner. */
 static void test_kat(void) {
-    uint8_t k[64], c[100], out[32];
     static const char ds[] = "pqhybrid:test:combiner";
+    uint8_t out[32];
+    int run = 0;
 
-    for (size_t i = 0; i < sizeof(k); i++) {
-        k[i] = (uint8_t)(i + 1);
+    CHECK(PQH_KEM_combiner_count() == 6);
+    for (size_t i = 0; i < PQH_KEM_combiner_count(); i++) {
+        CHECK(strcmp(PQH_KEM_combiner_identifier(i), kat[i].name) == 0);
+        const PQH_KEY_COMBINER_METHOD *m = pqh_key_combiner_method_find(kat[i].name);
+        CHECK(m != NULL && m->out_len == 32);
     }
-    for (size_t i = 0; i < sizeof(c); i++) {
-        c[i] = (uint8_t)(i * 7 + 3);
-    }
-    CHECK(PQH_KEM_combiner_count() == sizeof(kat) / sizeof(kat[0]));
     for (size_t i = 0; i < sizeof(kat) / sizeof(kat[0]); i++) {
-        const PQH_KEY_COMBINER_METHOD *cb = pqh_key_combiner_method_find(kat[i].name);
+        int r = kat_derive(kat[i].alg, kat[i].name, (const uint8_t *)ds, sizeof(ds) - 1, out);
 
-        CHECK(cb != NULL && strcmp(PQH_KEM_combiner_identifier(i), kat[i].name) == 0);
-        if (cb == NULL) {
-            continue;
+        CHECK(r >= 0);
+        if (r == 1) {
+            pqh_test_unhex(expect, sizeof(expect), kat[i].out);
+            CHECK(memcmp(out, expect, 32) == 0);
+            run++;
         }
-        CHECK(cb->out_len == 32);
-        pqh_test_unhex(expect, sizeof(expect), kat[i].out);
-        CHECK(kat_derive(cb, 2, ss2_parts, ct2_parts, k, c, (const uint8_t *)ds, sizeof(ds) - 1,
-                         out));
-        CHECK(memcmp(out, expect, 32) == 0);
-    }
-    for (size_t i = 0; i < sizeof(kat3) / sizeof(kat3[0]); i++) {
-        const PQH_KEY_COMBINER_METHOD *cb = pqh_key_combiner_method_find(kat3[i].name);
-
-        CHECK(cb != NULL);
-        if (cb == NULL) {
-            continue;
-        }
-        pqh_test_unhex(expect, sizeof(expect), kat3[i].out);
-        CHECK(kat_derive(cb, 3, ss3_parts, ct3_parts, k, c, (const uint8_t *)ds, sizeof(ds) - 1,
-                         out));
-        CHECK(memcmp(out, expect, 32) == 0);
     }
     {
         static uint8_t long_ds[40000];
-        const PQH_KEY_COMBINER_METHOD *cb = pqh_key_combiner_method_find("HKDF-SHA256-CT");
+        int r;
 
         for (size_t i = 0; i < sizeof(long_ds); i++) {
             long_ds[i] = (uint8_t)(i * 13 + 5);
         }
+        r = kat_derive("X25519MLKEM768", "HKDF-SHA256-CT", long_ds, sizeof(long_ds), out);
+        CHECK(r >= 0);
         pqh_test_unhex(expect, sizeof(expect),
-                       "34d0125d8159dcc6104e9db58f2bd3c7f214eb216b0c5eed360cdd5999d58350");
-        CHECK(cb != NULL && cb->max_domain_sep_len >= sizeof(long_ds));
-        CHECK(cb != NULL &&
-              kat_derive(cb, 2, ss2_parts, ct2_parts, k, c, long_ds, sizeof(long_ds), out) &&
-              memcmp(out, expect, 32) == 0);
+                       "613ab73a36e8adf730618e4a91bfc1c196c617c3eb31a5f3629706c5d20f450a");
+        CHECK(r != 1 || memcmp(out, expect, 32) == 0);
     }
+    printf("%d known answers\n", run);
     CHECK(PQH_KEM_combiner_identifier(PQH_KEM_combiner_count()) == NULL);
     CHECK(pqh_key_combiner_method_find("SHA3-256") == NULL &&
           pqh_key_combiner_method_find(NULL) == NULL);
@@ -244,15 +244,6 @@ static void test_refusals(void) {
         kem = PQH_KEM_new_with_combiner("X25519MLKEM768", "SHA3-256-CT", long_ds, 0);
         CHECK(kem != NULL && kem->key_combiner->domain_sep_len == 0); /* an empty one is allowed */
         PQH_KEM_free(kem);
-    }
-    {
-        /* lengths given directly: no component, or more than a layout can have */
-        static const size_t parts[PQH_LAYOUT_MAX_PARTS + 1] = {0};
-        const PQH_KEY_COMBINER_METHOD *cb = pqh_key_combiner_method_find("SHA3-256-CT");
-
-        CHECK(pqh_key_combiner_new_with_lengths(cb, 0, parts, parts, NULL, 0) == NULL);
-        CHECK(pqh_key_combiner_new_with_lengths(cb, PQH_LAYOUT_MAX_PARTS + 1, parts, parts, NULL,
-                                                0) == NULL);
     }
 }
 

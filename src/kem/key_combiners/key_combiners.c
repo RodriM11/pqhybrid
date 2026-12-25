@@ -26,6 +26,7 @@
 #include "key_combiners.h"
 
 #include "../kem_layout.h"
+#include "common/names_generated.h"
 #include "common/log.h"
 
 #include "common/symmetric/symmetric.h"
@@ -268,23 +269,32 @@ const PQH_KEY_COMBINER_METHOD *pqh_key_combiner_method_find(const char *name) {
     return NULL;
 }
 
-/* Combiner from given component lengths (header). */
-PQH_KEY_COMBINER *pqh_key_combiner_new_with_lengths(const PQH_KEY_COMBINER_METHOD *method, size_t n,
-                                                    const size_t *ss_part_len,
-                                                    const size_t *ct_part_len,
-                                                    const uint8_t *domain_sep,
-                                                    size_t domain_sep_len) {
+/* Longest method name the default domain separator makes room for. */
+#define METHOD_NAME_MAX_LEN 32
+
+/**
+ * Allocates a combiner with its component lengths and a copy of its domain separator.
+ *
+ * @param method the method
+ * @param n number of components, 1 to PQH_LAYOUT_MAX_PARTS
+ * @param ss_part_len length of each Ki, n entries
+ * @param ct_part_len length of each ci, n entries
+ * @param domain_sep domain separator, copied; may be NULL when domain_sep_len is 0
+ * @param domain_sep_len its length
+ * @return The combiner, to be freed with pqh_key_combiner_free(); NULL if the domain separator is
+ *         longer than the method accepts or memory is exhausted (both logged).
+ */
+static PQH_KEY_COMBINER *combiner_alloc(const PQH_KEY_COMBINER_METHOD *method, size_t n,
+                                        const size_t *ss_part_len, const size_t *ct_part_len,
+                                        const uint8_t *domain_sep, size_t domain_sep_len) {
     PQH_KEY_COMBINER *c;
 
-    if (n == 0 || n > PQH_LAYOUT_MAX_PARTS) {
-        pqh_log_error("kem", "%s: %zu components", method->name, n);
-        return NULL;
-    }
     if (domain_sep_len > method->max_domain_sep_len) {
         pqh_log_warn("kem", "%s: domain separator longer than %zu bytes", method->name,
                      method->max_domain_sep_len);
         return NULL;
     }
+    /* domain_sep is the struct's last member, a flexible array: its bytes follow the struct */
     c = malloc(sizeof(*c) + domain_sep_len);
     if (c == NULL) {
         pqh_log_error("kem", "%s: out of memory", method->name);
@@ -301,7 +311,7 @@ PQH_KEY_COMBINER *pqh_key_combiner_new_with_lengths(const PQH_KEY_COMBINER_METHO
         c->ct_len += ct_part_len[i];
     }
     c->domain_sep_len = domain_sep_len;
-    if (domain_sep != NULL && domain_sep_len > 0) {
+    if (domain_sep_len > 0) {
         memcpy(c->domain_sep, domain_sep, domain_sep_len);
     }
     return c;
@@ -313,12 +323,10 @@ PQH_KEY_COMBINER *pqh_key_combiner_new(const PQH_KEY_COMBINER_METHOD *method, co
                                        size_t raw_ss_len, const uint8_t *domain_sep,
                                        size_t domain_sep_len) {
     static const char prefix[] = "pqhybrid:";
-    size_t prefix_len = sizeof(prefix) - 1, alg_len = strlen(alg_name);
-    size_t name_len = strlen(method->name);
+    uint8_t def[sizeof(prefix) - 1 + PQH_ALG_NAME_MAX_LEN + 1 + METHOD_NAME_MAX_LEN];
     size_t ss_part_len[PQH_LAYOUT_MAX_PARTS], ct_part_len[PQH_LAYOUT_MAX_PARTS];
     size_t total = 0;
     PQH_KEM_LAYOUT ss, ct;
-    PQH_KEY_COMBINER *c;
 
     if (pqh_kem_layout(alg_name, PQH_KEM_VALUE_SS, &ss) != PQH_SUCCESS ||
         pqh_kem_layout(alg_name, PQH_KEM_VALUE_CT, &ct) != PQH_SUCCESS || ss.count != ct.count ||
@@ -342,19 +350,23 @@ PQH_KEY_COMBINER *pqh_key_combiner_new(const PQH_KEY_COMBINER_METHOD *method, co
         pqh_log_error("kem", "%s: its secret layout does not add up to the raw secret", alg_name);
         return NULL;
     }
-    if (domain_sep != NULL) {
-        return pqh_key_combiner_new_with_lengths(method, ss.count, ss_part_len, ct_part_len,
-                                                 domain_sep, domain_sep_len);
+    if (domain_sep == NULL) {
+        /* the default, "pqhybrid:" || alg_name || ":" || method name */
+        size_t prefix_len = sizeof(prefix) - 1, alg_len = strlen(alg_name);
+        size_t name_len = strlen(method->name);
+
+        if (alg_len > PQH_ALG_NAME_MAX_LEN || name_len > METHOD_NAME_MAX_LEN) {
+            pqh_log_error("kem", "%s: name too long for the default domain separator", alg_name);
+            return NULL;
+        }
+        memcpy(def, prefix, prefix_len);
+        memcpy(def + prefix_len, alg_name, alg_len);
+        def[prefix_len + alg_len] = ':';
+        memcpy(def + prefix_len + alg_len + 1, method->name, name_len);
+        domain_sep = def;
+        domain_sep_len = prefix_len + alg_len + 1 + name_len;
     }
-    c = pqh_key_combiner_new_with_lengths(method, ss.count, ss_part_len, ct_part_len, NULL,
-                                          prefix_len + alg_len + 1 + name_len);
-    if (c != NULL) {
-        memcpy(c->domain_sep, prefix, prefix_len);
-        memcpy(c->domain_sep + prefix_len, alg_name, alg_len);
-        c->domain_sep[prefix_len + alg_len] = ':';
-        memcpy(c->domain_sep + prefix_len + alg_len + 1, method->name, name_len);
-    }
-    return c;
+    return combiner_alloc(method, ss.count, ss_part_len, ct_part_len, domain_sep, domain_sep_len);
 }
 
 /* Frees a combiner (header). */
