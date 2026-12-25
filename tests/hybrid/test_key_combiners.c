@@ -15,7 +15,10 @@
  *     the first or last byte of any component's ciphertext changes it; the default and a caller's
  *     domain separator;
  *   - refusals: algorithms with their own combiner, unknown names, NULL arguments, a domain
- *     separator too long for KMAC256-CT. */
+ *     separator too long for KMAC256-CT.
+ *
+ * With PQH_TEST_QUICK set (Valgrind), every combiner still runs, on the first raw-secret
+ * algorithm of each configuration (tests/common/quick.h). */
 
 #include <stdio.h>
 #include <string.h>
@@ -23,7 +26,9 @@
 #include <pqhybrid/pqhybrid.h>
 
 #include "../common/hex.h"
+#include "../common/quick.h"
 #include "../common/test.h"
+#include "kem/kem_layout.h"
 #include "kem/key_combiners/key_combiners.h"
 
 #define MAX 65536
@@ -247,6 +252,51 @@ static void test_refusals(void) {
     }
 }
 
+/**
+ * Quick mode's choice of a raw-secret algorithm (tests/common/quick.h): whether one already run
+ * has the same construction and components of the same kinds in order, read from its ciphertext
+ * layout. Records the algorithm as run when it is chosen.
+ *
+ * @param kem the algorithm's object
+ * @param[out] same the name of the algorithm already run with the same configuration, or NULL
+ * @return 1 to leave the algorithm out, 0 to run it (always 0 outside quick mode).
+ */
+static int quick_skip(const PQH_KEM *kem, const char **same) {
+    static struct {
+        const char *name, *construction;
+        size_t n;
+        PQH_KEM_COMP_ID comp[PQH_LAYOUT_MAX_PARTS];
+    } run[64];
+    static size_t n_run = 0;
+    PQH_KEM_COMP_ID comp[PQH_LAYOUT_MAX_PARTS];
+    PQH_KEM_LAYOUT layout;
+
+    *same = NULL;
+    if (!pqh_test_quick()) {
+        return 0;
+    }
+    CHECK_EQ_INT(pqh_kem_layout(kem->method_name, PQH_KEM_VALUE_CT, &layout), PQH_SUCCESS);
+    for (size_t i = 0; i < layout.count; i++) {
+        comp[i] = (PQH_KEM_COMP_ID)layout.part[i].component;
+    }
+    for (size_t r = 0; r < n_run; r++) {
+        if (strcmp(run[r].construction, kem->construction) == 0 && run[r].n == layout.count &&
+            pqh_test_same_kem_kinds(run[r].comp, comp, layout.count)) {
+            *same = run[r].name;
+            return 1;
+        }
+    }
+    CHECK(n_run < sizeof(run) / sizeof(run[0]));
+    if (n_run < sizeof(run) / sizeof(run[0])) {
+        run[n_run].name = kem->method_name;
+        run[n_run].construction = kem->construction;
+        run[n_run].n = layout.count;
+        memcpy(run[n_run].comp, comp, sizeof(comp));
+        n_run++;
+    }
+    return 0;
+}
+
 int main(void) {
     int tested = 0;
 
@@ -254,7 +304,11 @@ int main(void) {
     test_kat();
     for (size_t i = 0; i < PQH_KEM_alg_count(); i++) {
         PQH_KEM *kem = PQH_KEM_new(PQH_KEM_alg_identifier(i));
-        if (kem != NULL && kem->raw_shared_secret) {
+        const char *same = NULL;
+
+        if (kem != NULL && kem->raw_shared_secret && quick_skip(kem, &same)) {
+            printf("%s: skipped (quick mode: same configuration as %s)\n", kem->method_name, same);
+        } else if (kem != NULL && kem->raw_shared_secret) {
             for (size_t j = 0; j < PQH_KEM_combiner_count(); j++) {
                 test_combined(kem->method_name, PQH_KEM_combiner_identifier(j));
             }
