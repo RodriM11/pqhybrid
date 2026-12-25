@@ -345,6 +345,10 @@ the NIST ACVP vectors), the groups with pyca/cryptography, SHAKE256 and SHA3-256
 - Sizes, layouts, tampering and the ML-KEM key check are covered by
   `tests/hybrid/test_kem_algs.c`.
 
+Every algorithm also has a regression known answer, from the deterministic test mode
+(`tests/hybrid/test_regression_kats.c`, docs/DESIGN.md, section 15.2), so that a change in its
+outputs is noticed.
+
 ## Algorithms
 
 <!-- BEGIN GENERATED ALGORITHMS -->

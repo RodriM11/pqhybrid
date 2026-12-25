@@ -48,6 +48,10 @@ before changing code; when a change conflicts with it, propose the change to the
   `python3 scripts/update_docs.py`. It builds `pqh_info` once per PQ backend under `build-docs/`
   and merges their output; CMake options go after `--`, as in
   `python3 scripts/update_docs.py -- -DOPENSSL_ROOT_DIR=/opt/openssl-3.5`.
+- When algorithms are added or removed, or a change alters an algorithm's outputs, regenerate the
+  regression known answers with `python3 scripts/update_kats.py` (same CMake options after
+  `--`), commit `tests/kat_regression/`, and say in the pull request which values changed and
+  why; a value that changes without a reason is a regression.
 
 ## Code
 

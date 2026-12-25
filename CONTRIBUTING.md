@@ -49,6 +49,9 @@ ctest --test-dir build --output-on-failure
   described by the file's header comment.
 - After editing `algorithms.yml` or a `.def` file, run `python3 scripts/generate.py` and commit
   the generated files.
+- After adding or removing algorithms, or changing an algorithm's outputs, run
+  `python3 scripts/update_kats.py` and commit `tests/kat_regression/`; the pull request says why
+  the values changed.
 - New code comes with tests; a new construction comes with its document in
   `docs/constructions/kem/` or `docs/constructions/sig/`, following
   `docs/constructions/TEMPLATE.md`.

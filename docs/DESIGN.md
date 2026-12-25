@@ -584,7 +584,7 @@ How it is used:
 - Combiners use the symmetric layer and add the corresponding symmetric primitives to the build dependencies of raw-secret algorithms.
 - Binding the encapsulation keys (`-CT-EK` combiners) is deferred (§21.3).
 - No combiner assembles its inputs into a buffer. `SHA3-256-CT` hashes them incrementally. `KMAC256-CT` takes them as separate KMAC inputs (key, data, customisation string). `HKDF-SHA256-CT` produces a single SHA-256 block, so its HKDF-Expand is one HMAC, T(1) = HMAC-SHA256(PRK, c₁ ‖ … ‖ cₙ ‖ domain_sep ‖ 0x01) (RFC 5869 §2.3), computed incrementally. This also avoids the backend's own limit on HKDF info (OpenSSL: 32 KiB), so its domain separator has no length limit. `KMAC256-PRF-XOR-CT` passes each Kᵢ and the whole ciphertext to KMAC as they are. The HMAC-SHA256 PRF-then-XOR combiners feed each HMAC the ciphertext parts it takes, then the domain separator, so leaving cᵢ out needs no copy; their domain separators have no length limit either. Each PRF output is XORed into the output as it is computed, and the 32-byte temporary is cleansed.
-- Tests (`tests/hybrid/test_key_combiners.c`): known answers per combiner computed independently, through the combiners of X25519MLKEM768 (two components) and HQCKEM192MLKEM768X25519 (three, so that a middle ciphertext is left out); every raw-secret algorithm with every combiner, its component lengths adding up to the algorithm's secret and ciphertext lengths, its output equal to the combiner applied to the raw secret and the ciphertext; changing the first or last byte of any component's ciphertext changes the derived key; the default and a caller's domain separator; the refusals. Regression KATs per (algorithm, combiner) need the deterministic test mode (§10.3, §21.3 item 20).
+- Tests (`tests/hybrid/test_key_combiners.c`): known answers per combiner computed independently, through the combiners of X25519MLKEM768 (two components) and HQCKEM192MLKEM768X25519 (three, so that a middle ciphertext is left out); every raw-secret algorithm with every combiner, its component lengths adding up to the algorithm's secret and ciphertext lengths, its output equal to the combiner applied to the raw secret and the ciphertext; changing the first or last byte of any component's ciphertext changes the derived key; the default and a caller's domain separator; the refusals. Every (algorithm, combiner) pair also has a regression known answer (§15.2).
 
 ### 6.5 Composite signatures (pqhybrid-defined)
 
@@ -629,7 +629,7 @@ A name lists the components in order, then the prehash, then the construction: `
 
 ECDSA with ML-DSA in parallel is not shipped: it is RFC 10073's design, which pqhybrid ships under that spec. The round 3 signatures are implemented through liboqs only (§7.4), so these algorithms are available with `PQH_PQ_BACKEND=liboqs`.
 
-**Tests.** No published vectors exist. `tests/hybrid/test_sig_algs.c` checks every algorithm against sizes written from the components' specifications; round trips with contexts of 0, 16 and 255 bytes, and a 256-byte context rejected; M′ rebuilt independently, the signature split independently by its length fields, and each component signature verified on its own; rejection of another message or context, a changed byte in each component signature, each length field changed, a truncated or extended signature, a component signature from another key pair and swapped component signatures; and the byte layouts. For nesting, each component signature is verified over M′ followed by the bytes before it, and after the first not over M′ alone; the first component signature taken from another signature of the same message under the same key fails nested and verifies in parallel. `tests/hybrid/test_composite_parallel_rfc9955.c` and `test_composite_nested_rfc9955.c` run the constructions directly on four components that no shipped algorithm has (ECDSA P-256, ECDSA P-384, Ed25519 and ML-DSA-65). Regression vectors of pqhybrid's own outputs need the deterministic test mode (§10.3, §21.3, item 20).
+**Tests.** No published vectors exist. `tests/hybrid/test_sig_algs.c` checks every algorithm against sizes written from the components' specifications; round trips with contexts of 0, 16 and 255 bytes, and a 256-byte context rejected; M′ rebuilt independently, the signature split independently by its length fields, and each component signature verified on its own; rejection of another message or context, a changed byte in each component signature, each length field changed, a truncated or extended signature, a component signature from another key pair and swapped component signatures; and the byte layouts. For nesting, each component signature is verified over M′ followed by the bytes before it, and after the first not over M′ alone; the first component signature taken from another signature of the same message under the same key fails nested and verifies in parallel. `tests/hybrid/test_composite_parallel_rfc9955.c` and `test_composite_nested_rfc9955.c` run the constructions directly on four components that no shipped algorithm has (ECDSA P-256, ECDSA P-384, Ed25519 and ML-DSA-65). Every algorithm also has a regression known answer of pqhybrid's own outputs, from the deterministic test mode (§10.3, §15.2).
 
 ## 7. Component layer
 
@@ -1001,13 +1001,13 @@ Structured as liboqs's `OQS_randombytes`, with the source fixed at build time:
 
 ### 10.3 Deterministic mode for tests
 
-An internal entry point `pqh_init_with_test_rng(seed)` routes `pqh_randombytes` and every configured backend to a deterministic DRBG (NIST KAT AES-256-CTR DRBG, implemented under `tests/common/`):
+`pqh_init_with_test_rng(seed)` (`tests/common/test_rng.{h,c}`) initialises pqhybrid with every random source it uses routed to one deterministic DRBG: the AES-256-CTR DRBG of the NIST PQC known-answer tests (the submissions' `rng.c`), instantiated with the 48-byte seed. It is test code, compiled only into the test binaries that need it, and uses three internal hooks of the library:
 
-- `pqh_randombytes` through an internal override in `rand.c`;
-- liboqs through `OQS_randombytes_custom_algorithm`;
-- OpenSSL through a minimal RAND provider loaded into the library context and set as its DRBG type before the context is first used.
+- `pqh_randombytes()`: `pqh_rand_set_test_override()` (`src/common/rand/rand.h`);
+- liboqs: `OQS_randombytes_custom_algorithm()`, which the test calls itself; `pqh_test_rng_release()` switches liboqs back to its system source;
+- OpenSSL: `pqh_openssl_set_test_rand()` (`src/common/backend/openssl_helpers.h`) makes the next `pqh_openssl_init()` add a built-in provider to the new library context, load it and set its RAND implementation as the context's DRBG type (`RAND_set_DRBG_type()`), before anything draws from the context. Every DRBG of the context (primary, public, private) is then of that type: each ignores its parent and reseeding, and draws from the one test DRBG, so ECDSA nonces, OpenSSL's ML-KEM and ML-DSA randomness and EC key generation all come from it.
 
-The entry point is declared in a non-installed header, has hidden visibility in the shared library, and is reachable only by test binaries linking the internal object library. There is no public derandomized API.
+`pqh_test_drbg_init(seed)` restarts the stream without reinitialising pqhybrid, so a test can give each run its own seed. The hooks are declared in non-installed headers, have hidden visibility in the shared library, and are reachable only by test binaries linking the internal object library. There is no public derandomized API.
 
 ## 11. Build system
 
@@ -1231,7 +1231,8 @@ const char *PQH_log_level_string(PQH_LOG_LEVEL level);
 
 ```
 tests/
-├── common/          test DRBG, .rsp parser (rsp.h), hex helpers (hex.h), test macros
+├── common/          test DRBG and deterministic mode (test_rng.{h,c}, §10.3), .rsp parser (rsp.h),
+│                    hex helpers (hex.h), test macros
 ├── unit/            dispatch, metadata, encodings, slicing, config macros
 ├── conformance/     component KEM/SIG suite, run against the selected backend per role;
 │                    classical known answers; vector runner (test_component_vectors, for
@@ -1243,9 +1244,11 @@ tests/
 │                    test_sig_algs (every enabled signature algorithm against sizes and
 │                    structure from the specs), test_sig_vectors (published vectors),
 │                    test_composite_parallel_rfc9955, test_composite_nested_rfc9955,
-│                    test_rfc9954_components (components no shipped algorithm has)
+│                    test_rfc9954_components (components no shipped algorithm has);
+│                    test_regression_kats (regression known answers, §15.2)
 ├── interop/         cross-backend PQ component tests (PQH_TEST_INTEROP): liboqs vs OpenSSL
-├── kat_regression/  deterministic-mode output hashes
+├── kat_regression/  committed regression known answers, one file per PQ backend (<backend>.txt),
+│                    written by scripts/update_kats.py
 ├── vectors/         imported upstream vectors (.rsp), per construction/variant and per component
 │                    (components/wycheproof/: X25519, X448, ECDH and ECDSA P-256/384, Ed25519;
 │                    components/acvp/: ML-KEM, ML-DSA, SLH-DSA; kem/xwing/, kem/lamps_composite_kem/:
@@ -1268,7 +1271,7 @@ tests/
 | Classical components | Sizes, round trip, known answers, invalid points/keys/signatures | RFC 7748, RFC 8032, Wycheproof |
 | PQ components | Sizes, round trip, tampered inputs (implicit rejection for ML-KEM, HQC, NTRU-HPS and FrodoKEM); NTRU-HPS and FrodoKEM decapsulation against their submissions' known answers; verification of the round 3 additional signatures' known answers; ML-KEM key generation from seed, decapsulation including implicit rejection, encapsulation- and decapsulation-key checks; ML-DSA and SLH-DSA key generation from seed (backends with `SEED_KEYGEN`) and verification of pure ML-DSA and SLH-DSA with contexts. Their signature generation is hedged and has no known-answer test. Beyond the vectors, the component tests check pqhybrid's wrapper and what the constructions rely on, not the schemes, which their backends' own suites test in depth: sizes and one round trip (signatures with an empty and a non-empty message); the error mapping, once each (a wrong key, a changed last byte, a signature of the wrong length give `PQH_ERR_VERIFY`; a changed ciphertext gives another secret or an error with a cleansed output); the context-string rules; and every declared flag working, deterministically, while an undeclared one returns `PQH_ERR_UNSUPPORTED`. The argument checks and the behaviour before `PQH_init()`, the same for every component, are tested once, in `tests/unit/test_components.c`. HQC has no published vectors yet: round trips and tampering only | NIST ACVP vectors (ACVP-Server `gen-val/json-files`); NTRU-HPS and FrodoKEM NIST KAT files; KATs of the round 3 additional signatures (§15.3) |
 | Hybrid variants | Published decapsulation/verification vectors (decapsulation gives the vector's secret; the vector's public key matches its secret key); sizes and, for concatenations, wire order checked against the specs' tables by running each component on its slices; round trips; tampering each component's part of ct separately (decaps must give the spec's rejection behaviour) and of sig/pk (verify must fail); the ML-KEM encapsulation key check; truncated/extended signatures; non-empty context handling | Vectors published with the pinned spec versions: X-Wing (appendix C), composite ML-KEM (appendix G); RFC 10024 and the TLS drafts publish none. draft-irtf-cfrg-hybrid-kems publishes none for its generic frameworks: its ML-KEM algorithms have vectors computed independently from the draft's definitions (§15.3), and all of them, HQC included, are checked against their combiner computed from the components' outputs |
-| Regression KATs | Deterministic-mode keygen/encaps/decaps and keygen/sign/verify per variant; SHA-256 of the outputs compared with a committed value per (variant, backend configuration) | Generated in-tree |
+| Regression KATs | Deterministic mode (§10.3), one seed per entry, SHA-384 of `"pqhybrid regression:" ‖ algorithm ‖ ":" ‖ combiner`. Per KEM algorithm, and per raw-secret algorithm and key combiner: key generation, encapsulation and decapsulation (which must give the encapsulated secret), SHA-256(pk ‖ sk ‖ ct ‖ ss); per signature algorithm: key generation, signing a fixed message under a 16-byte context, verification, SHA-256(pk ‖ sk ‖ signature). Each entry runs twice and must give the same value. The values are compared with `tests/kat_regression/<PQ backend>.txt` when that file was written with the OpenSSL and liboqs versions loaded; otherwise only the determinism is checked. The test also checks the DRBG against the first seed of the NIST PQC `.rsp` files, and that `pqh_randombytes()`, OpenSSL and liboqs each give its output | Generated in-tree (`scripts/update_kats.py`, one build per PQ backend) |
 | Interop | ML-KEM, ML-DSA and SLH-DSA through liboqs and OpenSSL in one binary: identical ML-KEM keys from one seed; ciphertexts from one decapsulated by the other, also with implicit rejection; signatures from one verified by the other, with and without context | — |
 
 Variants without published vectors (e.g. the HQC groups of draft-preussmattsson-tls-hqckem) are marked experimental and covered by component vectors, round trips, tampering and regression KATs.
@@ -1419,6 +1422,7 @@ CI fails if:
 - **New construction**: write `<construction>.{h,c}`, `construction.def` (slots, parameters, definition policy, spec table) and `docs/constructions/<type>/<construction>.md`; add it to `algorithms.yml`; regenerate.
 - **New component**: add one line to `components.def` and an implementation entry in the backend file that serves it. In a backend with a uniform API (liboqs) the entry is a few lines; a new family in a backend whose code differs per family (OpenSSL classical) gets a new file.
 - **New backend**: §9.4.
+- **Any of these, or a change to an algorithm's outputs**: regenerate the regression known answers with `scripts/update_kats.py` (one build per PQ backend, §15.2), and say in the pull request why the values changed.
 
 ## 21. Initial scope and plan
 
@@ -1476,7 +1480,7 @@ Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix
 17. HQC: once FIPS 207 is published, confirm the 32-byte seed as the canonical private-key format and re-evaluate `SEED_KEYGEN` for HQC components (requires a backend implementing seed key generation; liboqs 0.17.0 does not).
 18. cSHAKE128/256 in the symmetric layer, if a construction needs it: OpenSSL provides `CSHAKE-128`/`CSHAKE-256` from 4.0, so the OpenSSL implementation is compiled only against OpenSSL >= 4.0 (`OPENSSL_VERSION_NUMBER >= 0x40000000L`). This needs version-dependent symmetric primitives in the backend declarations, so that algorithms using cSHAKE are disabled (§11.2, step 3) when building against OpenSSL 3.x.
 19. ML-DSA (and SLH-DSA) seed key generation through liboqs, once its public API offers it (liboqs 0.17.0 exports only `OQS_SIG_ml_dsa_*_keypair`; mldsa-native's seeded `keypair_internal` is not part of the API). Until then, they have `SEED_KEYGEN` only with the OpenSSL PQ backend. When it lands: declare `SEED_KEYGEN` as depending on the installation in `liboqs.def`, detect the function in `cmake/backends/liboqs.cmake`, and set `keypair_from_seed` under the resulting macro (§7.3.2); the ACVP key-generation vectors then run against liboqs.
-20. Deterministic test mode (§10.3) and the regression KATs built on it (§15.2): per-variant output hashes of key generation, encapsulation and signing, and per (algorithm, key combiner). Until then, hybrid variants are checked with the specs' vectors, wire-order checks and round trips.
+20. Done: the deterministic test mode (§10.3) and the regression KATs built on it (§15.2).
 21. HQC-KEM encapsulation key checks (draft-preussmattsson-tls-hqckem requires those FIPS 207 specifies, if any): once FIPS 207 is published, confirm which checks it specifies, that the HQC backend performs them in its encapsulation (§7.4), and add rejection tests.
 22. CFRG hybrid KEMs (draft-irtf-cfrg-hybrid-kems): the UK and CK frameworks, over a classical KEM rather than a group; the seed key format for HQC once item 17 gives HQC `SEED_KEYGEN`; and, once the CFRG or another document fixes instances and a RandomScalar for each group, those in place of pqhybrid's own (docs/constructions/kem/cfrg_hybrid_kems_12.md, Deviations).
 23. RFC 9954 combinations of NTRU-HPS and FrodoKEM: use registered code-point names if any of them gets one, and add vectors if any are published; NTRU-HPS and FrodoKEM through the OpenSSL backend if it ever provides them.
