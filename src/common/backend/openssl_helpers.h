@@ -25,7 +25,6 @@
 #ifndef PQH_OPENSSL_HELPERS_H
 #define PQH_OPENSSL_HELPERS_H
 
-#include <openssl/core.h>
 #include <openssl/opensslv.h>
 
 /* Minimum version (openssl.def), passed by cmake/backends/openssl.cmake. The configure-time
@@ -61,20 +60,6 @@ PQH_INTERNAL PQH_STATUS pqh_openssl_init(void);
  * or after a failed initialisation.
  */
 PQH_INTERNAL void pqh_openssl_cleanup(void);
-
-/**
- * Test-only (docs/DESIGN.md, section 10.3): makes the next pqh_openssl_init() add a built-in
- * provider to the new library context, load it and make its RAND implementation the context's
- * DRBG type, before anything uses the context, so that every OpenSSL operation of pqhybrid draws
- * from it. Not thread-safe; reachable only by test binaries linking the internal object library.
- *
- * @param init the provider's initialisation function, or NULL for the default DRBG again
- * @param name the provider's name, e.g. "pqh-test-rand"; NULL when init is NULL
- * @param rand_name the name of its RAND implementation, e.g. "PQH-TEST-DRBG"; NULL when init is
- *        NULL
- */
-PQH_INTERNAL void pqh_openssl_set_test_rand(OSSL_provider_init_fn *init, const char *name,
-                                            const char *rand_name);
 
 /**
  * pqhybrid's OpenSSL library context.

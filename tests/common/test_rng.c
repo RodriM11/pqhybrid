@@ -10,6 +10,8 @@
 #include <openssl/core_names.h>
 #include <openssl/evp.h>
 #include <openssl/params.h>
+#include <openssl/provider.h>
+#include <openssl/rand.h>
 
 #include "common/backend/openssl_helpers.h"
 #include "common/rand/rand.h"
@@ -381,22 +383,44 @@ static int provider_init(const OSSL_CORE_HANDLE *handle, const OSSL_DISPATCH *in
     return 1;
 }
 
-/* Deterministic initialisation (header). */
-PQH_STATUS pqh_init_with_test_rng(const uint8_t seed[48]) {
+static OSSL_PROVIDER *provider = NULL;
+
+/* Start of deterministic mode (header). */
+PQH_STATUS pqh_test_rng_begin(const uint8_t seed[48]) {
+    OSSL_LIB_CTX *libctx;
+    PQH_STATUS ret;
+
     pqh_test_drbg_init(seed);
     pqh_rand_set_test_override(pqh_source);
 #if defined(PQH_HAVE_BACKEND_LIBOQS)
     OQS_randombytes_custom_algorithm(oqs_source);
 #endif
-    pqh_openssl_set_test_rand(provider_init, PROVIDER_NAME, RAND_NAME);
-    return PQH_init();
+    ret = PQH_init();
+    if (ret != PQH_SUCCESS) {
+        pqh_test_rng_end();
+        return ret;
+    }
+    /* pqhybrid's own context, new: no DRBG of it exists yet, so they are all created of this
+     * type (RAND_set_DRBG_type() fails once the primary DRBG exists) */
+    libctx = pqh_openssl_libctx();
+    if (libctx == NULL || OSSL_PROVIDER_add_builtin(libctx, PROVIDER_NAME, provider_init) != 1 ||
+        (provider = OSSL_PROVIDER_load(libctx, PROVIDER_NAME)) == NULL ||
+        RAND_set_DRBG_type(libctx, RAND_NAME, NULL, NULL, NULL) != 1) {
+        pqh_test_rng_end();
+        return PQH_ERROR;
+    }
+    return PQH_SUCCESS;
 }
 
-/* Back to the normal sources (header). */
-void pqh_test_rng_release(void) {
+/* End of deterministic mode (header). */
+void pqh_test_rng_end(void) {
+    if (provider != NULL) {
+        OSSL_PROVIDER_unload(provider);
+        provider = NULL;
+    }
+    PQH_destroy();
     pqh_rand_set_test_override(NULL);
 #if defined(PQH_HAVE_BACKEND_LIBOQS)
     (void)OQS_randombytes_switch_algorithm(OQS_RAND_alg_system);
 #endif
-    pqh_openssl_set_test_rand(NULL, NULL, NULL);
 }

@@ -5,14 +5,14 @@
 Usage:
   python3 scripts/update_kats.py [--build-dir <dir>] [-- <CMake arguments>...]
 
-The values depend on the PQ backend (each implements the PQ components differently and enables
-different algorithms), so there is one file per backend, tests/kat_regression/<backend>.txt.
-This script configures and builds test_regression_kats once per PQ backend, under <dir>
-(default build-kats/: default/ for the default backend, <backend>/ for each other one), as
-scripts/update_docs.py does for pqh_info, and runs it with --write for its backend's file. The
-file records the OpenSSL and liboqs versions loaded, and the test compares values only against
-a file generated with the versions it loads. Arguments after "--" go to every CMake
-configuration (e.g. -G Ninja, -DOPENSSL_ROOT_DIR=...).
+The values depend only on the algorithms and the deterministic DRBG's stream, not on the
+backend that implements a component, so there is one file for every build,
+tests/kat_regression/values.txt. Each PQ backend enables different algorithms, so this script
+configures and builds test_regression_kats once per PQ backend, under <dir> (default
+build-kats/: default/ for the default backend, <backend>/ for each other one), as
+scripts/update_docs.py does for pqh_info, runs each with --write, and merges their entries. An
+entry that two builds give different values fails the update: that is a backend disagreeing.
+Arguments after "--" go to every CMake configuration (e.g. -G Ninja, -DOPENSSL_ROOT_DIR=...).
 """
 
 import argparse
@@ -28,16 +28,58 @@ update_docs = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(update_docs)
 
 
-def values_path(backend):
-    """The committed values file of a PQ backend.
+VALUES = os.path.join(ROOT, "tests", "kat_regression", "values.txt")
+HEADER = """# SPDX-License-Identifier: Apache-2.0
+# Regression known answers (docs/DESIGN.md, section 15.2), written by scripts/update_kats.py
+# from one build per PQ backend: per entry the algorithm, the key combiner ("-" for none) and
+# SHA-256 of the outputs (tests/hybrid/test_regression_kats.c). Every build compares the
+# entries it enables.
+"""
+
+
+def read_entries(text):
+    """Parses the entries of a values file.
 
     Args:
-        backend: PQH_PQ_BACKEND value, e.g. "liboqs".
+        text: the file's contents; lines starting with "#" and empty lines are skipped.
 
     Returns:
-        Its path, tests/kat_regression/<backend>.txt under the repository root.
+        A dict from (algorithm, combiner) to the value.
+
+    Raises:
+        ValueError: a line does not have three fields.
     """
-    return os.path.join(ROOT, "tests", "kat_regression", f"{backend}.txt")
+    entries = {}
+    for line in text.splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        fields = line.split()
+        if len(fields) != 3:
+            raise ValueError(f"malformed line: {line}")
+        entries[(fields[0], fields[1])] = fields[2]
+    return entries
+
+
+def merge(per_build):
+    """Merges the entries of several builds.
+
+    Args:
+        per_build: a list of (build name, entries dict) pairs.
+
+    Returns:
+        The values file's text: the header, then every entry once, sorted.
+
+    Raises:
+        ValueError: two builds give one entry different values.
+    """
+    merged, source = {}, {}
+    for name, entries in per_build:
+        for key, value in entries.items():
+            if key in merged and merged[key] != value:
+                raise ValueError(f"{key[0]} {key[1]}: {source[key]} gives {merged[key]}, "
+                                 f"{name} gives {value}")
+            merged[key], source[key] = value, name
+    return HEADER + "".join(f"{a} {c} {merged[(a, c)]}\n" for a, c in sorted(merged))
 
 
 def build_test(build_dir, backend, cmake_args):
@@ -70,7 +112,7 @@ def main(argv=None):
         argv: command-line arguments; None for sys.argv.
 
     Returns:
-        0 if every file was written, 1 otherwise.
+        0 if the file was written, 1 otherwise.
     """
     argv = sys.argv[1:] if argv is None else argv
     cmake_args = []
@@ -90,11 +132,24 @@ def main(argv=None):
         tests.append(build_test(os.path.join(args.build_dir, backend), backend, cmake_args))
     env = dict(os.environ)
     env.pop("PQH_TEST_QUICK", None)
-    status = 0
+    per_build = []
     for backend, test in zip(backends, tests):
-        result = subprocess.run([test, "--write", values_path(backend)], check=False, env=env)
-        status = status or result.returncode
-    return 1 if status else 0
+        out = os.path.join(os.path.dirname(os.path.dirname(test)), "regression-values.txt")
+        if subprocess.run([test, "--write", out], check=False, env=env).returncode != 0:
+            print(f"{backend}: test_regression_kats failed", file=sys.stderr)
+            return 1
+        with open(out, encoding="utf-8") as f:
+            per_build.append((backend, read_entries(f.read())))
+    try:
+        text = merge(per_build)
+    except ValueError as e:
+        print(f"update_kats.py: {e}", file=sys.stderr)
+        return 1
+    os.makedirs(os.path.dirname(VALUES), exist_ok=True)
+    with open(VALUES, "w", encoding="utf-8") as f:
+        f.write(text)
+    print(f"{VALUES}: {text.count(chr(10)) - HEADER.count(chr(10))} entries")
+    return 0
 
 
 if __name__ == "__main__":

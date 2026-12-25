@@ -14,15 +14,33 @@ SPEC.loader.exec_module(uk)
 
 
 class UpdateKatsTest(unittest.TestCase):
-    """Where the values of each PQ backend go."""
+    """Merging the builds' entries into the one values file."""
 
-    def test_values_path(self):
-        """One file per backend, under tests/kat_regression/, named after the backend; the
-        files of the backends CMake offers exist."""
-        self.assertEqual(uk.values_path("liboqs"),
-                         os.path.join(ROOT, "tests", "kat_regression", "liboqs.txt"))
-        for backend in ("liboqs", "openssl"):
-            self.assertTrue(os.path.isfile(uk.values_path(backend)), backend)
+    def test_values_file(self):
+        """The committed file is tests/kat_regression/values.txt, and it parses."""
+        self.assertEqual(uk.VALUES, os.path.join(ROOT, "tests", "kat_regression", "values.txt"))
+        with open(uk.VALUES, encoding="utf-8") as f:
+            self.assertTrue(uk.read_entries(f.read()))
+
+    def test_merge_union(self):
+        """Entries of every build appear once, sorted, after the header; an entry two builds
+        share with the same value is kept."""
+        text = uk.merge([("liboqs", {("B", "-"): "02", ("A", "X"): "01"}),
+                         ("openssl", {("A", "X"): "01", ("C", "-"): "03"})])
+        self.assertTrue(text.startswith(uk.HEADER))
+        self.assertEqual(text[len(uk.HEADER):], "A X 01\nB - 02\nC - 03\n")
+        self.assertEqual(uk.read_entries(text), {("A", "X"): "01", ("B", "-"): "02",
+                                                 ("C", "-"): "03"})
+
+    def test_merge_disagreement(self):
+        """Two builds giving one entry different values fail, naming both."""
+        with self.assertRaisesRegex(ValueError, "liboqs gives 01, openssl gives 02"):
+            uk.merge([("liboqs", {("A", "-"): "01"}), ("openssl", {("A", "-"): "02"})])
+
+    def test_malformed(self):
+        """A line without three fields is refused."""
+        with self.assertRaises(ValueError):
+            uk.read_entries("A -\n")
 
     def test_shares_the_backend_list(self):
         """The backends come from update_docs.py's reading of the CMake cache."""

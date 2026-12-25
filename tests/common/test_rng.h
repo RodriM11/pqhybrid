@@ -3,7 +3,9 @@
 /* Deterministic test mode (docs/DESIGN.md, section 10.3): the AES-256-CTR DRBG of the NIST PQC
  * known-answer tests (the submissions' rng.c), and the routing of every random source pqhybrid
  * uses to it: pqh_randombytes(), liboqs (OQS_randombytes_custom_algorithm()) and pqhybrid's
- * OpenSSL library context (a built-in RAND provider made its DRBG type). Test binaries only. */
+ * OpenSSL library context (a built-in RAND provider, defined here, made its DRBG type). Test
+ * binaries only: the library has no hook for it. Deterministic mode lasts from
+ * pqh_test_rng_begin() to pqh_test_rng_end(). */
 
 #ifndef PQH_TEST_RNG_H
 #define PQH_TEST_RNG_H
@@ -32,20 +34,23 @@ void pqh_test_drbg_init(const uint8_t seed[48]);
 int pqh_test_drbg_bytes(uint8_t *out, size_t len);
 
 /**
- * Initialises pqhybrid in deterministic mode: instantiates the DRBG with seed, routes
- * pqh_randombytes(), liboqs and pqhybrid's OpenSSL library context to it, then calls PQH_init().
- * Call it instead of PQH_init(), and pqh_test_drbg_init() again to restart the stream. After
- * PQH_destroy(), pqh_test_rng_release() returns every source to normal.
+ * Starts deterministic mode: instantiates the DRBG with seed, routes pqh_randombytes() and liboqs
+ * to it, calls PQH_init(), then makes the test RAND provider the DRBG type of the library
+ * context PQH_init() has just created, before anything draws from it. Call it instead of
+ * PQH_init(), pqh_test_drbg_init() to restart the stream, and pqh_test_rng_end() when the test
+ * is done, whatever its outcome.
  *
  * @param seed 48 bytes of entropy input
- * @return PQH_init()'s status.
+ * @return PQH_SUCCESS; PQH_init()'s error; or PQH_ERROR if the provider could not be installed.
+ *         On failure every source is back to normal and pqhybrid is not initialised.
  */
-PQH_STATUS pqh_init_with_test_rng(const uint8_t seed[48]);
+PQH_STATUS pqh_test_rng_begin(const uint8_t seed[48]);
 
 /**
- * Returns pqh_randombytes(), liboqs and the next OpenSSL initialisation to their normal sources.
- * Call it after PQH_destroy().
+ * Ends deterministic mode: PQH_destroy() frees the library context with its test DRBGs, and
+ * pqh_randombytes() and liboqs return to their normal sources. A later PQH_init() creates a new
+ * context with OpenSSL's default DRBG. Safe to call when pqh_test_rng_begin() failed.
  */
-void pqh_test_rng_release(void);
+void pqh_test_rng_end(void);
 
 #endif /* PQH_TEST_RNG_H */
