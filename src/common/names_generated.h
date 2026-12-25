@@ -6,6 +6,6 @@
 
 /* Length, in bytes and without a terminator, of the longest algorithm name in
  * algorithms.yml, enabled or not. */
-#define PQH_ALG_NAME_MAX_LEN 55
+#define PQH_ALG_NAME_MAX_LEN 56
 
 #endif /* PQH_NAMES_GENERATED_H */
