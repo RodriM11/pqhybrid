@@ -99,6 +99,43 @@ class CheckConstructionsTest(unittest.TestCase):
         self.assertTrue(any("sig/demo.md: no construction src/sig/demo" in p for p in problems))
         self.assertTrue(any("kem/demo.md: missing" in p for p in problems))
 
+    def combiners(self):
+        """Creates src/kem/key_combiners/ in the temporary tree, and the demo's document.
+
+        Returns:
+            The combiner document's sections for this tree's template: Specification, Testing.
+        """
+        os.makedirs(os.path.join(self.root, "src", "kem", "key_combiners"))
+        self.write("demo.md", TEMPLATE)
+        return "# K\n\n## Specification\n\n## Testing\n"
+
+    def test_combiners_document_required(self):
+        """With src/kem/key_combiners/, its document must exist."""
+        self.combiners()
+        problems = cc.check(self.root, None, False)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("kem/key_combiners.md: missing", problems[0])
+
+    def test_combiners_document(self):
+        """The combiners' document is not an orphan, and has the template's combiner sections."""
+        self.write("key_combiners.md", self.combiners())
+        self.assertEqual(cc.check(self.root, None, False), [])
+
+    def test_combiners_document_sections(self):
+        """The combiners' document is checked for its sections and for generated markers."""
+        text = self.combiners()
+        self.write("key_combiners.md", text.replace("## Testing\n", ""))
+        self.assertIn("differ from the combiner sections", cc.check(self.root, None, False)[0])
+        self.write("key_combiners.md", text + "\n" + "\n".join(cc.ALGORITHMS) + "\n")
+        self.assertIn("generated-content markers", cc.check(self.root, None, False)[0])
+
+    def test_combiners_document_without_combiners(self):
+        """Without src/kem/key_combiners/, the document is an orphan like any other."""
+        self.write("demo.md", TEMPLATE)
+        self.write("key_combiners.md", "# K\n")
+        problems = cc.check(self.root, None, False)
+        self.assertTrue(any("key_combiners.md: no construction" in p for p in problems))
+
     def test_sections_must_match(self):
         """A document must have the template's sections, in order."""
         self.write("demo.md", TEMPLATE.replace("## Testing\n", ""))
