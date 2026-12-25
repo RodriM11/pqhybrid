@@ -1351,6 +1351,27 @@ def gen_layout_limit(algs):
         "#endif /* PQH_LAYOUT_GENERATED_H */", ""])
 
 
+def gen_name_limit(algs):
+    """Generates names_generated.h: the length of the longest algorithm name, KEM or signature,
+    so that a name can be copied into a stack buffer (the key combiners' default domain
+    separator).
+
+    Args:
+        algs: the algorithms.
+
+    Returns:
+        The file's text.
+    """
+    longest = max([0] + [len(a["name"]) for a in algs])
+    return "\n".join([
+        SPDX_C, f"/* {GENERATED} Source: algorithms.yml */", "",
+        "#ifndef PQH_NAMES_GENERATED_H", "#define PQH_NAMES_GENERATED_H", "",
+        "/* Length, in bytes and without a terminator, of the longest algorithm name in",
+        " * algorithms.yml, enabled or not. */",
+        f"#define PQH_ALG_NAME_MAX_LEN {longest}", "",
+        "#endif /* PQH_NAMES_GENERATED_H */", ""])
+
+
 def gen_cmake(algs, comps, backends):
     """Generates alg_support_generated.cmake: components, backend capabilities and algorithms.
 
@@ -1557,6 +1578,7 @@ def outputs(root):
             gen_variant(a)
     files["cmake/alg_support_generated.cmake"] = gen_cmake(algs, comps, backends)
     files["src/common/layout_generated.h"] = gen_layout_limit(algs)
+    files["src/common/names_generated.h"] = gen_name_limit(algs)
     md_path = os.path.join(root, "docs/BACKENDS.md")
     existing = read_text(md_path)
     files["docs/BACKENDS.md"] = gen_backends_md(backends, comps, existing)

@@ -8,7 +8,10 @@ Usage:
 Every construction folder (src/kem/<name>/ or src/sig/<name>/, with a construction.def) must
 have docs/constructions/kem/<name>.md or docs/constructions/sig/<name>.md, matching its type,
 containing every section of docs/constructions/TEMPLATE.md, in the template's order. A document
-in kem/ or sig/ without a construction of that type is reported too.
+in kem/ or sig/ without a construction of that type is reported too, except the key combiners'
+document: while src/kem/key_combiners/ exists, docs/constructions/kem/key_combiners.md must
+exist, with the template's sections that apply to a combiner (COMBINER_SECTIONS), in the
+template's order, and no generated parts.
 
 Each document has generated parts between markers:
   - the Algorithms section: what `pqh_info --construction <name>` prints;
@@ -34,6 +37,9 @@ KINDS = ("kem", "sig")
 ALGORITHMS = ("<!-- BEGIN GENERATED ALGORITHMS -->", "<!-- END GENERATED ALGORITHMS -->")
 LAYOUTS = ("<!-- BEGIN GENERATED LAYOUTS -->", "<!-- END GENERATED LAYOUTS -->")
 NO_ALGORITHM = "No algorithm of this construction is enabled."
+COMBINERS = ("kem", "key_combiners")
+COMBINER_SECTIONS = ("Specification", "Overview", "Combiner", "Per-algorithm parameters",
+                     "Input validation", "Security notes", "Deviations and limitations", "Testing")
 
 
 def sections(text):
@@ -385,6 +391,33 @@ def replace_between(text, markers, content):
     return f"{head}{begin}\n{content}\n{end}{tail}"
 
 
+def check_combiners_document(root, template):
+    """Checks the key combiners' document (docs/DESIGN.md, section 19.1).
+
+    Args:
+        root: repository root.
+        template: the sections of docs/constructions/TEMPLATE.md, in order.
+
+    Returns:
+        The list of problems found (empty if none).
+    """
+    path = os.path.join(root, "docs", "constructions", COMBINERS[0], COMBINERS[1] + ".md")
+    rel = os.path.relpath(path, root)
+    if not os.path.isfile(path):
+        return [f"{rel}: missing (src/{COMBINERS[0]}/{COMBINERS[1]})"]
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    want = [t for t in template if t in COMBINER_SECTIONS]
+    problems = []
+    if sections(text) != want:
+        problems.append(f"{rel}: sections {sections(text)} differ from the combiner sections of "
+                        f"the template, {want}")
+    for markers in (ALGORITHMS, LAYOUTS):
+        if markers[0] in text or markers[1] in text:
+            problems.append(f"{rel}: has generated-content markers, which it does not use")
+    return problems
+
+
 def check(root, pqh_infos, fix):
     """Checks (or fixes) every construction document, and docs/ALGORITHMS.md.
 
@@ -403,11 +436,16 @@ def check(root, pqh_infos, fix):
     with open(os.path.join(root, "docs", "constructions", "TEMPLATE.md"), encoding="utf-8") as f:
         template = sections(f.read())
     found_constructions = constructions(root)
+    has_combiners = os.path.isdir(os.path.join(root, "src", *COMBINERS))
+    if has_combiners:
+        problems += check_combiners_document(root, template)
     for kind in KINDS:
         folder = os.path.join(root, "docs", "constructions", kind)
         if not os.path.isdir(folder):
             continue
         for doc in sorted(os.listdir(folder)):
+            if has_combiners and (kind, doc) == (COMBINERS[0], COMBINERS[1] + ".md"):
+                continue
             if doc.endswith(".md") and (kind, doc[:-3]) not in found_constructions:
                 problems.append(f"docs/constructions/{kind}/{doc}: no construction "
                                 f"src/{kind}/{doc[:-3]}")

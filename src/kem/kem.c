@@ -84,6 +84,12 @@ PQH_KEM *PQH_KEM_new_with_combiner(const char *method_name, const char *combiner
     if (combiner == NULL) {
         return NULL;
     }
+    if (combiner->ct_len != tmpl->length_ciphertext) {
+        pqh_log_error("kem", "%s: its ciphertext layout does not add up to the ciphertext",
+                      tmpl->method_name);
+        pqh_key_combiner_free(combiner);
+        return NULL;
+    }
     kem = pqh_kem_new_from_template(tmpl);
     if (kem == NULL) {
         pqh_key_combiner_free(combiner);
@@ -142,7 +148,7 @@ PQH_STATUS PQH_KEM_encaps(const PQH_KEM *kem, uint8_t *ct, uint8_t *ss, const ui
 
         ret = kem->encaps(ct, raw, pk);
         if (ret == PQH_SUCCESS) {
-            ret = pqh_key_combiner_derive(kem->key_combiner, ss, raw, ct, kem->length_ciphertext);
+            ret = pqh_key_combiner_derive(kem->key_combiner, ss, raw, ct);
         }
         PQH_MEM_cleanse(raw, sizeof(raw));
     }
@@ -169,7 +175,7 @@ PQH_STATUS PQH_KEM_decaps(const PQH_KEM *kem, uint8_t *ss, const uint8_t *ct, co
 
         ret = kem->decaps(raw, ct, sk);
         if (ret == PQH_SUCCESS) {
-            ret = pqh_key_combiner_derive(kem->key_combiner, ss, raw, ct, kem->length_ciphertext);
+            ret = pqh_key_combiner_derive(kem->key_combiner, ss, raw, ct);
         }
         PQH_MEM_cleanse(raw, sizeof(raw));
     }

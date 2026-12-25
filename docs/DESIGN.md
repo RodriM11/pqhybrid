@@ -24,7 +24,7 @@ Every part of the design follows these requirements; a change that conflicts wit
 - **Constructions own the cryptography.** Slots, wire order, combiners, domain separation, encodings, per-algorithm parameters and size rules are fixed in each construction's code, from its spec, never in configuration (§6.1).
 - **Spec fidelity.** An algorithm defined by a spec produces exactly the outputs the spec defines, verified against its published vectors. Where pqhybrid has to define something the spec does not (e.g. secret-key formats for TLS groups, key combiners), the result is marked **pqhybrid-defined** or `standard = 0` and documented as not interoperable (§5.5, §6.4).
 - **Hybrids only through published constructions.** New algorithms may be defined for a construction that allows it, with the per-algorithm parameters its spec requires; their outputs are marked non-standard (§12.1).
-- **Raw secrets stay raw.** Algorithms whose spec defines no combiner return the spec's raw secret; key combiners are opt-in at runtime and bind the component ciphertexts, following NIST SP 800-227 (§6.4).
+- **Raw secrets stay raw.** Algorithms whose spec defines no combiner return the spec's raw secret; key combiners are opt-in at runtime and bind the component ciphertexts. Each is either an SP 800-56C key derivation, following NIST SP 800-227, or a core function that Giacon, Heuer and Poettering prove keeps the combined KEM IND-CCA when one component is (GHP18, eprint 2018/024) (§6.4).
 
 **Public API**
 
@@ -123,6 +123,7 @@ pqhybrid/
 │   │   │   └── rand_openssl.c                                        OpenSSL DRBG (pqhybrid library context)
 │   │   ├── layout.{h,c}                                              byte layouts: parts of a value, shared by KEMs and signatures (§19.1)
 │   │   ├── layout_generated.h                                        generated: parts per value, for the algorithm with the most components (§12.2)
+│   │   ├── names_generated.h                                         generated: length of the longest algorithm name (§6.4)
 │   │   ├── components/
 │   │   │   ├── components.def                                        component catalogue (hand-written, §7.1)
 │   │   │   ├── comp_ids.{h,c}                                        component IDs and metadata (generated from components.def)
@@ -181,8 +182,7 @@ pqhybrid/
 │   │   ├── common/
 │   │   │   └── kem_concat.{h,c}                                      concatenation helper shared by the TLS constructions
 │   │   ├── key_combiners/                                            optional KDF combiners for raw-secret algorithms (§6.4)
-│   │   │   ├── key_combiners.{h,c}
-│   │   │   └── sha3_ct.c  hkdf_ct.c  kmac_ct.c
+│   │   │   └── key_combiners.{h,c}
 │   │   ├── rfc10024/                                                 RFC 10024 (ECDHE-MLKEM for TLS 1.3)
 │   │   │   ├── construction.def
 │   │   │   ├── rfc10024.{h,c}
@@ -240,6 +240,7 @@ pqhybrid/
 │   │   ├── kem/                                                      lamps_composite_kem.md  xwing.md  rfc10024.md
 │   │   │                                                             tls_mlkem_x448_04.md  tls_hqckem_03.md
 │   │   │                                                             cfrg_hybrid_kems_12.md  rfc9954.md
+│   │   │                                                             key_combiners.md (§6.4)
 │   │   └── sig/                                                      rfc10073.md  composite_parallel_rfc9955.md
 │   │                                                                 composite_nested_rfc9955.md
 │   └── ADDING_AN_ALGORITHM.md  ADDING_A_CONSTRUCTION.md  ADDING_A_BACKEND.md
@@ -533,38 +534,36 @@ For signatures, the LAMPS composite construction builds the spec's message repre
 
 For algorithms whose spec defines no combiner (`raw_shared_secret = 1`), a key combiner can be activated at runtime with `PQH_KEM_new_with_combiner()`. The returned object behaves as any `PQH_KEM`: `encaps` and `decaps` output the combined key, `length_shared_secret` is the combiner's output length, `combiner` names it and `standard = 0`. `PQH_KEM_new()` keeps returning the raw secret, as required for TLS. Activation is refused for algorithms whose spec defines a combiner (LAMPS composite KEM, X-Wing).
 
-Combiners follow NIST SP 800-227, Section 4.6: approved key-derivation methods from SP 800-56C, with the component ciphertexts bound in the derivation. A combiner over the shared secrets alone does not preserve IND-CCA security and is not offered.
+The combiners, their exact definitions and their security properties are in [docs/constructions/kem/key_combiners.md](constructions/kem/key_combiners.md). They come in two families. The **SP 800-56C** ones (`SHA3-256-CT`, `HKDF-SHA256-CT`, `KMAC256-CT`) derive the key from the concatenated secrets and ciphertexts, as NIST SP 800-227, Section 4.6, approves; their IND-CCA proof needs a random oracle. The **PRF-then-XOR** ones (`KMAC256-PRF-XOR-CT`, `HMAC-SHA256-PRF-XOR-CT`, `HMAC-SHA256-PRF-XOR-CT-OTHERS`) key one PRF per component with that component's secret and XOR the outputs, after Giacon, Heuer and Poettering (GHP18, eprint 2018/024); their IND-CCA proof is in the standard model, but they are not SP 800-56C methods. Every combiner takes the ciphertexts: without them, the combined KEM is not IND-CCA.
 
-| Combiner | Method | Output |
-|---|---|---|
-| `SHA3-256-CT` | One-step: SHA3-256(K₁ ‖ … ‖ Kₙ ‖ c₁ ‖ … ‖ cₙ ‖ domain_sep) | 32 bytes |
-| `HKDF-SHA256-CT` | Two-step (SP 800-56C): PRK = HKDF-Extract(salt = empty, K₁ ‖ … ‖ Kₙ); HKDF-Expand(PRK, c₁ ‖ … ‖ cₙ ‖ domain_sep, 32) | 32 bytes |
-| `KMAC256-CT` | One-step (SP 800-56C): KMAC256(key = K₁ ‖ … ‖ Kₙ, data = c₁ ‖ … ‖ cₙ, L = 256, customization = domain_sep) | 32 bytes |
-
-- Inputs are laid out in the algorithm's wire order; component lengths are fixed, so concatenations are unambiguous.
+- Inputs are laid out in the algorithm's wire order; component lengths are fixed, so concatenations are unambiguous. The PRF-then-XOR combiners also need each Kᵢ and cᵢ: `pqh_key_combiner_new()` reads them from the algorithm's secret and ciphertext layouts (§19.1), which give one fixed-length part per component, in wire order, and refuses an algorithm whose layouts do not.
 - The domain separator defaults to `"pqhybrid:" ‖ method_name ‖ ":" ‖ combiner_name`, unique per combination; the caller may override it.
-- A combiner is a static **method** (`PQH_KEY_COMBINER_METHOD`: name, output length, separator limit, derivation) plus the parameters of one object: the raw secret's length and the domain separator. These form a `PQH_KEY_COMBINER`, allocated by `PQH_KEM_new_with_combiner()` in one block with its domain separator, and owned by the `PQH_KEM` through its single private field `key_combiner` (NULL without a combiner). Parameters a future combiner needs are added to the combiner, not to `PQH_KEM`.
+- A combiner is a static **method** (`PQH_KEY_COMBINER_METHOD`: name, output length, separator limit, derivation) plus the parameters of one object: the component lengths, the raw secret's and the ciphertext's lengths, and the domain separator. The derivation receives the combiner itself and reads what it needs from it, so every method has the same signature and uses all of its arguments. These form a `PQH_KEY_COMBINER`, allocated by `PQH_KEM_new_with_combiner()` in one block with its domain separator, and owned by the `PQH_KEM` through its single private field `key_combiner` (NULL without a combiner). Parameters a future combiner needs are added to the combiner, not to `PQH_KEM`.
 
 Internal definitions (`src/kem/key_combiners/key_combiners.h`, not installed):
 
 ```c
-/* One static const method per combiner of the table above */
+/* One static const method per combiner */
 typedef struct {
     const char *name;                 /* "SHA3-256-CT" */
     size_t out_len;                   /* combined shared secret length */
-    size_t max_domain_sep_len;        /* KMAC256-CT: 512, the backend's customisation limit */
-    PQH_STATUS (*derive)(uint8_t *out,
-                         const uint8_t *raw_ss, size_t raw_ss_len,   /* K1 || ... || Kn */
-                         const uint8_t *ct, size_t ct_len,           /* c1 || ... || cn */
-                         const uint8_t *domain_sep, size_t domain_sep_len);
+    size_t max_domain_sep_len;        /* KMAC256-CT, KMAC256-PRF-XOR-CT: 512, the backend's
+                                         customisation limit */
+    PQH_STATUS (*derive)(uint8_t *out, const struct PQH_KEY_COMBINER *c,
+                         const uint8_t *raw_ss,   /* K1 || ... || Kn, c->raw_ss_len bytes */
+                         const uint8_t *ct);      /* c1 || ... || cn, c->ct_len bytes */
 } PQH_KEY_COMBINER_METHOD;
 
 /* The combiner of one PQH_KEM: its method and parameters, in one allocation */
 typedef struct PQH_KEY_COMBINER {
     const PQH_KEY_COMBINER_METHOD *method;
-    size_t raw_ss_len;
+    size_t n;                                   /* components */
+    size_t ss_part_len[PQH_LAYOUT_MAX_PARTS];   /* each Ki */
+    size_t ct_part_len[PQH_LAYOUT_MAX_PARTS];   /* each ci */
+    size_t raw_ss_len, ct_len;                  /* their sums */
     size_t domain_sep_len;
-    uint8_t domain_sep[];
+    uint8_t domain_sep[];   /* flexible array member: its bytes follow the struct in the
+                               same allocation, sizeof(PQH_KEY_COMBINER) + domain_sep_len */
 } PQH_KEY_COMBINER;
 
 const PQH_KEY_COMBINER_METHOD *pqh_key_combiner_method_find(const char *name);
@@ -573,19 +572,19 @@ PQH_KEY_COMBINER *pqh_key_combiner_new(const PQH_KEY_COMBINER_METHOD *method, co
                                        size_t domain_sep_len);   /* NULL domain_sep: the default */
 void              pqh_key_combiner_free(PQH_KEY_COMBINER *combiner);
 PQH_STATUS        pqh_key_combiner_derive(const PQH_KEY_COMBINER *combiner, uint8_t *out,
-                                          const uint8_t *raw_ss, const uint8_t *ct, size_t ct_len);
+                                          const uint8_t *raw_ss, const uint8_t *ct);
 ```
 
 How it is used:
 
-- `PQH_KEM_new_with_combiner()` checks `raw_shared_secret` and looks the method up. `pqh_key_combiner_new()` checks the domain separator's length against the method's limit, and builds the default separator or copies the caller's. The object then gets `key_combiner`, `combiner` (the method's name) and `length_shared_secret = method->out_len`. The symmetric layer always provides every primitive the combiners use, so there is no per-combiner dependency to check; one is added if a symmetric backend ever provides a subset.
-- `encaps` and `decaps` first run the construction as for a raw object, into a stack buffer for the raw secret. Both the raw secret and the ciphertext are already in the algorithm's wire order, so they are exactly the K₁ ‖ … ‖ Kₙ and c₁ ‖ … ‖ cₙ inputs of the combiner, and `derive` needs no knowledge of the components. The raw secret is then cleansed. On any failure, the output is cleansed.
+- `PQH_KEM_new_with_combiner()` checks `raw_shared_secret` and looks the method up. `pqh_key_combiner_new()` reads the component lengths from the algorithm's layouts and, without a caller's domain separator, builds the default one in a stack buffer (bounded by the generated `PQH_ALG_NAME_MAX_LEN`); then one allocation checks the separator's length against the method's limit and copies it; `PQH_KEM_new_with_combiner()` then checks that the ciphertext lengths add up to the algorithm's ciphertext. The object then gets `key_combiner`, `combiner` (the method's name) and `length_shared_secret = method->out_len`. The symmetric layer always provides every primitive the combiners use, so there is no per-combiner dependency to check; one is added if a symmetric backend ever provides a subset.
+- `encaps` and `decaps` first run the construction as for a raw object, into a stack buffer for the raw secret. Both the raw secret and the ciphertext are already in the algorithm's wire order, so they are exactly the K₁ ‖ … ‖ Kₙ and c₁ ‖ … ‖ cₙ inputs of the combiner; the PRF-then-XOR combiners find each Kᵢ and cᵢ in them with the combiner's component lengths. The raw secret is then cleansed. On any failure, the output is cleansed.
 - `PQH_KEM_free()` frees the combiner with its domain separator (public data, so it is not cleansed).
-- The exact encodings are pqhybrid's instantiation of SP 800-227's guidance, not a published specification: they interoperate only with implementations adopting the same definition. Combiners defined by future specifications (e.g. CFRG generic hybrid KEM combiners) are added under their spec names.
+- The exact encodings are pqhybrid's, not a published specification: they interoperate only with implementations adopting the same definitions. Combiners defined by future specifications (e.g. CFRG generic hybrid KEM combiners) are added under their spec names.
 - Combiners use the symmetric layer and add the corresponding symmetric primitives to the build dependencies of raw-secret algorithms.
 - Binding the encapsulation keys (`-CT-EK` combiners) is deferred (§21.3).
-- No combiner assembles its inputs into a buffer. `SHA3-256-CT` hashes them incrementally. `KMAC256-CT` takes them as separate KMAC inputs (key, data, customisation string). `HKDF-SHA256-CT` produces a single SHA-256 block, so its HKDF-Expand is one HMAC, T(1) = HMAC-SHA256(PRK, c₁ ‖ … ‖ cₙ ‖ domain_sep ‖ 0x01) (RFC 5869 §2.3), computed incrementally. This also avoids the backend's own limit on HKDF info (OpenSSL: 32 KiB), so its domain separator has no length limit.
-- Tests (`tests/hybrid/test_key_combiners.c`): known answers per combiner computed independently; every raw-secret algorithm with every combiner, its output equal to the combiner applied to the raw secret and the ciphertext; tampering with the ciphertext changes the derived key; the default and a caller's domain separator; the refusals. Regression KATs per (algorithm, combiner) need the deterministic test mode (§10.3, §21.3 item 20).
+- No combiner assembles its inputs into a buffer. `SHA3-256-CT` hashes them incrementally. `KMAC256-CT` takes them as separate KMAC inputs (key, data, customisation string). `HKDF-SHA256-CT` produces a single SHA-256 block, so its HKDF-Expand is one HMAC, T(1) = HMAC-SHA256(PRK, c₁ ‖ … ‖ cₙ ‖ domain_sep ‖ 0x01) (RFC 5869 §2.3), computed incrementally. This also avoids the backend's own limit on HKDF info (OpenSSL: 32 KiB), so its domain separator has no length limit. `KMAC256-PRF-XOR-CT` passes each Kᵢ and the whole ciphertext to KMAC as they are. The HMAC-SHA256 PRF-then-XOR combiners feed each HMAC the ciphertext parts it takes, then the domain separator, so leaving cᵢ out needs no copy; their domain separators have no length limit either. Each PRF output is XORed into the output as it is computed, and the 32-byte temporary is cleansed.
+- Tests (`tests/hybrid/test_key_combiners.c`): known answers per combiner computed independently, through the combiners of X25519MLKEM768 (two components) and HQCKEM192MLKEM768X25519 (three, so that a middle ciphertext is left out); every raw-secret algorithm with every combiner, its component lengths adding up to the algorithm's secret and ciphertext lengths, its output equal to the combiner applied to the raw secret and the ciphertext; changing the first or last byte of any component's ciphertext changes the derived key; the default and a caller's domain separator; the refusals. Regression KATs per (algorithm, combiner) need the deterministic test mode (§10.3, §21.3 item 20).
 
 ### 6.5 Composite signatures (pqhybrid-defined)
 
@@ -1172,6 +1171,7 @@ The generator writes code for every algorithm listed in `algorithms.yml`; CMake 
 - `src/common/components/comp_ids.{h,c}`, `component_kem_table.c`, `component_sig_table.c`
 - `src/{kem,sig}/<construction>/<variant>/variant.c`; variant files of algorithms no longer listed are removed (`--check` reports them)
 - `src/common/layout_generated.h`: the most parts of a layout value, one per component of the algorithm with the most components (at least 3)
+- `src/common/names_generated.h`: `PQH_ALG_NAME_MAX_LEN`, the length of the longest algorithm name, which bounds the key combiners' default domain separator
 - `src/kem/kem_table.c` and `src/sig/sig_table.c`, the template tables (each also lists its algorithms' layout functions, generated in their `variant.c`); public headers have no generated content
 - `cmake/alg_support_generated.cmake`: the list of algorithms (CMake names `KEM_<construction>_<variant>`, `SIG_…`, giving the options `PQH_ENABLE_KEM_<…>`), and per algorithm its construction, source and components
 - test registration lists
@@ -1379,6 +1379,8 @@ Every construction has a document `docs/constructions/<type>/<construction>.md` 
 
 Two parts sit between generated-content markers, both merged across one build per PQ backend (§19.2): the **Algorithms** section, filled from `pqh_info --construction <name>`, and the byte-layout diagrams in **Encodings**, which `scripts/check_constructions.py` draws from `pqh_info --layouts <name>`, the parts each construction reports through `pqh_<construction>_layout()` (§6.1). A new algorithm in `algorithms.yml` therefore gets its row and its diagram by running `scripts/update_docs.py`. Everything else is hand-written.
 
+The key combiners (§6.4) are not a construction but carry the same kind of definitions and security arguments, so they have a document too, `docs/constructions/kem/key_combiners.md`, required while `src/kem/key_combiners/` exists. It has the template's sections that apply to a combiner, in the template's order: Specification, Overview, Combiner, Per-algorithm parameters, Input validation, Security notes, Deviations and limitations, Testing. It has no generated parts. The documents of the raw-secret constructions point to it from their Combiner sections.
+
 ### 19.2 Catalogue
 
 `docs/ALGORITHMS.md` is generated entirely, from `pqh_info --markdown` (`tools/pqh_info.c`), so that every size comes from the compiled constants. No single build enables every algorithm, since each PQ backend lacks some (§9.1: HQC, NTRU-HPS, FrodoKEM and the round 3 signatures only through liboqs; seed key generation for ML-DSA, which RFC 10073 needs, only through OpenSSL), so `scripts/update_docs.py` builds `pqh_info` once per PQ backend (the values CMake offers for `PQH_PQ_BACKEND`, so a new backend is included without changing the script), and `scripts/check_constructions.py` merges what they print, algorithm by algorithm: each algorithm comes from the first build that has it, and two builds printing one differently are an error. The construction documents' generated parts are merged the same way (§19.1). It lists:
@@ -1406,7 +1408,7 @@ Two parts sit between generated-content markers, both merged across one build pe
 
 CI fails if:
 
-- a construction folder has no construction document, or the document lacks a section of the template (`scripts/check_constructions.py`, which also checks and with `--fix` rewrites the generated parts: the Algorithms sections, from `pqh_info --construction <name>`, the byte-layout diagrams, from `pqh_info --layouts <name>`, and `docs/ALGORITHMS.md`, from `pqh_info --markdown`, each merged across one build per PQ backend; `scripts/update_docs.py --check` runs it on those builds);
+- a construction folder has no construction document, or the document lacks a section of the template; or `src/kem/key_combiners/` has no `docs/constructions/kem/key_combiners.md` with its sections (§19.1) (`scripts/check_constructions.py`, which also checks and with `--fix` rewrites the generated parts: the Algorithms sections, from `pqh_info --construction <name>`, the byte-layout diagrams, from `pqh_info --layouts <name>`, and `docs/ALGORITHMS.md`, from `pqh_info --markdown`, each merged across one build per PQ backend; `scripts/update_docs.py --check` runs it on those builds);
 - the generated sections of construction documents, `docs/ALGORITHMS.md` or `docs/BACKENDS.md` differ from what the current tree produces;
 - a backend has no notes section in `docs/BACKENDS.md`.
 
@@ -1481,3 +1483,4 @@ Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix
 24. SP 800-227 compliance notes for every hybrid KEM: which algorithms qualify through SP 800-133 concatenation (all components approved) or through an SP 800-56C KDF (at least one approved, the approved secret first), and whether each key combiner is exactly an SP 800-56C encoding (the 32-bit counter of the one-step KDF in `SHA3-256-CT`, `KMAC256-CT`'s key and data layout).
 25. RFC 10073 algorithms needing components pqhybrid lacks: RSASSA-PKCS1-v1_5 and RSASSA-PSS (2048, 3072, 4096), ECDSA on brainpoolP256r1 and brainpoolP384r1, ECDSA P-521 and Ed448. Each needs its component (OpenSSL classical), its tradSK encoding in `rfc10073.{h,c}` (RSA: RSAPrivateKey, DER, variable length; brainpool and P-521: ECPrivateKey) and the slot's size macros extended; the spec's vectors are already imported and skipped until then.
 26. Round 3 additional signatures: follow the round 3 tweaks (NIST lets the submitters update their specifications) as liboqs imports them, with new sizes and KATs; other parameter sets if a construction needs them; re-check SQIsign's non-canonical encoding (§7.1) in later liboqs releases.
+27. GHP18's blockcipher-chain key combiner (eprint 2018/024, Section 4), W = F(π_Kₙ(… π_K₁(0) …), c₁ ‖ … ‖ cₙ), the authors' preferred instance (SHA-256 for F, AES for π): a split-key PRF with F a random oracle and π a pseudorandom permutation, or F a PRF and π an ideal cipher (Lemma 5). It needs AES in the symmetric layer, which nothing else uses yet, and secrets of the block cipher's key length (a 56-byte X448 secret is not one).
