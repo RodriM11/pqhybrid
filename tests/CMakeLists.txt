@@ -167,6 +167,19 @@ foreach(_alg IN LISTS PQH_ENABLED_ALGORITHMS)
     endif()
 endforeach()
 
+# The composite_nested_rfc9955 construction on components no shipped algorithm has, when an
+# algorithm of it is in the build.
+foreach(_alg IN LISTS PQH_ENABLED_ALGORITHMS)
+    if(PQH_ALG_CONSTRUCTION_${_alg} STREQUAL "sig/composite_nested_rfc9955" AND
+       NOT TARGET test_composite_nested_rfc9955)
+        add_executable(test_composite_nested_rfc9955 hybrid/test_composite_nested_rfc9955.c)
+        target_link_libraries(test_composite_nested_rfc9955 PRIVATE pqhybrid_obj pqh_compile_options)
+        target_include_directories(test_composite_nested_rfc9955 PRIVATE ${PROJECT_SOURCE_DIR}/src)
+        add_test(NAME test_composite_nested_rfc9955 COMMAND test_composite_nested_rfc9955)
+        set_tests_properties(test_composite_nested_rfc9955 PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+endforeach()
+
 # Configure-time logic run in CMake script mode.
 add_test(NAME cmake_backend_flags
          COMMAND ${CMAKE_COMMAND} -DPQH_SOURCE_DIR=${PROJECT_SOURCE_DIR}

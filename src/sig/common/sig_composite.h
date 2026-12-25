@@ -13,6 +13,7 @@
 
 #include "../../common/component_sig/component_sig.h"
 #include "../../common/symmetric/digest/digest.h"
+#include "../sig_layout.h"
 
 /* Length of the prefix of M' in every construction using it (RFC 10073: 32 bytes). */
 #define PQH_SIG_COMPOSITE_PREFIX_LEN 32
@@ -87,5 +88,30 @@ PQH_INTERNAL PQH_STATUS pqh_sig_composite_check(const PQH_SIG_COMP_ID *comp, siz
  */
 PQH_INTERNAL void pqh_sig_composite_next(const uint8_t *sig, size_t *at, const uint8_t **part,
                                          size_t *part_len);
+
+/**
+ * Generates a composite key pair: one key pair per component, each written at its offset, so the
+ * public key is the components' public keys concatenated and the private key their private keys.
+ *
+ * @param comp the components, in wire order
+ * @param n number of components
+ * @param[out] pk public key
+ * @param[out] sk private key; cleansed on failure
+ * @return PQH_SUCCESS, or PQH_ERROR if a component fails.
+ */
+PQH_INTERNAL PQH_STATUS pqh_sig_composite_keypair(const PQH_SIG_COMP_ID *comp, size_t n,
+                                                  uint8_t *pk, uint8_t *sk);
+
+/**
+ * Describes one value of a composite (sig_layout.h): one part per component, a signature part
+ * being its length field and the component signature; every value is pqhybrid-defined.
+ *
+ * @param comp the components, in wire order
+ * @param n number of components
+ * @param value the value
+ * @param[out] out its layout
+ */
+PQH_INTERNAL void pqh_sig_composite_layout(const PQH_SIG_COMP_ID *comp, size_t n,
+                                           PQH_SIG_VALUE value, PQH_LAYOUT *out);
 
 #endif /* PQH_SIG_COMPOSITE_H */
