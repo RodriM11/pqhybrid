@@ -4,12 +4,15 @@
  *
  *   - known answers per combiner, computed independently (Python hashlib/hmac and pycryptodome's
  *     KMAC256) from K = 01..40, c = (7i + 3) mod 256 for i < 100, domain_sep
- *     "pqhybrid:test:combiner"; for HKDF-SHA256-CT also a 40,000-byte domain separator, longer
- *     than OpenSSL's HKDF accepts as info (32 KiB), which the combiner never passes to it;
- *   - PQH_KEM_new_with_combiner() on every raw-secret algorithm and combiner: object fields,
- *     encapsulation and decapsulation agree, the output is the combiner applied to the raw secret
- *     and the ciphertext, and tampering with any component's ciphertext changes it; the default
- *     and a caller's domain separator;
+ *     "pqhybrid:test:combiner", with two components (K split 32 + 32, c split 60 + 40); for the
+ *     HMAC-SHA256 PRF-then-XOR combiners also three (K 20 + 20 + 24, c 30 + 30 + 40), so that a
+ *     middle ciphertext is left out; for HKDF-SHA256-CT also a 40,000-byte domain separator,
+ *     longer than OpenSSL's HKDF accepts as info (32 KiB), which the combiner never passes to it;
+ *   - PQH_KEM_new_with_combiner() on every raw-secret algorithm and combiner: object fields, the
+ *     component split against the algorithm's lengths, encapsulation and decapsulation agree,
+ *     the output is the combiner applied to the raw secret and the ciphertext, and tampering with
+ *     the first or last byte of any component's ciphertext changes it; the default and a caller's
+ *     domain separator;
  *   - refusals: algorithms with their own combiner, unknown names, NULL arguments, a domain
  *     separator too long for KMAC256-CT. */
 
@@ -31,7 +34,24 @@ static const struct {
     {"SHA3-256-CT", "316f4a79fe5800385d156cf2c66bdb2eea8a1f1099d3478d8c3a40cbc7fa12a7"},
     {"HKDF-SHA256-CT", "c86a1309d5a652ce64672e613bed06df23e3d4125b04d91b7ed3f25dfa048baa"},
     {"KMAC256-CT", "4ea4ecb0b2959be26b38c5badc1fd5ddf18e5fe9d15cab2702f9f7439e1a13dd"},
+    {"KMAC256-PRF-XOR-CT", "5907281fa8bc3918fe8b9c464e43240179d77177aa80a1aa24c8ef5781fd395b"},
+    {"HMAC-SHA256-PRF-XOR-CT", "67667a1f7b42e690660703c46e289d216d9636e5ad0942f6794f53192e0664c8"},
+    {"HMAC-SHA256-PRF-XOR-CT-OTHERS",
+     "87e62be522d709e0a868ab07b88302e5cfa8a5c9f11c1c1f746f35aa2691f5d4"},
 };
+
+/* Three-component known answers of the HMAC-SHA256 PRF-then-XOR combiners. */
+static const struct {
+    const char *name;
+    const char *out;
+} kat3[] = {
+    {"HMAC-SHA256-PRF-XOR-CT", "d731c525e6b140aba0cee7e6bd5d58f2e3253aa40cc175d9f6f8a1ca67148fb1"},
+    {"HMAC-SHA256-PRF-XOR-CT-OTHERS",
+     "1f40ba0b62b01aee328a10246cac95d7368b626b6bf443241761a9424c7e6fe8"},
+};
+
+static const PQH_KEY_COMBINER_SPLIT split2 = {2, {32, 32}, {60, 40}};
+static const PQH_KEY_COMBINER_SPLIT split3 = {3, {20, 20, 24}, {30, 30, 40}};
 
 static uint8_t pk[MAX], sk[MAX], ct[MAX], ss[64], ss2[64], raw[256], expect[64];
 
@@ -56,9 +76,22 @@ static void test_kat(void) {
         }
         CHECK(cb->out_len == 32);
         pqh_test_unhex(expect, sizeof(expect), kat[i].out);
-        CHECK_EQ_INT(
-            cb->derive(out, k, sizeof(k), c, sizeof(c), (const uint8_t *)ds, sizeof(ds) - 1),
-            PQH_SUCCESS);
+        CHECK_EQ_INT(cb->derive(out, k, sizeof(k), c, sizeof(c), &split2, (const uint8_t *)ds,
+                                sizeof(ds) - 1),
+                     PQH_SUCCESS);
+        CHECK(memcmp(out, expect, 32) == 0);
+    }
+    for (size_t i = 0; i < sizeof(kat3) / sizeof(kat3[0]); i++) {
+        const PQH_KEY_COMBINER_METHOD *cb = pqh_key_combiner_method_find(kat3[i].name);
+
+        CHECK(cb != NULL);
+        if (cb == NULL) {
+            continue;
+        }
+        pqh_test_unhex(expect, sizeof(expect), kat3[i].out);
+        CHECK_EQ_INT(cb->derive(out, k, sizeof(k), c, sizeof(c), &split3, (const uint8_t *)ds,
+                                sizeof(ds) - 1),
+                     PQH_SUCCESS);
         CHECK(memcmp(out, expect, 32) == 0);
     }
     {
@@ -72,7 +105,7 @@ static void test_kat(void) {
                        "34d0125d8159dcc6104e9db58f2bd3c7f214eb216b0c5eed360cdd5999d58350");
         CHECK(cb != NULL && cb->max_domain_sep_len >= sizeof(long_ds));
         CHECK(cb != NULL &&
-              cb->derive(out, k, sizeof(k), c, sizeof(c), long_ds, sizeof(long_ds)) ==
+              cb->derive(out, k, sizeof(k), c, sizeof(c), &split2, long_ds, sizeof(long_ds)) ==
                   PQH_SUCCESS &&
               memcmp(out, expect, 32) == 0);
     }
@@ -116,12 +149,24 @@ static void test_combined(const char *alg, const char *combiner) {
     /* the object's combiner holds its method, the raw secret's length and its separator */
     CHECK(kem->key_combiner->method == cb && raw_kem->key_combiner == NULL);
     CHECK(kem->key_combiner->raw_ss_len == raw_kem->length_shared_secret);
+    {
+        /* the split has a part per component, adding up to the secret and the ciphertext */
+        const PQH_KEY_COMBINER_SPLIT *sp = &kem->key_combiner->split;
+        size_t ss_sum = 0, ct_sum = 0;
+
+        CHECK(sp->n >= 2 && sp->n <= PQH_LAYOUT_MAX_PARTS);
+        for (size_t i = 0; i < sp->n && i < PQH_LAYOUT_MAX_PARTS; i++) {
+            ss_sum += sp->ss_len[i];
+            ct_sum += sp->ct_len[i];
+        }
+        CHECK(ss_sum == raw_kem->length_shared_secret && ct_sum == raw_kem->length_ciphertext);
+    }
     CHECK(kem->key_combiner->domain_sep_len == strlen(ds) &&
           memcmp(kem->key_combiner->domain_sep, ds, strlen(ds)) == 0);
     CHECK(custom->key_combiner->domain_sep_len == 3 &&
           memcmp(custom->key_combiner->domain_sep, "app", 3) == 0);
     CHECK_EQ_INT(cb->derive(expect, raw, raw_kem->length_shared_secret, ct, kem->length_ciphertext,
-                            (const uint8_t *)ds, strlen(ds)),
+                            &kem->key_combiner->split, (const uint8_t *)ds, strlen(ds)),
                  PQH_SUCCESS);
     CHECK(memcmp(ss, expect, 32) == 0);
 
@@ -129,14 +174,20 @@ static void test_combined(const char *alg, const char *combiner) {
     CHECK_EQ_INT(PQH_KEM_decaps(custom, ss2, ct, sk), PQH_SUCCESS);
     CHECK(memcmp(ss, ss2, 32) != 0);
 
-    /* the ciphertext is bound: changing its first or last byte changes the key (or fails) */
-    for (int end = 0; end < 2; end++) {
-        size_t at = end ? kem->length_ciphertext - 1 : 0;
-        ct[at] ^= 0x80;
-        if (PQH_KEM_decaps(kem, ss2, ct, sk) == PQH_SUCCESS) {
-            CHECK(memcmp(ss, ss2, 32) != 0);
+    /* every component's ciphertext is bound: changing its first or last byte changes the key
+     * (or fails), also for the combiner that leaves ci out of the i-th PRF */
+    for (size_t i = 0, start = 0; i < kem->key_combiner->split.n; i++) {
+        size_t len = kem->key_combiner->split.ct_len[i];
+
+        for (int end = 0; end < 2; end++) {
+            size_t at = start + (end ? len - 1 : 0);
+            ct[at] ^= 0x80;
+            if (PQH_KEM_decaps(kem, ss2, ct, sk) == PQH_SUCCESS) {
+                CHECK(memcmp(ss, ss2, 32) != 0);
+            }
+            ct[at] ^= 0x80;
         }
-        ct[at] ^= 0x80;
+        start += len;
     }
 end:
     PQH_KEM_free(raw_kem);
