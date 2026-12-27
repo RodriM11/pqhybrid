@@ -36,6 +36,7 @@ set(PQH_INTERNAL_TESTS
     interop/test_interop_pq
     hybrid/test_kem_algs
     hybrid/test_kem_vectors
+    hybrid/test_combiner_vectors
     hybrid/test_key_combiners
     hybrid/test_sig_algs
     hybrid/test_sig_vectors)
@@ -46,7 +47,7 @@ foreach(_src IN LISTS PQH_INTERNAL_TESTS)
     target_include_directories(${_t} PRIVATE ${PROJECT_SOURCE_DIR}/src)
     if(NOT _t STREQUAL "test_component_vectors" AND NOT _t STREQUAL "test_comp_sig" AND
        NOT _t STREQUAL "test_comp_kem" AND NOT _t STREQUAL "test_kem_vectors" AND
-       NOT _t STREQUAL "test_sig_vectors")
+       NOT _t STREQUAL "test_sig_vectors" AND NOT _t STREQUAL "test_combiner_vectors")
         add_test(NAME ${_t} COMMAND ${_t})
         set_tests_properties(${_t} PROPERTIES SKIP_RETURN_CODE 77)
     endif()
@@ -125,6 +126,15 @@ foreach(_file IN LISTS _pqh_sig_vector_files)
     get_filename_component(_name ${_file} NAME_WE)
     add_test(NAME sig_vectors_${_name} COMMAND test_sig_vectors ${_file})
     set_tests_properties(sig_vectors_${_name} PROPERTIES SKIP_RETURN_CODE 77)
+endforeach()
+
+# One test per key combiner known-answer file; a record whose algorithm is not in the build is
+# skipped.
+file(GLOB _pqh_combiner_vector_files "${CMAKE_CURRENT_SOURCE_DIR}/vectors/combiners/*.rsp")
+foreach(_file IN LISTS _pqh_combiner_vector_files)
+    get_filename_component(_name ${_file} NAME_WE)
+    add_test(NAME combiner_vectors_${_name} COMMAND test_combiner_vectors ${_file})
+    set_tests_properties(combiner_vectors_${_name} PROPERTIES SKIP_RETURN_CODE 77)
 endforeach()
 
 # The cfrg_hybrid_kems_12 construction, when an algorithm of it is in the build.

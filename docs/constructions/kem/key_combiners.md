@@ -142,13 +142,25 @@ ciphertext layouts.
 
 ## Testing
 
+Known answers: `tests/vectors/combiners/<combiner>.rsp`, one file per combiner, run by
+`tests/hybrid/test_combiner_vectors.c`. Each record gives the combiner's inputs and output:
+
+- `algorithm`, which fixes the component lengths the combiner frames its inputs with;
+- `ds`, the domain separator (`"pqhybrid:test:combiner"`);
+- `raw`, the raw secret K = 01, 02, ...;
+- `ct`, the ciphertext, byte i = (7i + 3) mod 256;
+- `ss`, the combined secret, which the combiner applied to those inputs must give.
+
+The values were computed independently with Python's `hashlib` and `hmac` and pycryptodome's
+KMAC256, through two algorithms: X25519MLKEM768 (K 32 + 32 bytes, c 1088 + 32 bytes) and
+HQCKEM192MLKEM768X25519 (K 32 + 32 + 32, c 8978 + 1088 + 32), so that the `-OTHERS` combiner also
+leaves out a middle ciphertext. `HKDF-SHA256-CT` has a third record with a 40,000-byte domain
+separator, longer than OpenSSL's HKDF accepts as info (32 KiB), which the combiner never passes
+to it. A record whose algorithm is not in the build is skipped.
+
 `tests/hybrid/test_key_combiners.c`:
 
-- known answers of every combiner, computed independently with Python's `hashlib` and `hmac` and
-  pycryptodome's KMAC256, through the combiners of two algorithms: X25519MLKEM768 (K 32 + 32
-  bytes, c 1088 + 32 bytes) and HQCKEM192MLKEM768X25519 (K 32 + 32 + 32, c 8978 + 1088 + 32), so
-  that the `-OTHERS` combiner also leaves out a middle ciphertext; and a 40,000-byte domain
-  separator with `HKDF-SHA256-CT`;
+- the six combiners listed, each with a 32-byte output;
 - every raw-secret algorithm with every combiner: its component lengths add up to the
   algorithm's secret and ciphertext; encapsulation and decapsulation agree; the output is the
   combiner applied to the raw secret and the ciphertext; changing the first or last byte of any
