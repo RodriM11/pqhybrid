@@ -150,9 +150,6 @@ PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc9954_secp384r1mlkem1024ntr
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1MLKEM1024FRODOKEM1344AES)
 PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc9954_secp384r1mlkem1024frodokem1344aes;
 #endif
-#if defined(PQH_ENABLE_KEM_OQSPROVIDER_SECP256R1MLKEM512)
-PQH_INTERNAL extern const PQH_KEM pqh_kem_template_oqsprovider_secp256r1mlkem512;
-#endif
 #if defined(PQH_ENABLE_KEM_OQSPROVIDER_X25519_MLKEM512)
 PQH_INTERNAL extern const PQH_KEM pqh_kem_template_oqsprovider_x25519_mlkem512;
 #endif
@@ -328,9 +325,6 @@ const PQH_KEM *const pqh_kem_templates[] = {
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1MLKEM1024FRODOKEM1344AES)
     &pqh_kem_template_rfc9954_secp384r1mlkem1024frodokem1344aes,
-#endif
-#if defined(PQH_ENABLE_KEM_OQSPROVIDER_SECP256R1MLKEM512)
-    &pqh_kem_template_oqsprovider_secp256r1mlkem512,
 #endif
 #if defined(PQH_ENABLE_KEM_OQSPROVIDER_X25519_MLKEM512)
     &pqh_kem_template_oqsprovider_x25519_mlkem512,
@@ -512,9 +506,6 @@ PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_secp384r1m
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1MLKEM1024FRODOKEM1344AES)
 PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_secp384r1mlkem1024frodokem1344aes;
 #endif
-#if defined(PQH_ENABLE_KEM_OQSPROVIDER_SECP256R1MLKEM512)
-PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_oqsprovider_secp256r1mlkem512;
-#endif
 #if defined(PQH_ENABLE_KEM_OQSPROVIDER_X25519_MLKEM512)
 PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_oqsprovider_x25519_mlkem512;
 #endif
@@ -690,9 +681,6 @@ const PQH_KEM_LAYOUT_ENTRY *const pqh_kem_layouts[] = {
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1MLKEM1024FRODOKEM1344AES)
     &pqh_kem_layout_rfc9954_secp384r1mlkem1024frodokem1344aes,
-#endif
-#if defined(PQH_ENABLE_KEM_OQSPROVIDER_SECP256R1MLKEM512)
-    &pqh_kem_layout_oqsprovider_secp256r1mlkem512,
 #endif
 #if defined(PQH_ENABLE_KEM_OQSPROVIDER_X25519_MLKEM512)
     &pqh_kem_layout_oqsprovider_x25519_mlkem512,

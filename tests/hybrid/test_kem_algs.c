@@ -213,7 +213,6 @@ static const EXPECTED expected_rfc9954[] = {
 #define OQSPROVIDER(name, pk_len, sk_len, ct_len, ss_len, ...)                                     \
     { name, pk_len, sk_len, ct_len, ss_len, 1, 2, __VA_ARGS__, 0 }
 static const EXPECTED expected_oqsprovider[] = {
-    OQSPROVIDER("SecP256r1MLKEM512", 869, 1757, 833, 64, {PQH_COMP_ECDH_P256, PQH_COMP_ML_KEM_512}),
     OQSPROVIDER("x25519_mlkem512", 836, 1668, 800, 64, {PQH_COMP_ML_KEM_512, PQH_COMP_X25519}),
     OQSPROVIDER("p384_mlkem768", 1285, 2571, 1185, 80, {PQH_COMP_ECDH_P384, PQH_COMP_ML_KEM_768}),
     OQSPROVIDER("x448_mlkem768", 1244, 2460, 1144, 88, {PQH_COMP_ML_KEM_768, PQH_COMP_X448}),

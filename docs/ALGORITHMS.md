@@ -58,7 +58,6 @@ Hybrid algorithms shipped by pqhybrid 0.1.0. Sizes are in bytes. The PQ backend 
 | SecP256r1MLKEM768FrodoKEM976AES | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 16881 | 33728 | 16945 | 88 | yes | liboqs |
 | SecP384r1MLKEM1024NTRUHPS4096821 | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 2895 | 4806 | 2895 | 112 | yes | liboqs |
 | SecP384r1MLKEM1024FrodoKEM1344AES | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 23185 | 46304 | 23361 | 112 | yes | liboqs |
-| SecP256r1MLKEM512 | [oqsprovider](constructions/kem/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 869 | 1757 | 833 | 64 | yes | liboqs, openssl |
 | x25519_mlkem512 | [oqsprovider](constructions/kem/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 836 | 1668 | 800 | 64 | yes | liboqs, openssl |
 | p384_mlkem768 | [oqsprovider](constructions/kem/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 1285 | 2571 | 1185 | 80 | yes | liboqs, openssl |
 | x448_mlkem768 | [oqsprovider](constructions/kem/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 1244 | 2460 | 1144 | 88 | yes | liboqs, openssl |

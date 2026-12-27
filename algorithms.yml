@@ -164,7 +164,6 @@ kem:
 
   # oqs-provider's hybrid KEMs whose components pqhybrid has, in its encodings.
   oqsprovider:
-    - SecP256r1MLKEM512
     - x25519_mlkem512
     - p384_mlkem768
     - x448_mlkem768

@@ -19,7 +19,6 @@ PQH_PARAM(order, CHOICE, CLASSICAL_FIRST|PQ_FIRST)
 
 /* oqs-provider's hybrid KEMs whose components pqhybrid has (oqs-template/generate.yml): name,
  * classical, pq, order. */
-PQH_SPEC_ALG("SecP256r1MLKEM512", ECDH_P256, ML_KEM_512,       CLASSICAL_FIRST)
 PQH_SPEC_ALG("x25519_mlkem512",   X25519,    ML_KEM_512,       PQ_FIRST)
 PQH_SPEC_ALG("p384_mlkem768",     ECDH_P384, ML_KEM_768,       CLASSICAL_FIRST)
 PQH_SPEC_ALG("x448_mlkem768",     X448,      ML_KEM_768,       PQ_FIRST)

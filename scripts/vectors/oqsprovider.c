@@ -38,8 +38,8 @@
 /* The oqs-provider algorithms whose components pqhybrid has, with whether the PQ signature takes
  * a context string. */
 static const char *const kems[] = {
-    "SecP256r1MLKEM512", "x25519_mlkem512", "p384_mlkem768", "x448_mlkem768",    "p256_hqc1",
-    "x25519_hqc1",       "p384_hqc3",       "x448_hqc3",     "p384_frodo976aes", "x448_frodo976aes",
+    "x25519_mlkem512", "p384_mlkem768", "x448_mlkem768",    "p256_hqc1",        "x25519_hqc1",
+    "p384_hqc3",       "x448_hqc3",     "p384_frodo976aes", "x448_frodo976aes",
 };
 static const struct {
     const char *name;

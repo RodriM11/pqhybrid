@@ -194,7 +194,7 @@ pqhybrid/
 │   │   ├── oqsprovider/                                              oqs-provider's hybrid KEMs, in its encodings
 │   │   │   ├── construction.def
 │   │   │   ├── oqsprovider.{h,c}
-│   │   │   └── secp256r1mlkem512/  p384_mlkem768/  …
+│   │   │   └── p384_mlkem768/  x448_mlkem768/  …
 │   │   ├── tls_mlkem_x448_04/                                        draft-preussmattsson-tls-mlkem1024-x448-04
 │   │   │   ├── construction.def
 │   │   │   ├── tls_mlkem_x448_04.{h,c}
@@ -1451,7 +1451,7 @@ CI fails if:
 | Composite signatures in parallel (`composite_parallel_rfc9955`, §6.5) | MLDSA65-<P3>-SHA512-PAR and MLDSA87-<P5>-SHA512-PAR, without and with an ECDSA-P384- prefix, and ECDSA-P384-<P3>-SHA512-PAR and ECDSA-P384-<P5>-SHA512-PAR, where <P3> and <P5> are the category 3 and 5 parameter sets of each round 3 signature in the table of §6.5 (MAYO, SNOVA, UOV, QR-UOV, SQIsign, FAEST, MQOM, SDitH): 48 pqhybrid-defined algorithms (with `PQH_PQ_BACKEND=liboqs`) |
 | Composite signatures with strong nesting (`composite_nested_rfc9955`, §6.5) | ECDSA-P384-MLDSA65-SHA512-NEST and ECDSA-P384-MLDSA87-SHA512-NEST; MLDSA65-<P3>-SHA512-NEST and MLDSA87-<P5>-SHA512-NEST, without and with an ECDSA-P384- prefix, and ECDSA-P384-<P3>-SHA512-NEST and ECDSA-P384-<P5>-SHA512-NEST, for the parameter sets of §6.5: 50 pqhybrid-defined algorithms (with `PQH_PQ_BACKEND=liboqs`) |
 | RFC 9954 combinations (`rfc9954`) | X25519NTRUHPS2048677, SecP256r1NTRUHPS2048677, X25519FrodoKEM976AES, SecP256r1FrodoKEM976AES, X448NTRUHPS4096821, SecP384r1NTRUHPS4096821, X448FrodoKEM1344AES, SecP384r1FrodoKEM1344AES; MLKEM768NTRUHPS2048677, MLKEM768FrodoKEM976AES, MLKEM1024NTRUHPS4096821, MLKEM1024FrodoKEM1344AES; SecP256r1MLKEM768NTRUHPS2048677, SecP256r1MLKEM768FrodoKEM976AES, SecP384r1MLKEM1024NTRUHPS4096821, SecP384r1MLKEM1024FrodoKEM1344AES: 16 pqhybrid-defined algorithms (components outside NIST's standards; no code points) |
-| oqs-provider hybrids (`oqsprovider`, KEM and signature) | SecP256r1MLKEM512, x25519_mlkem512, p384_mlkem768, x448_mlkem768, p256_hqc1, x25519_hqc1, p384_hqc3, x448_hqc3, p384_frodo976aes, x448_frodo976aes; p384_mldsa65, p384_mayo3, p384_snova3k, p384_qruov3q31l10shake, p384_sqisignp50027 (oqs-provider's hybrids whose components pqhybrid has, under its names) |
+| oqs-provider hybrids (`oqsprovider`, KEM and signature) | x25519_mlkem512, p384_mlkem768, x448_mlkem768, p256_hqc1, x25519_hqc1, p384_hqc3, x448_hqc3, p384_frodo976aes, x448_frodo976aes; p384_mldsa65, p384_mayo3, p384_snova3k, p384_qruov3q31l10shake, p384_sqisignp50027 (oqs-provider's hybrids whose components pqhybrid has, under its names) |
 
 Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix) of the latest version of each spec at implementation time. All algorithms listed in `algorithms.yml` are enabled by default.
 

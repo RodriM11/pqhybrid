@@ -304,7 +304,6 @@ set(PQH_ALL_ALGORITHMS
     KEM_rfc9954_secp256r1mlkem768frodokem976aes
     KEM_rfc9954_secp384r1mlkem1024ntruhps4096821
     KEM_rfc9954_secp384r1mlkem1024frodokem1344aes
-    KEM_oqsprovider_secp256r1mlkem512
     KEM_oqsprovider_x25519_mlkem512
     KEM_oqsprovider_p384_mlkem768
     KEM_oqsprovider_x448_mlkem768
@@ -853,15 +852,6 @@ set(PQH_ALG_PK_LEN_KEM_rfc9954_secp384r1mlkem1024frodokem1344aes "(PQH_RFC9954_P
 set(PQH_ALG_SK_LEN_KEM_rfc9954_secp384r1mlkem1024frodokem1344aes "(PQH_RFC9954_SK_PART(ECDH_P384) + PQH_RFC9954_SK_PART(ML_KEM_1024) + PQH_RFC9954_SK_PART(FRODOKEM_1344_AES))")
 set(PQH_ALG_CT_LEN_KEM_rfc9954_secp384r1mlkem1024frodokem1344aes "(PQH_RFC9954_CT_PART(ECDH_P384) + PQH_RFC9954_CT_PART(ML_KEM_1024) + PQH_RFC9954_CT_PART(FRODOKEM_1344_AES))")
 set(PQH_ALG_SS_LEN_KEM_rfc9954_secp384r1mlkem1024frodokem1344aes "(PQH_RFC9954_SS_PART(ECDH_P384) + PQH_RFC9954_SS_PART(ML_KEM_1024) + PQH_RFC9954_SS_PART(FRODOKEM_1344_AES))")
-set(PQH_ALG_CONSTRUCTION_KEM_oqsprovider_secp256r1mlkem512 kem/oqsprovider)
-set(PQH_ALG_SOURCE_KEM_oqsprovider_secp256r1mlkem512 kem/oqsprovider/secp256r1mlkem512/variant.c)
-set(PQH_ALG_COMPONENTS_KEM_oqsprovider_secp256r1mlkem512 ECDH_P256 ML_KEM_512)
-set(PQH_ALG_HEADER_KEM_oqsprovider_secp256r1mlkem512 kem/oqsprovider/oqsprovider.h)
-set(PQH_ALG_PK_LEN_KEM_oqsprovider_secp256r1mlkem512 "PQH_OQSPROVIDER_KEM_PK_LEN(ECDH_P256, ML_KEM_512, CLASSICAL_FIRST)")
-set(PQH_ALG_SK_LEN_KEM_oqsprovider_secp256r1mlkem512 "PQH_OQSPROVIDER_KEM_SK_LEN(ECDH_P256, ML_KEM_512, CLASSICAL_FIRST)")
-set(PQH_ALG_CT_LEN_KEM_oqsprovider_secp256r1mlkem512 "PQH_OQSPROVIDER_KEM_CT_LEN(ECDH_P256, ML_KEM_512, CLASSICAL_FIRST)")
-set(PQH_ALG_SS_LEN_KEM_oqsprovider_secp256r1mlkem512 "PQH_OQSPROVIDER_KEM_SS_LEN(ECDH_P256, ML_KEM_512, CLASSICAL_FIRST)")
-set(PQH_ALG_REQUIRED_FLAGS_KEM_oqsprovider_secp256r1mlkem512_ECDH_P256 PK_FROM_SK)
 set(PQH_ALG_CONSTRUCTION_KEM_oqsprovider_x25519_mlkem512 kem/oqsprovider)
 set(PQH_ALG_SOURCE_KEM_oqsprovider_x25519_mlkem512 kem/oqsprovider/x25519_mlkem512/variant.c)
 set(PQH_ALG_COMPONENTS_KEM_oqsprovider_x25519_mlkem512 X25519 ML_KEM_512)

@@ -4,8 +4,8 @@
 
 ## Specification
 
-[oqs-provider](https://github.com/open-quantum-safe/oqs-provider), the Open Quantum Safe
-provider for OpenSSL 3, version 0.13.0-dev at commit `9850e3e`. oqs-provider has no written
+[oqs-provider](https://github.com/open-quantum-safe/oqs-provider), version 0.13.0-dev at commit
+`9850e3e`. oqs-provider has no written
 specification of its hybrid encodings; they are defined by its code, mainly
 `oqsprov/oqsprov_keys.c` and `oqsprov/oqs_hyb_kem.c`, and by its algorithm list,
 `oqs-template/generate.yml`. The encodings below were read from that code and checked against
@@ -16,9 +16,8 @@ keys and ciphertexts oqs-provider produces (Testing).
 oqs-provider's hybrid KEMs: an ECDH or XDH group and a PQ KEM, side by side, with the raw
 concatenation of their shared secrets. The algorithms are the ones oqs-provider lists whose
 components pqhybrid has, under oqs-provider's names. The public and secret keys are the ones
-oqs-provider stores (`OSSL_PKEY_PARAM_PUB_KEY` and `OSSL_PKEY_PARAM_PRIV_KEY`); the ciphertext
-and shared secret are those of its encapsulation and decapsulation, which are also its TLS key
-shares and TLS shared secret.
+oqs-provider stores for a key pair; the ciphertext and shared secret are those of its
+encapsulation and decapsulation.
 
 ## Slots
 
@@ -42,14 +41,6 @@ part, in wire order, and one row per value. Every part shows its length and its 
 
 <!-- BEGIN GENERATED LAYOUTS -->
 ```text
-SecP256r1MLKEM512
-               ┌─────────────────────────────────────┬─ ECDH-P256 ──────────────────────────────────────────────────┬─ ML-KEM-512 ───────────────┐
-public key     │ length of classical pk  4 B  [0–3]  │ classical pk  65 B  [4–68]                                   │ PQ pk  800 B  [69–868]     │ = 869 B
-ciphertext     │                                     │ classical ct (ephemeral pk)  65 B  [0–64]                    │ PQ ct  768 B  [65–832]     │ = 833 B
-shared secret  │                                     │ classical ss  32 B  [0–31]                                   │ PQ ss  32 B  [32–63]       │ = 64 B
-secret key     │ length of classical sk  4 B  [0–3]  │ classical sk (ECPrivateKey with public key)  121 B  [4–124]  │ PQ sk  1632 B  [125–1756]  │ = 1757 B
-               └─────────────────────────────────────┴──────────────────────────────────────────────────────────────┴────────────────────────────┘
-
 x25519_mlkem512
                ┌─────────────────────────────────────┬─ ML-KEM-512 ─────────────┬─ X25519 ──────────────────────────────────────┐
 public key     │ length of classical pk  4 B  [0–3]  │ PQ pk  800 B  [4–803]    │ classical pk  32 B  [804–835]                 │ = 836 B
@@ -129,8 +120,8 @@ The parts are encoded as follows:
   `oqsprov/oqs_prov.h`).
 - ECDH: the public key and the ciphertext (the ephemeral public key) are SEC 1 uncompressed
   points (`0x04` ‖ x ‖ y), 65 bytes for P-256 and 97 for P-384; the shared secret is the
-  fixed-length x-coordinate. The secret key is an ECPrivateKey (RFC 5915, DER) as OpenSSL's
-  `i2d_PrivateKey()` writes it: version 1, the scalar as a 32- or 48-byte OCTET STRING, the
+  fixed-length x-coordinate. The secret key is an ECPrivateKey (RFC 5915, DER): version 1, the
+  scalar as a 32- or 48-byte OCTET STRING, the
   curve's OID in `[0]`, and the public key in `[1]` as a BIT STRING; 121 bytes for P-256 and 167
   for P-384. For P-384:
 
@@ -154,14 +145,12 @@ field must equal the length in its table (`classic_lengths_fixed`, `oqsprov_keys
 1406–1408 and 1446–1451). The components are not mixed: each runs on its parts.
 
 oqs-provider has a second form of the public key, without the length field
-(`OSSL_PKEY_PARAM_ENCODED_PUBLIC_KEY`, `oqsprov/oqs_kmgmt.c`, lines 480–496), used for the TLS
-key share. This construction uses the stored form only (Encoding capacities).
+(`oqsprov/oqs_kmgmt.c`, lines 480–496). This construction uses the stored form only.
 
 ## Combiner
 
 None. The shared secret is the concatenation of the component secrets in wire order, unchanged,
-as oqs-provider returns it to OpenSSL's TLS key schedule. `raw_shared_secret` is 1. Outside TLS,
-use `PQH_KEM_new_with_combiner()` with one of the key combiners of
+as oqs-provider returns it. `raw_shared_secret` is 1. Outside a protocol that combines it, use `PQH_KEM_new_with_combiner()` with one of the key combiners of
 [key_combiners](key_combiners.md).
 
 ## Per-algorithm parameters
@@ -190,14 +179,10 @@ Not allowed. The algorithms are oqs-provider's.
 ## Encoding capacities
 
 - The public key, the secret key, the ciphertext and the shared secret are those oqs-provider
-  stores and computes: a key pair generated here can be imported into oqs-provider as
-  `OSSL_PKEY_PARAM_PUB_KEY` and `OSSL_PKEY_PARAM_PRIV_KEY`, and the other way round.
-- The TLS client key share is oqs-provider's encoded public key, which is this public key
-  without its first 4 bytes. pqhybrid gives no conversion between the two forms; for TLS key
-  shares, the `rfc9954` construction defines the same groups without length fields.
-- Key files (SubjectPublicKeyInfo, PKCS#8) are not produced. oqs-provider writes them for a
-  hybrid KEM only with `OQS_KEM_ENCODERS` and an OID for the algorithm; none of these algorithms
-  produced one in the check below.
+  stores and computes.
+- oqs-provider's public key without the length field is this public key without its first 4
+  bytes; pqhybrid gives no conversion between the two forms.
+- Key files (SubjectPublicKeyInfo, PKCS#8) are not produced.
 
 ## Security notes
 
@@ -208,20 +193,20 @@ ciphertexts or a transcript, as TLS 1.3 does. Do not use it directly as a key el
 
 - oqs-provider's other hybrid KEMs use components pqhybrid does not have: P-521, the brainpool
   curves, BIKE, FrodoKEM-640, the SHAKE FrodoKEMs and eFrodoKEM.
-- This construction accepts only the exact ECPrivateKey encoding above, the one OpenSSL writes;
-  another DER encoding of the same key is rejected.
+- This construction accepts only the exact ECPrivateKey encoding above; another DER encoding of
+  the same key is rejected.
 
 ## Testing
 
 - `tests/vectors/kem/oqsprovider/`: three key pairs per algorithm with one encapsulation each,
   written by oqs-provider itself (`scripts/vectors/oqsprovider.c`, oqs-provider 0.13.0-dev at
-  `9850e3e` with liboqs 0.17.0 and OpenSSL 3.5). `tests/hybrid/test_kem_vectors.c` decapsulates
+  `9850e3e` with liboqs 0.17.0). `tests/hybrid/test_kem_vectors.c` decapsulates
   each ciphertext with the secret key oqs-provider stored and checks the shared secret, and that
   the public key belongs to the secret key.
 - `tests/hybrid/test_kem_algs.c` checks the sizes oqs-provider gives, the order of the
   ciphertext and shared secret, tampering and the ML-KEM key check.
   `tests/hybrid/test_oqsprovider.c` checks the framing: each component on its parts of the keys
-  and the ciphertext, the ECPrivateKey (every framing byte, and OpenSSL's own encoding of a key),
+  and the ciphertext, the ECPrivateKey (every framing byte),
   and the rejection of keys with other length fields, framing or embedded public key.
 - The other direction was checked once by hand against the same oqs-provider build: 20 key pairs
   per algorithm generated here, imported into oqs-provider (which gave back the same bytes),
@@ -235,7 +220,6 @@ Algorithms of this construction shipped by pqhybrid 0.1.0 (sizes in bytes):
 
 | Algorithm | Standard | Public key | Secret key | Ciphertext | Shared secret | Raw secret |
 |---|---|---|---|---|---|---|
-| SecP256r1MLKEM512 | yes | 869 | 1757 | 833 | 64 | yes |
 | x25519_mlkem512 | yes | 836 | 1668 | 800 | 64 | yes |
 | p384_mlkem768 | yes | 1285 | 2571 | 1185 | 80 | yes |
 | x448_mlkem768 | yes | 1244 | 2460 | 1144 | 88 | yes |
