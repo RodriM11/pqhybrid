@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* The hybrid signatures of oqs-provider (docs/constructions/sig/oqsprovider.md): an ECDSA and a
+ * PQ signature over the same message, in the encodings oqs-provider stores. The public key, the
+ * secret key and the signature start with the 4-byte length of their classical part, so the
+ * variable-length ECDSA signature can come first (LENGTH_PREFIXED). The context string goes to
+ * the PQ scheme only, so an algorithm takes contexts when its PQ component does (CTX_FROM_PQ).
+ * ECDSA hashes with SHA-256 for a PQ scheme of NIST category 1, SHA-384 for 2 and 3, SHA-512
+ * for 4 and 5; the classical component of each algorithm below has that hash. oqs-provider
+ * defines the algorithms, so there are no definitions. */
+
+/*               name         type spec            version                flags */
+PQH_CONSTRUCTION(oqsprovider, SIG, "oqs-provider", "0.13.0-dev (9850e3e)", LENGTH_PREFIXED | CTX_FROM_PQ)
+
+/*       name       type role       family required flags  presence */
+PQH_SLOT(classical, SIG, CLASSICAL, ECDSA, PK_FROM_SK,     REQUIRED)
+PQH_SLOT(pq,        SIG, PQ,        ANY,   0,              REQUIRED)
+
+/* oqs-provider's hybrid signatures whose components pqhybrid has (oqs-template/generate.yml):
+ * name, classical, pq. Every PQ scheme here is of category 3, so ECDSA P-384 hashes with
+ * SHA-384. */
+PQH_SPEC_ALG("p384_mldsa65",           ECDSA_P384_SHA384, ML_DSA_65)
+PQH_SPEC_ALG("p384_mayo3",             ECDSA_P384_SHA384, MAYO_3)
+PQH_SPEC_ALG("p384_snova3k",           ECDSA_P384_SHA384, SNOVA_III_K)
+PQH_SPEC_ALG("p384_qruov3q31l10shake", ECDSA_P384_SHA384, QRUOV_3Q31L10_SHAKE)
+PQH_SPEC_ALG("p384_sqisignp50027",     ECDSA_P384_SHA384, SQISIGN_P500_27)

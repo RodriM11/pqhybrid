@@ -162,6 +162,19 @@ kem:
     - name: SecP384r1MLKEM1024FrodoKEM1344AES
       components: [ECDH_P384, ML_KEM_1024, FRODOKEM_1344_AES]
 
+  # oqs-provider's hybrid KEMs whose components pqhybrid has, in its encodings.
+  oqsprovider:
+    - SecP256r1MLKEM512
+    - x25519_mlkem512
+    - p384_mlkem768
+    - x448_mlkem768
+    - p256_hqc1
+    - x25519_hqc1
+    - p384_hqc3
+    - x448_hqc3
+    - p384_frodo976aes
+    - x448_frodo976aes
+
 sig:
   # RFC 10073: the composite ML-DSA algorithms whose components pqhybrid has.
   rfc10073:
@@ -575,3 +588,11 @@ sig:
       components: [ECDSA_P384_SHA384, SDITH_L5_GF2_SHORT]
       label: "PQHSIG-ECDSA-P384-SDitH3-L5-gf2-short-SHA512-NEST"
       prehash: SHA512
+
+  # oqs-provider's hybrid signatures whose components pqhybrid has, in its encodings.
+  oqsprovider:
+    - p384_mldsa65
+    - p384_mayo3
+    - p384_snova3k
+    - p384_qruov3q31l10shake
+    - p384_sqisignp50027
