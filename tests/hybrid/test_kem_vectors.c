@@ -10,7 +10,9 @@
  *     encapsulation to pk run on encaps_rand gives ct and ss; each operation takes exactly the
  *     recorded bytes;
  *   - every record: the sizes are the algorithm's, decapsulating ct with sk gives ss, and pk
- *     belongs to sk (a fresh encapsulation to pk decapsulates with sk to the same secret);
+ *     belongs to sk (a fresh encapsulation to pk decapsulates with sk to the same secret); for
+ *     the LAMPS composite KEMs, pk is the one sk gives: the ML-KEM key pair of the seed, and the
+ *     traditional public key of the traditional private key;
  *   - a record with a combiner (key combiners, docs/DESIGN.md, section 6.4) holds only the
  *     combined ss: the algorithm with that combiner, run on the randomness of the file's first
  *     record, gives that record's pk, sk and ct and this ss, and decapsulation gives it too.
@@ -34,6 +36,9 @@
 #include <openssl/evp.h>
 
 #include <pqhybrid/pqhybrid.h>
+
+#include "common/component_kem/component_kem.h"
+#include "common/components/ec_scalar.h"
 
 #include "../common/hex.h"
 #include "../common/rsp.h"
@@ -162,6 +167,64 @@ static int replay_encaps(const PQH_KEM *kem, const VALUES *v, uint8_t *ct, uint8
     return 1;
 }
 
+/* The LAMPS composite KEMs with components in pqhybrid, and their components. */
+static const struct {
+    const char *name;
+    PQH_KEM_COMP_ID pq, classical;
+} lamps[] = {
+    {"MLKEM768-X25519-SHA3-256", PQH_COMP_ML_KEM_768, PQH_COMP_X25519},
+    {"MLKEM768-ECDH-P256-SHA3-256", PQH_COMP_ML_KEM_768, PQH_COMP_ECDH_P256},
+    {"MLKEM768-ECDH-P384-SHA3-256", PQH_COMP_ML_KEM_768, PQH_COMP_ECDH_P384},
+    {"MLKEM1024-ECDH-P384-SHA3-256", PQH_COMP_ML_KEM_1024, PQH_COMP_ECDH_P384},
+    {"MLKEM1024-X448-SHA3-256", PQH_COMP_ML_KEM_1024, PQH_COMP_X448},
+};
+
+/**
+ * Checks that pk is the public key sk gives (draft-ietf-lamps-pq-composite-kem, section 4):
+ * the ML-KEM key pair generated from mlkemSeed gives mlkemPK, and tradSK gives tradPK.
+ *
+ * @param name the algorithm
+ * @param v the record
+ */
+static void check_pk_from_sk(const char *name, const VALUES *v) {
+    static uint8_t pk[MAX_LEN], sk[MAX_LEN];
+    const PQH_KEM_COMP_META *pm, *pt;
+    uint8_t d[56];
+    size_t i;
+
+    for (i = 0; i < sizeof(lamps) / sizeof(lamps[0]); i++) {
+        if (strcmp(lamps[i].name, name) == 0) {
+            break;
+        }
+    }
+    if (i == sizeof(lamps) / sizeof(lamps[0])) {
+        fprintf(stderr, "%s: no component table entry\n", name);
+        pqh_test_failures++;
+        return;
+    }
+    pm = pqh_kem_comp_meta(lamps[i].pq);
+    pt = pqh_kem_comp_meta(lamps[i].classical);
+    if (pqh_comp_kem_keypair_from_seed(lamps[i].pq, pk, sk, v->sk) != PQH_SUCCESS ||
+        memcmp(pk, v->pk, pm->pk_len) != 0) {
+        fprintf(stderr, "tcId %s: mlkemSeed does not give mlkemPK\n", tc);
+        pqh_test_failures++;
+    }
+    if (lamps[i].classical == PQH_COMP_X25519 || lamps[i].classical == PQH_COMP_X448) {
+        memcpy(d, v->sk + 64, pt->sk_len);
+    } else if (pqh_ec_private_key_decode(lamps[i].classical == PQH_COMP_ECDH_P256 ? PQH_EC_P256
+                                                                                  : PQH_EC_P384,
+                                         d, v->sk + 64) != PQH_SUCCESS) {
+        fprintf(stderr, "tcId %s: tradSK is not the expected ECPrivateKey\n", tc);
+        pqh_test_failures++;
+        return;
+    }
+    if (pqh_comp_kem_pk_from_sk(lamps[i].classical, pk, d) != PQH_SUCCESS ||
+        memcmp(pk, v->pk + pm->pk_len, pt->pk_len) != 0) {
+        fprintf(stderr, "tcId %s: tradSK does not give tradPK\n", tc);
+        pqh_test_failures++;
+    }
+}
+
 /**
  * The checks every record gets: decapsulation gives ss, and pk belongs to sk.
  *
@@ -179,6 +242,9 @@ static void check_values(const PQH_KEM *kem, const VALUES *v) {
         memcmp(got, ss2, kem->length_shared_secret) != 0) {
         fprintf(stderr, "tcId %s: the public key does not match the secret key\n", tc);
         pqh_test_failures++;
+    }
+    if (strcmp(kem->construction, "lamps_composite_kem") == 0) {
+        check_pk_from_sk(kem->method_name, v);
     }
 }
 

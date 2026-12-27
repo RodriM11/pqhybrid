@@ -191,8 +191,10 @@ decapsulation expands the ML-KEM seed and recomputes the traditional public key.
 The spec's test vectors (appendix G, `src/testvectors.json` of the draft's repository) are
 imported by `scripts/vectors/hybrid_kem.py`, one file per composite algorithm.
 `tests/hybrid/test_kem_vectors.c` runs those whose components exist: decapsulating the vector's
-ciphertext with its private key must give the vector's shared secret, and a fresh encapsulation
-to its public key must decapsulate. `tests/hybrid/test_kem_algs.c` checks sizes, tampering, the
+ciphertext with its private key must give the vector's shared secret, a fresh encapsulation
+to its public key must decapsulate, and the private key must give the public key (the ML-KEM key
+pair of mlkemSeed, the traditional public key of tradSK). The vectors give no randomness, so
+these checks stand in for replaying key generation and encapsulation. `tests/hybrid/test_kem_algs.c` checks sizes, tampering, the
 ML-KEM key check and the rejection of a malformed ECPrivateKey.
 
 Every algorithm also has a known answer built by pqhybrid
