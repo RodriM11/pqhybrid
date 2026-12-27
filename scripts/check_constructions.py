@@ -14,9 +14,9 @@ exist, with the template's sections that apply to a combiner (COMBINER_SECTIONS)
 template's order, and no generated parts.
 
 Each document has generated parts between markers:
-  - the Algorithms section: what `pqh_info --construction <name>` prints;
+  - the Algorithms section: what `pqh_info --construction <kind>/<name>` prints;
   - the byte layouts in the Encodings section: one diagram per algorithm, drawn here from what
-    `pqh_info --layouts <name>` prints.
+    `pqh_info --layouts <kind>/<name>` prints.
 docs/ALGORITHMS.md is generated entirely: what `pqh_info --markdown` prints.
 
 No single build enables every algorithm (each PQ backend lacks some, docs/DESIGN.md, section 9.1),
@@ -151,7 +151,8 @@ def merged_output(pqh_infos, option, name):
     Args:
         pqh_infos: paths of the pqh_info tools, one per build.
         option: "--construction" or "--layouts".
-        name: construction name.
+        name: construction name, as "kem/<name>" or "sig/<name>" (a KEM and a signature
+            construction may share a name).
 
     Returns:
         The merged output, or None if no build enables an algorithm of the construction.
@@ -299,7 +300,8 @@ def span_text(low, high):
 def draw(name, values):
     """Draws one algorithm: one column per component, in wire order, one row per value. Each part
     shows its content, its length and its byte range; each row ends with the value's total. A
-    value made of a single whole part spans all columns. A variable-length part shows its range of
+    value made of a single whole part spans all columns; a whole part in front of per-component
+    parts (a length field) has a first column of its own, empty in the values without it. A variable-length part shows its range of
     lengths; a part after it starts at a variable offset, and its byte range is not shown.
 
     Args:
@@ -310,9 +312,18 @@ def draw(name, values):
         The diagram, as lines of text.
     """
     columns = [c for c, _, _ in values["public key"][1] if c is not None]
+    # a whole-value part in front of per-component parts (a length field) gets a column of its
+    # own, first, left empty in the values that have none
+    prefixed = any(len(parts) > 1 and parts[0][0] is None and all(c is not None for c, _, _ in
+                                                                    parts[1:])
+                   for _, parts in values.values())
+    if prefixed:
+        columns = [""] + columns
     rows = []  # (label, cells, total); cells is one string per column, or one spanning string
     for value, (defined, parts) in values.items():
         cells, low, high = [], 0, 0
+        if prefixed and parts[0][0] is not None:
+            cells.append("")
         for _, content, (part_low, part_high) in parts:
             if low != high:  # after a variable-length part
                 where = "[…]"
@@ -324,7 +335,7 @@ def draw(name, values):
             low, high = low + part_low, high + part_high
         rows.append((value + (" *" if defined else ""), cells, span_text(low, high)))
 
-    widths = [len(c) + 3 for c in columns]
+    widths = [len(c) + 3 if c else 1 for c in columns]
     for _, cells, _ in rows:
         if len(cells) == len(columns):
             widths = [max(w, len(cell) + 2) for w, cell in zip(widths, cells)]
@@ -336,7 +347,7 @@ def draw(name, values):
     label_width = max(len(label) for label, _, _ in rows) + 2
 
     lines = [name, " " * label_width + "┌" + "┬".join(
-        ("─ " + c + " ").ljust(w, "─") for c, w in zip(columns, widths)) + "┐"]
+        (("─ " + c + " ") if c else "").ljust(w, "─") for c, w in zip(columns, widths)) + "┐"]
     for label, cells, total in rows:
         if len(cells) == len(columns):
             body = "│".join(cell.ljust(w) for cell, w in zip(cells, widths))
@@ -470,7 +481,7 @@ def check(root, pqh_infos, fix):
             if not pqh_infos:
                 continue
             try:
-                output = merged_output(pqh_infos, option, name)
+                output = merged_output(pqh_infos, option, f"{kind}/{name}")
             except MergeError as e:
                 problems.append(f"{rel}: {e}")
                 continue

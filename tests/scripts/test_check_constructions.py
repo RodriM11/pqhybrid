@@ -149,7 +149,7 @@ class CheckConstructionsTest(unittest.TestCase):
         self.assertEqual(cc.check(self.root, self.info, False), [])
         with open(os.path.join(self.root, "docs", "constructions", "kem", "demo.md")) as f:
             text = f.read()
-        self.assertIn("| demo | table |", text)
+        self.assertIn("| kem/demo | table |", text)  # the construction is passed with its type
         self.assertIn("DEMO\n", text)
 
     def test_layout_markers_required(self):
@@ -239,6 +239,22 @@ class CheckConstructionsTest(unittest.TestCase):
         the columns; pqhybrid-defined values are marked."""
         self.assertEqual(cc.layouts_section(LAYOUT), DIAGRAM)
         self.assertEqual(cc.layouts_section(None), cc.NO_ALGORITHM)
+
+    def test_layout_prefix_column(self):
+        """A whole part in front of per-component parts gets a first column of its own, empty
+        in the values without it; the byte ranges run on across it."""
+        output = ("ALG\tpublic key\t0\t-\tlength\t4\n"
+                  "ALG\tpublic key\t0\tA\tpk\t10\n"
+                  "ALG\tpublic key\t0\tB\tpk\t2\n"
+                  "ALG\tciphertext\t0\tA\tct\t3\n"
+                  "ALG\tciphertext\t0\tB\tct\t5\n")
+        lines = cc.layouts_section(output).split("\n")
+        self.assertIn("│ length  4 B  [0–3]  │ pk  10 B  [4–13]  │ pk  2 B  [14–15]  │ = 16 B",
+                      lines[3])
+        self.assertTrue(lines[4].startswith("ciphertext  │"), lines[4])
+        self.assertIn("│ ct  3 B  [0–2]    │ ct  5 B  [3–7]    │ = 8 B", lines[4])
+        self.assertIn("─ A ", lines[2])
+        self.assertIn("─ B ", lines[2])
 
 
 if __name__ == "__main__":

@@ -72,16 +72,39 @@ static void print_markdown(void) {
 }
 
 /**
+ * Splits a construction argument: "kem/<name>" or "sig/<name>" selects one type (a KEM and a
+ * signature construction may share a name), a bare name both.
+ *
+ * @param arg the argument
+ * @param[out] name the construction name within arg
+ * @param[out] kem 1 if KEM constructions are selected
+ * @param[out] sig 1 if signature constructions are selected
+ */
+static void split_construction(const char *arg, const char **name, int *kem, int *sig) {
+    *kem = *sig = 1;
+    *name = arg;
+    if (strncmp(arg, "kem/", 4) == 0) {
+        *sig = 0;
+        *name = arg + 4;
+    } else if (strncmp(arg, "sig/", 4) == 0) {
+        *kem = 0;
+        *name = arg + 4;
+    }
+}
+
+/**
  * Prints the Algorithms section of a construction document (docs/DESIGN.md, section 19.1): the
  * enabled algorithms of one construction, as a Markdown table.
  *
- * @param construction construction name, e.g. "xwing"
+ * @param arg construction name, e.g. "xwing", or "kem/<name>" or "sig/<name>" for one type
  * @return 0, or 1 if no enabled algorithm uses the construction.
  */
-static int print_construction(const char *construction) {
-    int n = 0;
+static int print_construction(const char *arg) {
+    const char *construction;
+    int n = 0, kems, sigs;
 
-    for (size_t i = 0; i < PQH_KEM_alg_count(); i++) {
+    split_construction(arg, &construction, &kems, &sigs);
+    for (size_t i = 0; kems && i < PQH_KEM_alg_count(); i++) {
         PQH_KEM *kem = PQH_KEM_new(PQH_KEM_alg_identifier(i));
         if (kem == NULL || strcmp(kem->construction, construction) != 0) {
             PQH_KEM_free(kem);
@@ -100,7 +123,7 @@ static int print_construction(const char *construction) {
                kem->raw_shared_secret ? "yes" : "no");
         PQH_KEM_free(kem);
     }
-    for (size_t i = 0; i < PQH_SIG_alg_count(); i++) {
+    for (size_t i = 0; sigs && i < PQH_SIG_alg_count(); i++) {
         PQH_SIG *sig = PQH_SIG_new(PQH_SIG_alg_identifier(i));
         if (sig == NULL || strcmp(sig->construction, construction) != 0) {
             PQH_SIG_free(sig);
@@ -148,18 +171,20 @@ static void print_part(const char *alg, const char *value, const PQH_LAYOUT *lay
  * part (print_part()). KEM values come in the order public key, ciphertext, shared secret, secret
  * key; signature values public key, secret key, signature; parts in wire order.
  *
- * @param construction construction name, e.g. "xwing"
+ * @param arg construction name, e.g. "xwing", or "kem/<name>" or "sig/<name>" for one type
  * @return 0, or 1 if no enabled algorithm uses the construction.
  */
-static int print_layouts(const char *construction) {
+static int print_layouts(const char *arg) {
     static const char *const kem_value[PQH_KEM_VALUE__COUNT] = {"public key", "ciphertext",
                                                                 "shared secret", "secret key"};
     static const char *const sig_value[PQH_SIG_VALUE__COUNT] = {"public key", "secret key",
                                                                 "signature"};
+    const char *construction;
     PQH_LAYOUT layout;
-    int n = 0;
+    int n = 0, kems, sigs;
 
-    for (size_t i = 0; pqh_kem_layouts[i] != NULL; i++) {
+    split_construction(arg, &construction, &kems, &sigs);
+    for (size_t i = 0; kems && pqh_kem_layouts[i] != NULL; i++) {
         const PQH_KEM *alg = pqh_kem_layouts[i]->algorithm;
 
         if (strcmp(alg->construction, construction) != 0) {
@@ -179,7 +204,7 @@ static int print_layouts(const char *construction) {
             }
         }
     }
-    for (size_t i = 0; pqh_sig_layouts[i] != NULL; i++) {
+    for (size_t i = 0; sigs && pqh_sig_layouts[i] != NULL; i++) {
         const PQH_SIG *alg = pqh_sig_layouts[i]->algorithm;
 
         if (strcmp(alg->construction, construction) != 0) {
@@ -222,7 +247,9 @@ int main(int argc, char **argv) {
     int ret = 0;
 
     if (!(argc == 1 || markdown || construction || layouts)) {
-        fprintf(stderr, "usage: %s [--markdown | --construction <name> | --layouts <name>]\n",
+        fprintf(stderr,
+                "usage: %s [--markdown | --construction [kem/|sig/]<name> | "
+                "--layouts [kem/|sig/]<name>]\n",
                 argv[0]);
         return 2;
     }
@@ -240,7 +267,7 @@ int main(int argc, char **argv) {
     } else if (layouts) {
         ret = print_layouts(argv[2]);
         if (ret != 0) {
-            fprintf(stderr, "no enabled KEM algorithm uses construction '%s'\n", argv[2]);
+            fprintf(stderr, "no enabled algorithm uses construction '%s'\n", argv[2]);
         }
     } else {
         print_text();
