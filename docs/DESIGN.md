@@ -127,7 +127,7 @@ pqhybrid/
 │   │   ├── components/
 │   │   │   ├── components.def                                        component catalogue (hand-written, §7.1)
 │   │   │   ├── comp_ids.{h,c}                                        component IDs and metadata (generated from components.def)
-│   │   │   └── ec_scalar.{h,c}                                       P-256/P-384 group orders, private-scalar range check, ECPrivateKey (RFC 5915)
+│   │   │   └── ec_scalar.{h,c}                                       P-256/P-384 group orders, private-scalar range check, ECPrivateKey (RFC 5915), without and with the public key
 │   │   ├── backend/
 │   │   │   ├── openssl.def                                           what the OpenSSL backend provides, per role (§9.2)
 │   │   │   ├── openssl_helpers.{h,c}                                 library context, prefetched algorithms, EVP_PKEY <-> bytes
@@ -191,6 +191,10 @@ pqhybrid/
 │   │   │   ├── construction.def
 │   │   │   ├── rfc9954.{h,c}
 │   │   │   └── ntruhps2048677x25519/  mlkem768frodokem976aes/  …
+│   │   ├── oqsprovider/                                              oqs-provider's hybrid KEMs, in its encodings
+│   │   │   ├── construction.def
+│   │   │   ├── oqsprovider.{h,c}
+│   │   │   └── secp256r1mlkem512/  p384_mlkem768/  …
 │   │   ├── tls_mlkem_x448_04/                                        draft-preussmattsson-tls-mlkem1024-x448-04
 │   │   │   ├── construction.def
 │   │   │   ├── tls_mlkem_x448_04.{h,c}
@@ -216,10 +220,14 @@ pqhybrid/
 │       │   ├── construction.def
 │       │   ├── composite_parallel_rfc9955.{h,c}
 │       │   └── mldsa65_mayo_3_sha512_par/  …  ecdsa_p384_sdith3_l5_gf2_short_sha512_par/   (48)
-│       └── composite_nested_rfc9955/                                         composite signatures with strong nesting (§6.5)
+│       ├── composite_nested_rfc9955/                                         composite signatures with strong nesting (§6.5)
+│       │   ├── construction.def
+│       │   ├── composite_nested_rfc9955.{h,c}
+│       │   └── ecdsa_p384_mldsa65_sha512_nest/  …  ecdsa_p384_sdith3_l5_gf2_short_sha512_nest/   (50)
+│       └── oqsprovider/                                                      oqs-provider's hybrid signatures, in its encodings
 │           ├── construction.def
-│           ├── composite_nested_rfc9955.{h,c}
-│           └── ecdsa_p384_mldsa65_sha512_nest/  …  ecdsa_p384_sdith3_l5_gf2_short_sha512_nest/   (50)
+│           ├── oqsprovider.{h,c}
+│           └── p384_mldsa65/  p384_mayo3/  …
 ├── tests/                                                            see §15
 ├── scripts/
 │   ├── generate.py                                                   code generator (§12)
@@ -230,7 +238,8 @@ pqhybrid/
 │   ├── run_valgrind.py                                               the Valgrind selection of a build's tests (§15.4)
 │   ├── check_constructions.py                                        construction documents and docs/ALGORITHMS.md, merged across builds (§19)
 │   ├── update_docs.py                                                builds pqh_info once per PQ backend and runs check_constructions.py (§19.2)
-│   └── vectors/                                                      importers for upstream test vectors (wycheproof.py, …)
+│   └── vectors/                                                      importers for upstream test vectors (wycheproof.py, …), and
+│                                                                     oqsprovider.c, which writes oqs-provider's own (§15.3)
 ├── docs/
 │   ├── DESIGN.md  TODO.md
 │   ├── ALGORITHMS.md                                                 catalogue of constructions and algorithms (generated, §19)
@@ -239,10 +248,10 @@ pqhybrid/
 │   │   ├── TEMPLATE.md
 │   │   ├── kem/                                                      lamps_composite_kem.md  xwing.md  rfc10024.md
 │   │   │                                                             tls_mlkem_x448_04.md  tls_hqckem_03.md
-│   │   │                                                             cfrg_hybrid_kems_12.md  rfc9954.md
+│   │   │                                                             cfrg_hybrid_kems_12.md  rfc9954.md  oqsprovider.md
 │   │   │                                                             key_combiners.md (§6.4)
 │   │   └── sig/                                                      rfc10073.md  composite_parallel_rfc9955.md
-│   │                                                                 composite_nested_rfc9955.md
+│   │                                                                 composite_nested_rfc9955.md  oqsprovider.md
 │   └── ADDING_AN_ALGORITHM.md  ADDING_A_CONSTRUCTION.md  ADDING_A_BACKEND.md
 ├── .github/workflows/                                                one workflow per concern (§17)
 ├── .github/actions/openssl/                                          OpenSSL >= 3.5 for CI: built and cached (Linux), Homebrew (macOS)
@@ -383,7 +392,7 @@ The function pointers in `PQH_KEM`/`PQH_SIG` point to internal functions; applic
 
 #### 5.5.1 What the library offers
 
-- **Format.** Every public key, secret key, ciphertext, signature and shared secret is a flat byte string: the component encodings (§7.2) concatenated in the construction's wire order, plus any framing the construction defines. There are no tags or ASN.1 structures in v1, and no length prefixes except the 4-byte length before each component signature of the composite signature constructions (§6.5).
+- **Format.** Every public key, secret key, ciphertext, signature and shared secret is a flat byte string: the component encodings (§7.2) concatenated in the construction's wire order, plus any framing the construction defines. There are no tags or ASN.1 structures in v1, and no length prefixes except the 4-byte length before each component signature of the composite signature constructions (§6.5), and the 4-byte length of the classical part at the start of the `oqsprovider` constructions' keys and signatures, as oqs-provider encodes them.
 - **Origin of each encoding.** Where the construction's spec defines an encoding, pqhybrid uses it exactly. Where it does not (for example, TLS specs define no secret-key format, since TLS keys are ephemeral), pqhybrid defines one, and the construction document marks it as **pqhybrid-defined**: such encodings are not interoperable with other implementations.
 - **Lengths.** All lengths except signatures are fixed per algorithm and available in the `PQH_KEM`/`PQH_SIG` objects; build-wide maxima are compile-time constants (§5.4). Signatures with a variable-length component (ECDSA, DER-encoded) have a maximum length; the actual length is returned by `sign`.
 - **Input checks.** Callers pass buffers of the algorithm's fixed lengths; `verify` rejects signature lengths outside the algorithm's valid range. Component values are checked as their standards and the construction's spec require (e.g. ECDH public keys must be valid points on the curve; where the spec requires it, an all-zero X25519 or X448 shared secret is rejected). Constructions document which checks they perform.
@@ -403,6 +412,8 @@ Component encodings are listed in §7.2; `‖` is concatenation, in wire order. 
 | `tls_hqckem_03` | HQC ek ‖ [ML-KEM ek] ‖ [classical pk] | **pqhybrid-defined**, as for `rfc10024` | HQC ct ‖ [ML-KEM ct] ‖ [classical ct] | Raw concatenation |
 | `rfc9954` | The components' values in the definition's order, any number from two, at least one PQ. The shipped definitions put the EC group first, unless it is not FIPS-approved and a PQ KEM is; without an EC group, ML-KEM first; then ML-KEM, the other PQ KEM | **pqhybrid-defined**, as for `rfc10024` | Same order | Raw concatenation |
 | `composite_parallel_rfc9955` | **pqhybrid-defined**: the components' public keys in the definition's order (ECDSA: uncompressed point) | **pqhybrid-defined**: the components' private keys in that order (ML-DSA expanded, FIPS 204; EC raw) | **pqhybrid-defined**: len ‖ sig for each component in that order, each len 4 bytes big-endian (ECDSA: DER, variable length) | — |
+| `oqsprovider` (KEM) | len(classical pk) (4) ‖ the components' public keys, classical first except for oqs-provider's `reverse_share` algorithms, which put the PQ component first | len(classical sk) (4) ‖ the components' secret keys in that order: raw for X25519/X448, RFC 5915 `ECPrivateKey` (DER, curve OID and public key) for ECDH; ML-KEM expanded | The components' ciphertexts in that order | Raw concatenation in that order |
+| `oqsprovider` (signature) | len(classical pk) (4) ‖ ECDSA uncompressed point ‖ PQ pk | len(classical sk) (4) ‖ RFC 5915 `ECPrivateKey` (DER, curve OID and public key) ‖ PQ sk (ML-DSA expanded) | len(ECDSA sig) (4) ‖ ECDSA sig (DER, variable length) ‖ PQ sig; both over the message, ECDSA hashing it as oqs-provider chooses from the PQ scheme's NIST category | — |
 | `composite_nested_rfc9955` | **pqhybrid-defined**, as for `composite_parallel_rfc9955` | **pqhybrid-defined**, as for `composite_parallel_rfc9955` | **pqhybrid-defined**, as for `composite_parallel_rfc9955`; component i signs M′ and the signature before it | — |
 
 For the TLS constructions, the expanded ML-KEM form is chosen for secret keys because decapsulation then needs no key expansion; these keys are not meant to be stored or exchanged with other implementations.
@@ -447,9 +458,10 @@ There is no generic construction interface: each construction's parameter type h
 |---|---|
 | Parameter type | `PQH_<CONSTRUCTION>_PARAMS`, with one field per slot (named after the slot; optional slots also have `int has_<slot>`) and per parameter (`BYTES`: `<name>` and `<name>_len`; `HASH`: `<name>`; `CHOICE`: `<name>`, of type `PQH_<CONSTRUCTION>_<NAME>` with values `PQH_<CONSTRUCTION>_<NAME>_<VALUE>`) |
 | Operations | `pqh_<construction>_keypair/encaps/decaps` or `pqh_<construction>_keypair/sign/verify`, taking the parameter struct first |
+| Shared names | A KEM and a signature construction may have the same name (`oqsprovider`). Their identifiers then take the type after the name, so that both can be built together: `PQH_<CONSTRUCTION>_KEM_PARAMS`, `PQH_<CONSTRUCTION>_KEM_PK_LEN`, `pqh_<construction>_kem_keypair`, and `_SIG` likewise. The `construction` field of the algorithm objects stays the bare name |
 | Size rules | `PQH_<CONSTRUCTION>_PK_LEN`, `_SK_LEN`, `_CT_LEN`, `_SS_LEN` or `_SIG_LEN`, taking the component IDs of the slots in declaration order (`NONE` for an empty optional slot), then the values of the `CHOICE` parameters in declaration order, by their short names |
 | Slot checks | `PQH_<CONSTRUCTION>_CHECK`, same arguments, expanding to `_Static_assert`s |
-| Context strings | `PQH_<CONSTRUCTION>_CTX_STR_MAX` (signatures; 0 if unsupported) |
+| Context strings | `PQH_<CONSTRUCTION>_CTX_STR_MAX` (signatures; 0 if unsupported); with `CTX_FROM_PQ`, `PQH_<CONSTRUCTION>_CTX_STR_MAX_FOR`, taking the slots' component IDs |
 | Byte layout | `pqh_<construction>_layout(params, value, layout)`: the parts of each value in wire order, each with its component, content and length (`src/kem/kem_layout.h`, `src/sig/sig_layout.h`, sharing `src/common/layout.h`); a variable-length part (an ECDSA signature) gives its shortest and longest length. The construction documents draw it (§19.1), and `test_kem_algs` and `test_sig_algs` check it against the specs' tables |
 
 The construction's own `CMakeLists.txt` adds its sources; it is included only when one of its algorithms is enabled.
@@ -701,7 +713,7 @@ Where a pinned spec requires a particular encoding, the component's format is th
 | HQC-1 / HQC-3 / HQC-5 | ek: 2241 / 4514 / 7237 | 32-byte seed, as in liboqs 0.17.0 (FIPS 207 pending) | 4433 / 8978 / 14421 | 32 |
 | Round 3 additional signatures (MAYO, SNOVA, UOV, QR-UOV, SQIsign, FAEST, MQOM, SDitH; categories 3 and 5) | as in liboqs 0.17.0 (`components.def`) | as in liboqs 0.17.0 | as in liboqs 0.17.0, fixed length | — |
 
-¹ Final choice fixed when each construction's spec version is pinned. The classical components implemented so far use fixed-length scalars; a construction whose spec stores the classical private key in another form converts in the construction (`lamps_composite_kem` wraps the scalar in a fixed RFC 5915 `ECPrivateKey`).
+¹ Final choice fixed when each construction's spec version is pinned. The classical components implemented so far use fixed-length scalars; a construction whose spec stores the classical private key in another form converts in the construction (`lamps_composite_kem` wraps the scalar in a fixed RFC 5915 `ECPrivateKey`; `oqsprovider` in one that also carries the public key, and checks on use that it is the scalar's).
 
 HQC parameter sets are named HQC-1, HQC-3 and HQC-5 (security categories 1, 3 and 5), with sizes from the current HQC specification pending FIPS 207. Constructions may use other names for them (draft-preussmattsson-tls-hqckem-03 writes HQC-KEM-128/192/256); algorithm names keep the spec's identifiers (e.g. HQCKEM192MLKEM768), while component IDs use the HQC specification's names (`HQC_1`, `HQC_3`, `HQC_5`). liboqs 0.17.0 implements these parameter sets as `hqc_1`, `hqc_3` and `hqc_5`, with exactly these sizes and the 32-byte seed as secret key.
 
@@ -1139,7 +1151,7 @@ PQH_SPEC_ALG("MLDSA87-ECDSA-P384-SHA512", ML_DSA_87, ECDSA_P384_SHA384,
 /* … remaining entries of the spec table */
 ```
 
-- `PQH_CONSTRUCTION(name, type, spec, version, flags)`: `name` matches the folder; flags are `0`, `DEFINITIONS_ALLOWED` (algorithms may be defined in `algorithms.yml`), `RAW_SHARED_SECRET` (KEMs whose spec defines no combiner, §6.4) and/or `LENGTH_PREFIXED` (signatures only: each component signature is preceded by its length, so the `VARLEN_SIG` rules of §7.3.1 do not apply).
+- `PQH_CONSTRUCTION(name, type, spec, version, flags)`: `name` matches the folder; flags are `0`, `DEFINITIONS_ALLOWED` (algorithms may be defined in `algorithms.yml`), `RAW_SHARED_SECRET` (KEMs whose spec defines no combiner, §6.4) `LENGTH_PREFIXED` (signatures only: each component signature, or the variable-length one, is preceded by its length, so the `VARLEN_SIG` rules of §7.3.1 do not apply) and/or `CTX_FROM_PQ` (signatures with slots only: the context string goes to the PQ component alone, so an algorithm takes contexts when that component does, and its limit is `PQH_<C>_CTX_STR_MAX_FOR(<slots>)` rather than one value for the construction).
 - `PQH_SLOT(name, type, role, family, flags, presence)`: slots in declaration order, which is the wire order; `role` is `CLASSICAL`, `PQ` or `ANY`; `family` a family or `ANY`; `flags` the component flags required; `presence` is `REQUIRED` or `OPTIONAL`.
 - `PQH_SLOT_LIST(name, type, role, family, flags, minimum, needs)`: instead of `PQH_SLOT` lines, a list of components: a definition lists any number of components, at least `minimum`, each of `type`, `role` (`CLASSICAL`, `PQ` or `ANY`) and `family` (or `ANY`) with `flags`, none twice, and at least one of the role `needs` (`CLASSICAL`, `PQ` or `NONE`). The listed order is the wire order. The generated `variant.c` gives the construction the number of components (`n`) and an array of them named after the list; the sizes are sums of the construction's per-component macros (`PQH_<C>_PK_PART(id)`, `_SK_PART`, `_SIG_PART`), and the check macro is invoked once per component. The longest list among the algorithms sets the number of parts of a layout (`src/common/layout_generated.h`), so no construction code limits the number of components. A list construction needs `DEFINITIONS_ALLOWED`, and has no `PQH_SPEC_ALG` or `PQH_PARAM_REQUIRES`. A construction with no spec, whose algorithms are all defined, takes a list rather than slots, so that it fixes neither the number nor the kind of its components: `composite_parallel_rfc9955` declares `PQH_SLOT_LIST(components, SIG, ANY, ANY, 0, 2, PQ)` and `rfc9954` `PQH_SLOT_LIST(components, KEM, ANY, ANY, 0, 2, PQ)`. Slots remain for constructions whose spec gives each component a role.
 - `PQH_PARAM(name, type[, attribute])`: `BYTES`, `HASH` or `CHOICE`. A `BYTES` parameter can be `UNIQUE` (values differ across all algorithms of the construction: domain separators) `SUFFIX_FREE` (no value is a suffix of another, which implies `UNIQUE`: the labels of draft-irtf-cfrg-hybrid-kems, §6.5.1) or `PREFIX_FREE` (described below). A `CHOICE` parameter lists its values, `PQH_PARAM(combiner, CHOICE, UNIVERSAL|C2PRI)`; `algorithms.yml` and the spec table give one of them by its short name.
@@ -1255,7 +1267,8 @@ tests/
 │                    scripts/vectors/cfrg_hybrid_kems_12.py; components/nist_kat/: NTRU-HPS
 │                    and FrodoKEM, the submissions' KATs, imported by scripts/vectors/nist_kat.py;
 │                    the round 3 additional signatures' KATs, generated by liboqs's kat_sig and
-│                    imported by scripts/vectors/nist_kat_sig.py)
+│                    imported by scripts/vectors/nist_kat_sig.py; kem/oqsprovider/,
+│                    sig/oqsprovider/: written by oqs-provider, scripts/vectors/oqsprovider.c)
 ├── speed_kem.c  speed_sig.c
 └── CMakeLists.txt   CTest registration
 ```
@@ -1282,6 +1295,8 @@ Where a spec publishes no vectors for an instance pqhybrid defines, a script com
 `scripts/vectors/acvp.py` converts NIST's ACVP-Server vectors (ML-KEM-keyGen and -encapDecap for FIPS 203; ML-DSA-keyGen and -sigVer for FIPS 204; SLH-DSA-keyGen and -sigVer for FIPS 205) into one file per operation and parameter set. Vectors the component API cannot express are not imported, and each file's header says which: ML-KEM encapsulation with a given `m`, ML-DSA and SLH-DSA signature generation, the pre-hash variants and the internal interface.
 
 `scripts/vectors/nist_kat_sig.py` imports the known answers of the round 3 additional signatures as verification vectors (the first 3 of 100 per parameter set, 1 for UOV, whose public keys are 189 and 447 KB). They are generated by liboqs's KAT generator (`tests/kat_sig.c`, the NIST PQCgenKAT_sign procedure), built from the liboqs release, and each output is checked against the SHA-256 that liboqs records for it (`tests/KATs/sig/kats.json`); the files keep the licence of each scheme's implementation in liboqs. Several of these schemes sign with randomness, so the vectors check verification only.
+
+`scripts/vectors/oqsprovider.c` writes the vectors of the `oqsprovider` constructions with oqs-provider itself, through OpenSSL: per KEM, key pairs as oqs-provider stores them with an encapsulation each; per signature, key pairs with signatures under an empty context and, where the PQ scheme takes one, a 16-byte context. oqs-provider defines these encodings and publishes no vectors, so its own output is the reference; each file's header names the oqs-provider commit, the liboqs version and the OpenSSL version used. It is a C program, built by hand against an OpenSSL with oqs-provider (its header gives the commands), since no Python binding reaches oqs-provider's key parameters.
 
 `scripts/vectors/nist_kat.py` imports the known-answer files of the NTRU-HPS and FrodoKEM NIST submissions as decapsulation vectors (the first 5 of 100 per parameter set; FrodoKEM's keys and ciphertexts are large). FrodoKEM's come from its reference repository (microsoft/PQCrypto-LWEKE). NTRU's repository (jschanck/ntru) publishes its generator but not the files, so they are generated with its reference implementation. Every file is checked against the SHA-256 that liboqs publishes for the algorithm's full KAT (`tests/KATs/kem/kats.json`), and the header records that check. The converted files keep their source's licence (MIT, CC0-1.0).
 
@@ -1436,6 +1451,7 @@ CI fails if:
 | Composite signatures in parallel (`composite_parallel_rfc9955`, §6.5) | MLDSA65-<P3>-SHA512-PAR and MLDSA87-<P5>-SHA512-PAR, without and with an ECDSA-P384- prefix, and ECDSA-P384-<P3>-SHA512-PAR and ECDSA-P384-<P5>-SHA512-PAR, where <P3> and <P5> are the category 3 and 5 parameter sets of each round 3 signature in the table of §6.5 (MAYO, SNOVA, UOV, QR-UOV, SQIsign, FAEST, MQOM, SDitH): 48 pqhybrid-defined algorithms (with `PQH_PQ_BACKEND=liboqs`) |
 | Composite signatures with strong nesting (`composite_nested_rfc9955`, §6.5) | ECDSA-P384-MLDSA65-SHA512-NEST and ECDSA-P384-MLDSA87-SHA512-NEST; MLDSA65-<P3>-SHA512-NEST and MLDSA87-<P5>-SHA512-NEST, without and with an ECDSA-P384- prefix, and ECDSA-P384-<P3>-SHA512-NEST and ECDSA-P384-<P5>-SHA512-NEST, for the parameter sets of §6.5: 50 pqhybrid-defined algorithms (with `PQH_PQ_BACKEND=liboqs`) |
 | RFC 9954 combinations (`rfc9954`) | X25519NTRUHPS2048677, SecP256r1NTRUHPS2048677, X25519FrodoKEM976AES, SecP256r1FrodoKEM976AES, X448NTRUHPS4096821, SecP384r1NTRUHPS4096821, X448FrodoKEM1344AES, SecP384r1FrodoKEM1344AES; MLKEM768NTRUHPS2048677, MLKEM768FrodoKEM976AES, MLKEM1024NTRUHPS4096821, MLKEM1024FrodoKEM1344AES; SecP256r1MLKEM768NTRUHPS2048677, SecP256r1MLKEM768FrodoKEM976AES, SecP384r1MLKEM1024NTRUHPS4096821, SecP384r1MLKEM1024FrodoKEM1344AES: 16 pqhybrid-defined algorithms (components outside NIST's standards; no code points) |
+| oqs-provider hybrids (`oqsprovider`, KEM and signature) | SecP256r1MLKEM512, x25519_mlkem512, p384_mlkem768, x448_mlkem768, p256_hqc1, x25519_hqc1, p384_hqc3, x448_hqc3, p384_frodo976aes, x448_frodo976aes; p384_mldsa65, p384_mayo3, p384_snova3k, p384_qruov3q31l10shake, p384_sqisignp50027 (oqs-provider's hybrids whose components pqhybrid has, under its names) |
 
 Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix) of the latest version of each spec at implementation time. All algorithms listed in `algorithms.yml` are enabled by default.
 
@@ -1452,6 +1468,7 @@ Public names are the spec identifiers (for LAMPS, without the ASN.1 `id-` prefix
 9. Composite signatures in parallel (pqhybrid-defined, §6.5): PQ-PQ (ML-DSA with each round 3 signature), EC-PQ (ECDSA P-384 with each round 3 signature) and EC-PQ-PQ, at categories 3 and 5; the design of both composite constructions, the shared message representative, length-prefixed signatures (`LENGTH_PREFIXED`), prefix-free labels, and components as a list in the definition's order (`PQH_SLOT_LIST`).
 10. Composite signatures with strong nesting (pqhybrid-defined, §6.5): EC-PQ (ML-DSA), PQ-PQ and EC-PQ-PQ, at categories 3 and 5, over the same component list as item 9.
 11. Benchmarks and user documentation.
+12. oqs-provider's hybrid KEMs and signatures (`oqsprovider`), in oqs-provider's encodings: the length-prefixed keys and signatures, the ECPrivateKey with the public key, construction names shared by a KEM and a signature construction, `CTX_FROM_PQ`, and vectors written by oqs-provider.
 
 ### 21.3 Deferred work
 

@@ -58,6 +58,16 @@ Hybrid algorithms shipped by pqhybrid 0.1.0. Sizes are in bytes. The PQ backend 
 | SecP256r1MLKEM768FrodoKEM976AES | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 16881 | 33728 | 16945 | 88 | yes | liboqs |
 | SecP384r1MLKEM1024NTRUHPS4096821 | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 2895 | 4806 | 2895 | 112 | yes | liboqs |
 | SecP384r1MLKEM1024FrodoKEM1344AES | [rfc9954](constructions/kem/rfc9954.md) | RFC 9954 (RFC) | no | 23185 | 46304 | 23361 | 112 | yes | liboqs |
+| SecP256r1MLKEM512 | [oqsprovider](constructions/kem/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 869 | 1757 | 833 | 64 | yes | liboqs, openssl |
+| x25519_mlkem512 | [oqsprovider](constructions/kem/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 836 | 1668 | 800 | 64 | yes | liboqs, openssl |
+| p384_mlkem768 | [oqsprovider](constructions/kem/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 1285 | 2571 | 1185 | 80 | yes | liboqs, openssl |
+| x448_mlkem768 | [oqsprovider](constructions/kem/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 1244 | 2460 | 1144 | 88 | yes | liboqs, openssl |
+| p256_hqc1 | [oqsprovider](constructions/kem/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 2310 | 157 | 4498 | 64 | yes | liboqs |
+| x25519_hqc1 | [oqsprovider](constructions/kem/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 2277 | 68 | 4465 | 64 | yes | liboqs |
+| p384_hqc3 | [oqsprovider](constructions/kem/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 4615 | 203 | 9075 | 80 | yes | liboqs |
+| x448_hqc3 | [oqsprovider](constructions/kem/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 4574 | 92 | 9034 | 88 | yes | liboqs |
+| p384_frodo976aes | [oqsprovider](constructions/kem/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 15733 | 31467 | 15889 | 72 | yes | liboqs |
+| x448_frodo976aes | [oqsprovider](constructions/kem/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 15692 | 31356 | 15848 | 80 | yes | liboqs |
 
 ## Signatures
 
@@ -161,6 +171,11 @@ Hybrid algorithms shipped by pqhybrid 0.1.0. Sizes are in bytes. The PQ backend 
 | ECDSA-P384-FAEST-EM-256S-SHA512-NEST | [composite_nested_rfc9955](constructions/sig/composite_nested_rfc9955.md) | pqhybrid (v1) | no | 161 | 112 | 14666 | 255 | liboqs |
 | ECDSA-P384-mqom3_cat5_gf2_shorter_ct-SHA512-NEST | [composite_nested_rfc9955](constructions/sig/composite_nested_rfc9955.md) | pqhybrid (v1) | no | 201 | 192 | 10948 | 255 | liboqs |
 | ECDSA-P384-SDitH3-L5-gf2-short-SHA512-NEST | [composite_nested_rfc9955](constructions/sig/composite_nested_rfc9955.md) | pqhybrid (v1) | no | 229 | 323 | 15259 | 255 | liboqs |
+| p384_mldsa65 | [oqsprovider](constructions/sig/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 2053 | 4203 | 3417 | 255 | liboqs, openssl |
+| p384_mayo3 | [oqsprovider](constructions/sig/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 3087 | 203 | 789 | 0 | liboqs |
+| p384_snova3k | [oqsprovider](constructions/sig/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 1013 | 267 | 796 | 0 | liboqs |
+| p384_qruov3q31l10shake | [oqsprovider](constructions/sig/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 34492 | 203 | 751 | 0 | liboqs |
+| p384_sqisignp50027 | [oqsprovider](constructions/sig/oqsprovider.md) | oqs-provider (0.13.0-dev (9850e3e)) | yes | 230 | 588 | 414 | 0 | liboqs |
 | MLDSA44-Ed25519-SHA512 | [rfc10073](constructions/sig/rfc10073.md) | RFC 10073 (RFC) | yes | 1344 | 64 | 2484 | 255 | openssl |
 | MLDSA44-ECDSA-P256-SHA256 | [rfc10073](constructions/sig/rfc10073.md) | RFC 10073 (RFC) | yes | 1377 | 83 | 2492 | 255 | openssl |
 | MLDSA65-ECDSA-P256-SHA512 | [rfc10073](constructions/sig/rfc10073.md) | RFC 10073 (RFC) | yes | 2017 | 83 | 3381 | 255 | openssl |
