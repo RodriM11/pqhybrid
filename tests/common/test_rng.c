@@ -116,6 +116,88 @@ int pqh_test_drbg_bytes(uint8_t *out, size_t len) {
     return 1;
 }
 
+/* --- replay and recording ----------------------------------------------------------------
+ * Every route below draws through source_bytes(): from the replayed bytes while a replay is on,
+ * from the DRBG otherwise, copying what it gives into the record buffer while recording. */
+
+static const uint8_t *replay_bytes = NULL;
+static size_t replay_len = 0, replay_used = 0;
+static int replay_overrun = 0;
+static uint8_t *record_buf = NULL;
+static size_t record_cap = 0, record_len = 0;
+static int record_overflow = 0;
+
+/**
+ * The bytes every random source gets in deterministic mode.
+ *
+ * @param[out] out output
+ * @param len number of bytes
+ * @return 1, or 0 if the DRBG fails or a replay has run out (out is then zeroed).
+ */
+static int source_bytes(uint8_t *out, size_t len) {
+    if (replay_bytes != NULL) {
+        if (len > replay_len - replay_used) {
+            replay_overrun = 1;
+            memset(out, 0, len);
+            return 0;
+        }
+        memcpy(out, replay_bytes + replay_used, len);
+        replay_used += len;
+        return 1;
+    }
+    if (!pqh_test_drbg_bytes(out, len)) {
+        return 0;
+    }
+    if (record_buf != NULL) {
+        if (len > record_cap - record_len) {
+            record_overflow = 1;
+        } else {
+            memcpy(record_buf + record_len, out, len);
+            record_len += len;
+        }
+    }
+    return 1;
+}
+
+/* Start of a replay (header). */
+void pqh_test_rng_replay(const uint8_t *bytes, size_t len) {
+    replay_bytes = bytes;
+    replay_len = len;
+    replay_used = 0;
+    replay_overrun = 0;
+}
+
+/* End of a replay (header). */
+int pqh_test_rng_replay_end(size_t *used) {
+    int exact = !replay_overrun && replay_used == replay_len;
+
+    if (used != NULL) {
+        *used = replay_used;
+    }
+    replay_bytes = NULL;
+    replay_len = replay_used = 0;
+    replay_overrun = 0;
+    return exact;
+}
+
+/* Start of a recording (header). */
+void pqh_test_rng_record(uint8_t *buf, size_t cap) {
+    record_buf = buf;
+    record_cap = cap;
+    record_len = 0;
+    record_overflow = 0;
+}
+
+/* End of a recording (header). */
+size_t pqh_test_rng_record_end(void) {
+    size_t len = record_overflow ? (size_t)-1 : record_len;
+
+    record_buf = NULL;
+    record_cap = record_len = 0;
+    record_overflow = 0;
+    return len;
+}
+
 /* --- routing ---------------------------------------------------------------------------- */
 
 /**
@@ -123,22 +205,22 @@ int pqh_test_drbg_bytes(uint8_t *out, size_t len) {
  *
  * @param[out] buf output
  * @param len number of bytes
- * @return PQH_SUCCESS, or PQH_ERROR if the DRBG fails.
+ * @return PQH_SUCCESS, or PQH_ERROR if the DRBG fails or a replay has run out.
  */
 static PQH_STATUS pqh_source(uint8_t *buf, size_t len) {
-    return pqh_test_drbg_bytes(buf, len) ? PQH_SUCCESS : PQH_ERROR;
+    return source_bytes(buf, len) ? PQH_SUCCESS : PQH_ERROR;
 }
 
 #if defined(PQH_HAVE_BACKEND_LIBOQS)
 /**
- * liboqs custom random source. liboqs gives it no way to fail, so a DRBG failure leaves zeros,
- * which the regression values then do not match.
+ * liboqs custom random source. liboqs gives it no way to fail, so a DRBG failure or an exhausted
+ * replay leaves zeros, and the test fails on the outputs or on the replay's count.
  *
  * @param[out] buf output
  * @param len number of bytes
  */
 static void oqs_source(uint8_t *buf, size_t len) {
-    (void)pqh_test_drbg_bytes(buf, len);
+    (void)source_bytes(buf, len);
 }
 #endif
 
@@ -224,7 +306,7 @@ static int rand_generate(void *ctx, unsigned char *out, size_t outlen, unsigned 
     (void)prediction_resistance;
     (void)addin;
     (void)addin_len;
-    return pqh_test_drbg_bytes(out, outlen);
+    return source_bytes(out, outlen);
 }
 
 /**

@@ -34,6 +34,41 @@ void pqh_test_drbg_init(const uint8_t seed[48]);
 int pqh_test_drbg_bytes(uint8_t *out, size_t len);
 
 /**
+ * Starts a replay: until pqh_test_rng_replay_end(), every random source gets the given bytes, in
+ * the order it asks for them, instead of the DRBG's. A request beyond the last byte gets zeros
+ * and is reported by pqh_test_rng_replay_end(). Used to rerun an operation on the randomness a
+ * known answer records (docs/DESIGN.md, section 15.2).
+ *
+ * @param bytes the bytes, which must stay valid until the replay ends
+ * @param len their number
+ */
+void pqh_test_rng_replay(const uint8_t *bytes, size_t len);
+
+/**
+ * Ends a replay; the sources draw from the DRBG again.
+ *
+ * @param[out] used number of bytes the sources took, or NULL
+ * @return 1 if they took exactly all the bytes, 0 if fewer, or if they asked for more.
+ */
+int pqh_test_rng_replay_end(size_t *used);
+
+/**
+ * Starts a recording: until pqh_test_rng_record_end(), every byte the DRBG gives the random
+ * sources is also copied, in order, into buf. Used to write known answers.
+ *
+ * @param[out] buf the record
+ * @param cap its capacity
+ */
+void pqh_test_rng_record(uint8_t *buf, size_t cap);
+
+/**
+ * Ends a recording.
+ *
+ * @return The number of bytes recorded, or (size_t)-1 if they did not fit in the buffer.
+ */
+size_t pqh_test_rng_record_end(void);
+
+/**
  * Starts deterministic mode: instantiates the DRBG with seed, routes pqh_randombytes() and liboqs
  * to it, calls PQH_init(), then makes the test RAND provider the DRBG type of the library
  * context PQH_init() has just created, before anything draws from it. Call it instead of
