@@ -599,6 +599,62 @@ PQH_PARAM(label, BYTES, PREFIX_FREE)
             generate.outputs(t.root)
         self.assertIn("LENGTH_PREFIXED applies to signature constructions only", str(cm.exception))
 
+    def test_shared_name(self):
+        """A KEM and a signature construction may share a name: their identifiers then take the
+        type, PQH_<NAME>_KEM_* and pqh_<name>_kem_*, PQH_<NAME>_SIG_* and pqh_<name>_sig_*; a
+        name used once keeps the bare form."""
+        t = self.tree("""
+            kem:
+              shared:
+                - SHARED-K
+            sig:
+              shared:
+                - SHARED-S
+              test_sig:
+                - TESTSIG-S-ECDSA
+        """)
+        t.write("src/kem/shared/construction.def",
+                KEM_CONSTRUCTION.replace("test_kem", "shared").replace(
+                    'PQH_SPEC_ALG("TESTKEM-A-X", PQ_A, CL_X, "LABEL-A-X")\n'
+                    'PQH_SPEC_ALG("TESTKEM-A-E", PQ_A, CL_E, HEX("00ff"))',
+                    'PQH_SPEC_ALG("SHARED-K", PQ_A, CL_X, "K")'))
+        t.write("src/sig/shared/construction.def",
+                SIG_CONSTRUCTION.replace("test_sig", "shared").replace(
+                    'PQH_SPEC_ALG("TESTSIG-S-ECDSA", PQ_S, CL_S, "COMPSIG-S-ECDSA", SHA512)',
+                    'PQH_SPEC_ALG("SHARED-S", PQ_S, CL_S, "S", SHA512)'))
+        self.assertEqual(t.run(), 0)
+        kem = t.read("src/kem/shared/shared_k/variant.c")
+        sig = t.read("src/sig/shared/shared_s/variant.c")
+        for text in ("PQH_SHARED_KEM_PARAMS params", "PQH_SHARED_KEM_CHECK(PQ_A, CL_X);",
+                     "pqh_shared_kem_keypair(&params", "pqh_shared_kem_layout(&params",
+                     '.construction = "shared"'):
+            self.assertIn(text, kem)
+        for text in ("PQH_SHARED_SIG_PARAMS params", "pqh_shared_sig_sign(&params",
+                     "PQH_SHARED_SIG_SIG_LEN(PQ_S, CL_S)", "PQH_SHARED_SIG_CTX_STR_MAX,"):
+            self.assertIn(text, sig)
+        self.assertIn("pqh_test_sig_sign(&params",
+                      t.read("src/sig/test_sig/testsig_s_ecdsa/variant.c"))
+
+    def test_ctx_from_pq(self):
+        """CTX_FROM_PQ makes the context limit a per-algorithm macro of the slots; it applies to
+        signature constructions with slots only."""
+        t = self.tree("""
+            sig:
+              test_sig:
+                - TESTSIG-S-ECDSA
+        """)
+        t.write("src/sig/test_sig/construction.def",
+                SIG_CONSTRUCTION.replace("DEFINITIONS_ALLOWED)", "CTX_FROM_PQ)"))
+        self.assertEqual(t.run(), 0)
+        self.assertIn(".length_ctx_str_max = PQH_TEST_SIG_CTX_STR_MAX_FOR(PQ_S, CL_S),",
+                      t.read("src/sig/test_sig/testsig_s_ecdsa/variant.c"))
+        t = self.tree("kem: {}\n")
+        t.write("src/kem/test_kem/construction.def",
+                KEM_CONSTRUCTION.replace("DEFINITIONS_ALLOWED)", "CTX_FROM_PQ)"))
+        with self.assertRaises(generate.GenError) as cm:
+            generate.outputs(t.root)
+        self.assertIn("CTX_FROM_PQ applies to signature constructions only", str(cm.exception))
+
     def test_prefix_free_labels(self):
         """A PREFIX_FREE label may not be a prefix of another."""
         t = self.first_tree("DEFINITIONS_ALLOWED | LENGTH_PREFIXED")

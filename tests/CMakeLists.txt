@@ -167,6 +167,18 @@ foreach(_alg IN LISTS PQH_ENABLED_ALGORITHMS)
     endif()
 endforeach()
 
+# The framing of the oqsprovider KEM construction and the ECPrivateKey with the public key, when
+# an algorithm of it is in the build.
+foreach(_alg IN LISTS PQH_ENABLED_ALGORITHMS)
+    if(PQH_ALG_CONSTRUCTION_${_alg} STREQUAL "kem/oqsprovider" AND NOT TARGET test_oqsprovider)
+        add_executable(test_oqsprovider hybrid/test_oqsprovider.c)
+        target_link_libraries(test_oqsprovider PRIVATE pqhybrid_obj pqh_compile_options)
+        target_include_directories(test_oqsprovider PRIVATE ${PROJECT_SOURCE_DIR}/src)
+        add_test(NAME test_oqsprovider COMMAND test_oqsprovider)
+        set_tests_properties(test_oqsprovider PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+endforeach()
+
 # The composite_nested_rfc9955 construction on components no shipped algorithm has, when an
 # algorithm of it is in the build.
 foreach(_alg IN LISTS PQH_ENABLED_ALGORITHMS)

@@ -18,6 +18,15 @@
  *   - the construction's description of each value (sig_layout.h, drawn in the construction
  *     documents) has the table's components with their lengths, and adds up to the value's
  *     size;
+ *   - oqsprovider (oqs-provider's encodings): sizes oqs-provider gives; round trips with the
+ *     contexts the PQ scheme takes, and other lengths refused; the signature split here by its
+ *     length field, the ECDSA signature verified over the message with the public key's point
+ *     and the PQ signature with the context; verification fails for another message or
+ *     context, a byte changed in each component signature, the length field changed, a
+ *     truncated or extended signature, a component signature from another key pair's signature,
+ *     and a public key with another length field; signing fails for a secret key with another
+ *     length field, ECPrivateKey framing, or public key inside the ECPrivateKey; the description
+ *     of each value has the length field and both components, not pqhybrid-defined;
  *   - composite_parallel_rfc9955 and composite_nested_rfc9955 (pqhybrid-defined, docs/DESIGN.md,
  *     section 6.5): sizes from the components' specifications; round trips as above; M' rebuilt
  *     here with the construction's prefix, the signature split here by its length fields, and
@@ -860,6 +869,233 @@ static int quick_skip(const EXPECTED *e, const EXPECTED **same) {
     return 0;
 }
 
+/* Expected properties of one oqsprovider algorithm. */
+typedef struct {
+    const char *name;
+    size_t pk_len, sk_len, sig_len, ctx_max; /* signature: longest */
+    PQH_SIG_COMP_ID classical, pq;
+} OQSPROVIDER_EXPECTED;
+
+/* oqs-provider: sizes it gives (tests/vectors/sig/oqsprovider/, written by oqs-provider at commit
+ * 9850e3e): pk = 4 + P-384 point (97) + PQ pk; sk = 4 + ECPrivateKey with the public key (167) +
+ * PQ sk; longest signature = 4 + longest DER ECDSA signature (104) + PQ signature. Contexts are
+ * those of the PQ scheme: ML-DSA's, up to 255 bytes, and none for the round 3 schemes. */
+static const OQSPROVIDER_EXPECTED expected_oqsprovider[] = {
+    {"p384_mldsa65", 2053, 4203, 3417, 255, PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_ML_DSA_65},
+    {"p384_mayo3", 3087, 203, 789, 0, PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_MAYO_3},
+    {"p384_snova3k", 1013, 267, 796, 0, PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_SNOVA_III_K},
+    {"p384_qruov3q31l10shake", 34492, 203, 751, 0, PQH_COMP_ECDSA_P384_SHA384,
+     PQH_COMP_QRUOV_3Q31L10_SHAKE},
+    {"p384_sqisignp50027", 230, 588, 414, 0, PQH_COMP_ECDSA_P384_SHA384, PQH_COMP_SQISIGN_P500_27},
+};
+
+/**
+ * Looks an algorithm up in the oqsprovider table.
+ *
+ * @param name algorithm name
+ * @return Its entry, or NULL if absent.
+ */
+static const OQSPROVIDER_EXPECTED *find_oqsprovider(const char *name) {
+    for (size_t i = 0; i < sizeof(expected_oqsprovider) / sizeof(expected_oqsprovider[0]); i++) {
+        if (strcmp(expected_oqsprovider[i].name, name) == 0) {
+            return &expected_oqsprovider[i];
+        }
+    }
+    return NULL;
+}
+
+/**
+ * A 4-byte big-endian length field.
+ *
+ * @param p the field
+ * @return Its value.
+ */
+static size_t be32(const uint8_t *p) {
+    return (size_t)p[0] << 24 | (size_t)p[1] << 16 | (size_t)p[2] << 8 | (size_t)p[3];
+}
+
+/**
+ * Checks the structure of an oqsprovider signature made over msg: the length field gives the
+ * ECDSA signature, which verifies over msg with the public key's point; the PQ signature after
+ * it verifies over msg with the context and the PQ public key.
+ *
+ * @param e the expected properties
+ * @param s the signature
+ * @param s_len its length
+ * @param c the context string
+ * @param clen its length
+ */
+static void oqsprovider_structure(const OQSPROVIDER_EXPECTED *e, const uint8_t *s, size_t s_len,
+                                  const uint8_t *c, size_t clen) {
+    const PQH_SIG_COMP_META *t = pqh_sig_comp_meta(e->classical);
+    size_t lt = be32(s);
+
+    CHECK(be32(pk) == t->pk_len && pk[4] == 0x04);
+    CHECK(lt >= t->sig_min_len && lt <= t->sig_max_len && 4 + lt < s_len);
+    if (!(lt <= t->sig_max_len && 4 + lt < s_len)) {
+        return;
+    }
+    CHECK(s[4] == 0x30); /* DER SEQUENCE */
+    CHECK_EQ_INT(pqh_comp_sig_verify(e->classical, msg, MLEN, s + 4, lt, NULL, 0, pk + 4),
+                 PQH_SUCCESS);
+    CHECK_EQ_INT(pqh_comp_sig_verify(e->pq, msg, MLEN, s + 4 + lt, s_len - 4 - lt, c, clen,
+                                     pk + 4 + t->pk_len),
+                 PQH_SUCCESS);
+}
+
+/**
+ * Checks that verification rejects modified oqsprovider signatures and keys, and signing a
+ * secret key whose ECPrivateKey differs.
+ *
+ * @param s the algorithm
+ * @param e the expected properties
+ * @param len length of the signature in sig, made over msg with no context
+ */
+static void oqsprovider_rejections(const PQH_SIG *s, const OQSPROVIDER_EXPECTED *e, size_t len) {
+    const size_t lt = be32(sig);
+    size_t len2 = 0;
+
+    CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN - 1, sig, len, NULL, 0, pk), PQH_ERR_VERIFY);
+    if (e->ctx_max > 0) {
+        CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig, len, (const uint8_t *)"x", 1, pk),
+                     PQH_ERR_VERIFY);
+    } else {
+        CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig, len, (const uint8_t *)"x", 1, pk),
+                     PQH_ERR_UNSUPPORTED);
+    }
+    sig[4 + lt / 2] ^= 0x01; /* a byte of the ECDSA signature */
+    CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig, len, NULL, 0, pk), PQH_ERR_VERIFY);
+    sig[4 + lt / 2] ^= 0x01;
+    sig[len - 1] ^= 0x01; /* a byte of the PQ signature */
+    CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig, len, NULL, 0, pk), PQH_ERR_VERIFY);
+    sig[len - 1] ^= 0x01;
+    sig[3] += 1; /* the length field, one more and one less */
+    CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig, len, NULL, 0, pk), PQH_ERR_VERIFY);
+    sig[3] -= 2;
+    CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig, len, NULL, 0, pk), PQH_ERR_VERIFY);
+    sig[3] += 1;
+    sig[0] ^= 0x80; /* its highest byte */
+    CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig, len, NULL, 0, pk), PQH_ERR_VERIFY);
+    sig[0] ^= 0x80;
+    CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig, len, NULL, 0, pk), PQH_SUCCESS);
+    CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig, len - 1, NULL, 0, pk), PQH_ERR_VERIFY);
+    sig[len] = 0;
+    CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig, len + 1, NULL, 0, pk), PQH_ERR_VERIFY);
+    CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig, 3, NULL, 0, pk), PQH_ERR_VERIFY);
+
+    /* the public key's length field changed */
+    pk[3] ^= 0x01;
+    CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig, len, NULL, 0, pk), PQH_ERR_VERIFY);
+    pk[3] ^= 0x01;
+
+    /* the ECDSA signature taken from a signature under another key pair */
+    CHECK_EQ_INT(PQH_SIG_keypair(s, pk2, sk2), PQH_SUCCESS);
+    CHECK_EQ_INT(PQH_SIG_sign(s, sig2, &len2, msg, MLEN, NULL, 0, sk2), PQH_SUCCESS);
+    {
+        const size_t lt2 = be32(sig2), lq = len - 4 - lt;
+
+        memcpy(sig3, sig2, 4 + lt2);
+        memcpy(sig3 + 4 + lt2, sig + 4 + lt, lq);
+        CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig3, 4 + lt2 + lq, NULL, 0, pk), PQH_ERR_VERIFY);
+        /* and the PQ signature */
+        memcpy(sig3, sig, 4 + lt);
+        memcpy(sig3 + 4 + lt, sig2 + 4 + lt2, len2 - 4 - lt2);
+        CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig3, 4 + lt + len2 - 4 - lt2, NULL, 0, pk),
+                     PQH_ERR_VERIFY);
+    }
+
+    /* the secret key: its length field, the ECPrivateKey's first and last framing byte, and
+     * the public key inside it replaced by another key pair's are rejected */
+    sk[3] ^= 0x01;
+    CHECK_EQ_INT(PQH_SIG_sign(s, sig2, &len2, msg, MLEN, NULL, 0, sk), PQH_ERROR);
+    sk[3] ^= 0x01;
+    sk[4] ^= 0x01;
+    CHECK_EQ_INT(PQH_SIG_sign(s, sig2, &len2, msg, MLEN, NULL, 0, sk), PQH_ERROR);
+    sk[4] ^= 0x01;
+    sk[4 + 167 - 98] ^= 0x01; /* the BIT STRING's unused-bits byte */
+    CHECK_EQ_INT(PQH_SIG_sign(s, sig2, &len2, msg, MLEN, NULL, 0, sk), PQH_ERROR);
+    sk[4 + 167 - 98] ^= 0x01;
+    memcpy(sig3, sk, e->sk_len);
+    memcpy(sig3 + 4 + 167 - 97, pk2 + 4, 97);
+    CHECK_EQ_INT(PQH_SIG_sign(s, sig2, &len2, msg, MLEN, NULL, 0, sig3), PQH_ERROR);
+    CHECK_EQ_INT(PQH_SIG_sign(s, sig2, &len2, msg, MLEN, NULL, 0, sk), PQH_SUCCESS);
+}
+
+/**
+ * Checks an oqsprovider description of each value: the length field, then the classical and the
+ * PQ component with their lengths; oqs-provider's encodings, so not pqhybrid-defined.
+ *
+ * @param e the expected properties
+ */
+static void oqsprovider_description(const OQSPROVIDER_EXPECTED *e) {
+    const PQH_SIG_COMP_META *t = pqh_sig_comp_meta(e->classical), *q = pqh_sig_comp_meta(e->pq);
+    const size_t total[PQH_SIG_VALUE__COUNT] = {e->pk_len, e->sk_len, e->sig_len};
+    const size_t lt[PQH_SIG_VALUE__COUNT] = {t->pk_len, 167, t->sig_max_len};
+    const size_t lq[PQH_SIG_VALUE__COUNT] = {q->pk_len, q->sk_len, q->sig_max_len};
+
+    for (int v = 0; v < PQH_SIG_VALUE__COUNT; v++) {
+        PQH_LAYOUT layout;
+
+        CHECK_EQ_INT(pqh_sig_layout(e->name, (PQH_SIG_VALUE)v, &layout), PQH_SUCCESS);
+        CHECK(layout.count == 3 && !layout.pqhybrid_defined);
+        if (layout.count != 3) {
+            continue;
+        }
+        CHECK(layout.part[0].component == PQH_SIG_LAYOUT_WHOLE && layout.part[0].length == 4);
+        CHECK(layout.part[1].component == (unsigned int)e->classical &&
+              layout.part[1].length == lt[v]);
+        CHECK(layout.part[2].component == (unsigned int)e->pq && layout.part[2].length == lq[v]);
+        CHECK(layout.part[0].length + layout.part[1].length + layout.part[2].length == total[v]);
+    }
+}
+
+/**
+ * Runs every check on one oqsprovider algorithm.
+ *
+ * @param s the algorithm
+ * @param e the expected properties
+ */
+static void test_oqsprovider(const PQH_SIG *s, const OQSPROVIDER_EXPECTED *e) {
+    static const size_t clens[] = {0, 16, 255};
+    size_t len = 0, len2 = 0;
+
+    CHECK(strcmp(s->construction, "oqsprovider") == 0 && s->standard == 1);
+    CHECK(s->length_public_key == e->pk_len);
+    CHECK(s->length_secret_key == e->sk_len);
+    CHECK(s->length_signature == e->sig_len);
+    CHECK(s->length_ctx_str_max == e->ctx_max);
+    CHECK(s->length_public_key <= PQH_SIG_MAX_LENGTH_PUBLIC_KEY);
+    CHECK(s->length_secret_key <= PQH_SIG_MAX_LENGTH_SECRET_KEY);
+    CHECK(s->length_signature <= PQH_SIG_MAX_LENGTH_SIGNATURE);
+
+    CHECK_EQ_INT(PQH_SIG_keypair(s, pk, sk), PQH_SUCCESS);
+    CHECK(be32(sk) == 167 && sk[4] == 0x30);
+    for (size_t i = 0; i < sizeof(clens) / sizeof(clens[0]); i++) {
+        if (clens[i] > e->ctx_max) {
+            CHECK_EQ_INT(PQH_SIG_sign(s, sig, &len, msg, MLEN, ctx, clens[i], sk),
+                         e->ctx_max == 0 ? PQH_ERR_UNSUPPORTED : PQH_ERR_INVALID_ARG);
+            continue;
+        }
+        CHECK_EQ_INT(PQH_SIG_sign(s, sig, &len, msg, MLEN, ctx, clens[i], sk), PQH_SUCCESS);
+        CHECK(len > 0 && len <= e->sig_len);
+        CHECK_EQ_INT(PQH_SIG_verify(s, msg, MLEN, sig, len, ctx, clens[i], pk), PQH_SUCCESS);
+        oqsprovider_structure(e, sig, len, ctx, clens[i]);
+    }
+    if (e->ctx_max > 0) {
+        CHECK_EQ_INT(PQH_SIG_sign(s, sig, &len, msg, MLEN, ctx, e->ctx_max + 1, sk),
+                     PQH_ERR_INVALID_ARG);
+    }
+    CHECK_EQ_INT(PQH_SIG_sign(s, sig, &len, msg, MLEN, NULL, 0, sk), PQH_SUCCESS);
+    CHECK_EQ_INT(PQH_SIG_sign(s, sig2, &len2, msg, MLEN, NULL, 0, sk), PQH_SUCCESS);
+    CHECK(len != len2 || memcmp(sig, sig2, len) != 0); /* ECDSA is randomised */
+    oqsprovider_rejections(s, e, len);
+    oqsprovider_description(e);
+
+    /* fresh keys */
+    CHECK_EQ_INT(PQH_SIG_keypair(s, pk2, sk2), PQH_SUCCESS);
+    CHECK(memcmp(pk, pk2, e->pk_len) != 0 && memcmp(sk, sk2, e->sk_len) != 0);
+}
+
 /**
  * Runs every check on one algorithm.
  *
@@ -868,6 +1104,7 @@ static int quick_skip(const EXPECTED *e, const EXPECTED **same) {
 static void test_alg(const char *name) {
     const EXPECTED *e = find(name);
     const COMPOSITE_EXPECTED *ep = find_composite(name);
+    const OQSPROVIDER_EXPECTED *eo = find_oqsprovider(name);
     const COMPOSITE_EXPECTED *ep_same = NULL;
     const EXPECTED *e_same = NULL;
     PQH_SIG *s = PQH_SIG_new(name);
@@ -884,6 +1121,20 @@ static void test_alg(const char *name) {
                    ep_same ? ep_same->name : ": slow component");
         } else {
             test_composite(s, ep);
+            printf("%s: ok\n", name);
+        }
+        PQH_SIG_free(s);
+        return;
+    }
+    if (s != NULL && eo != NULL) {
+        static int quick_done = 0;
+
+        /* quick mode: one algorithm whose PQ scheme is not slow (SQIsign) */
+        if (pqh_test_quick() && (quick_done || eo->pq == PQH_COMP_SQISIGN_P500_27)) {
+            printf("%s: skipped (quick mode)\n", name);
+        } else {
+            test_oqsprovider(s, eo);
+            quick_done = 1;
             printf("%s: ok\n", name);
         }
         PQH_SIG_free(s);

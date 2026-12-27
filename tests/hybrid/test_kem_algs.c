@@ -15,6 +15,8 @@
  *   - an ML-KEM encapsulation key failing the FIPS 203 modulus check is rejected;
  *   - LAMPS composite KEM with ECDH: a private key whose ECPrivateKey framing differs is
  *     rejected;
+ *   - oqsprovider: the keys' length fields are in the descriptions (the rest of its framing is
+ *     tested in tests/hybrid/test_oqsprovider.c, the sizes come from oqs-provider's vectors);
  *   - the construction's description of each value (kem_layout.h, drawn in the construction
  *     documents) agrees with the table: the per-component parts are the table's components, in
  *     its wire order, with the components' lengths, and every value's parts add up to its size.
@@ -204,7 +206,41 @@ static const EXPECTED expected_rfc9954[] = {
             {PQH_COMP_ECDH_P384, PQH_COMP_ML_KEM_1024, PQH_COMP_FRODOKEM_1344_AES}),
 };
 
+/* Sizes oqs-provider gives (tests/vectors/kem/oqsprovider/, written by oqs-provider at commit
+ * 9850e3e): pk = 4 + classical pk + PQ pk; sk = 4 + classical sk (ECPrivateKey with the public
+ * key: 121 / 167 bytes for P-256 / P-384; X25519 / X448 raw) + PQ sk; ct and ss concatenated,
+ * classical first except for x25519_mlkem512 and x448_mlkem768. */
+#define OQSPROVIDER(name, pk_len, sk_len, ct_len, ss_len, ...)                                     \
+    { name, pk_len, sk_len, ct_len, ss_len, 1, 2, __VA_ARGS__, 0 }
+static const EXPECTED expected_oqsprovider[] = {
+    OQSPROVIDER("x25519_mlkem512", 836, 1668, 800, 64, {PQH_COMP_ML_KEM_512, PQH_COMP_X25519}),
+    OQSPROVIDER("p384_mlkem768", 1285, 2571, 1185, 80, {PQH_COMP_ECDH_P384, PQH_COMP_ML_KEM_768}),
+    OQSPROVIDER("x448_mlkem768", 1244, 2460, 1144, 88, {PQH_COMP_ML_KEM_768, PQH_COMP_X448}),
+    OQSPROVIDER("p256_hqc1", 2310, 157, 4498, 64, {PQH_COMP_ECDH_P256, PQH_COMP_HQC_1}),
+    OQSPROVIDER("x25519_hqc1", 2277, 68, 4465, 64, {PQH_COMP_X25519, PQH_COMP_HQC_1}),
+    OQSPROVIDER("p384_hqc3", 4615, 203, 9075, 80, {PQH_COMP_ECDH_P384, PQH_COMP_HQC_3}),
+    OQSPROVIDER("x448_hqc3", 4574, 92, 9034, 88, {PQH_COMP_X448, PQH_COMP_HQC_3}),
+    OQSPROVIDER("p384_frodo976aes", 15733, 31467, 15889, 72,
+                {PQH_COMP_ECDH_P384, PQH_COMP_FRODOKEM_976_AES}),
+    OQSPROVIDER("x448_frodo976aes", 15692, 31356, 15848, 80,
+                {PQH_COMP_X448, PQH_COMP_FRODOKEM_976_AES}),
+};
+
 static uint8_t pk[MAX], sk[MAX], ct[MAX], ss[256], ss2[256], pk2[MAX], sk2[MAX], part[256];
+
+/**
+ * Whether an algorithm is framed as oqs-provider frames it: pk and sk start with a 4-byte length
+ * field, the classical ECDH secret key is an ECPrivateKey, and the secret key is oqs-provider's,
+ * not pqhybrid-defined.
+ *
+ * @param e the expected properties
+ * @return 1 for an entry of expected_oqsprovider, 0 otherwise.
+ */
+static int framed(const EXPECTED *e) {
+    const size_t n = sizeof(expected_oqsprovider) / sizeof(expected_oqsprovider[0]);
+
+    return e >= expected_oqsprovider && e < expected_oqsprovider + n;
+}
 
 /**
  * Finds the expected properties of an algorithm.
@@ -226,6 +262,11 @@ static const EXPECTED *find(const char *name) {
     for (size_t i = 0; i < sizeof(expected_rfc9954) / sizeof(expected_rfc9954[0]); i++) {
         if (strcmp(expected_rfc9954[i].name, name) == 0) {
             return &expected_rfc9954[i];
+        }
+    }
+    for (size_t i = 0; i < sizeof(expected_oqsprovider) / sizeof(expected_oqsprovider[0]); i++) {
+        if (strcmp(expected_oqsprovider[i].name, name) == 0) {
+            return &expected_oqsprovider[i];
         }
     }
     for (size_t i = 0; i < sizeof(expected_combined) / sizeof(expected_combined[0]); i++) {
@@ -278,6 +319,10 @@ static void check_description(const char *name, const EXPECTED *e) {
             CHECK(part_i->content != NULL && part_i->length > 0);
             sum += part_i->length;
             if (part_i->component == PQH_KEM_LAYOUT_WHOLE) {
+                if (framed(e) && i == 0 && (v == PQH_KEM_VALUE_PK || v == PQH_KEM_VALUE_SK)) {
+                    CHECK(part_i->length == 4); /* the length field before the components */
+                    continue;
+                }
                 CHECK(layout.count == 1); /* a whole-value part is the only one */
                 continue;
             }
@@ -288,18 +333,26 @@ static void check_description(const char *name, const EXPECTED *e) {
         CHECK(sum == total[v]);
         /* public key and ciphertext are always per component, with the components' sizes */
         if (v == PQH_KEM_VALUE_PK || v == PQH_KEM_VALUE_CT || e->concat) {
-            CHECK(layout.count == e->n);
-            for (size_t i = 0; i < layout.count && i < e->n; i++) {
+            const size_t first =
+                framed(e) && (v == PQH_KEM_VALUE_PK || v == PQH_KEM_VALUE_SK) ? 1 : 0;
+
+            CHECK(layout.count == e->n + first);
+            for (size_t i = 0; i + first < layout.count && i < e->n; i++) {
                 const PQH_KEM_COMP_META *m = pqh_kem_comp_meta(e->comp[i]);
                 const size_t len[PQH_KEM_VALUE__COUNT] = {m->pk_len, m->ct_len, m->ss_len,
                                                           m->sk_len};
-                if (v != PQH_KEM_VALUE_SK || e->concat) {
-                    CHECK(layout.part[i].length == len[v]);
+                /* a framed classical secret key is longer than the component's */
+                if ((v != PQH_KEM_VALUE_SK || e->concat) &&
+                    !(framed(e) && v == PQH_KEM_VALUE_SK && m->role == PQH_ROLE_CLASSICAL &&
+                      m->family == PQH_FAMILY_ECDH)) {
+                    CHECK(layout.part[i + first].length == len[v]);
                 }
             }
         }
-        /* only secret keys can be pqhybrid-defined: the concatenations' and those marked */
-        CHECK(layout.pqhybrid_defined == ((e->concat || e->sk_pqhybrid) && v == PQH_KEM_VALUE_SK));
+        /* only secret keys can be pqhybrid-defined: the concatenations' and those marked; the
+         * oqsprovider secret keys are oqs-provider's */
+        CHECK(layout.pqhybrid_defined ==
+              ((e->concat || e->sk_pqhybrid) && !framed(e) && v == PQH_KEM_VALUE_SK));
     }
     {
         PQH_KEM_LAYOUT layout;
@@ -353,7 +406,7 @@ static void check_tamper(const PQH_KEM *kem, const EXPECTED *e) {
  * @param e the expected properties
  */
 static void check_mlkem_ek(const PQH_KEM *kem, const EXPECTED *e) {
-    size_t o_pk = 0;
+    size_t o_pk = framed(e) ? 4 : 0;
 
     for (size_t i = 0; i < e->n; i++) {
         const PQH_KEM_COMP_META *m = pqh_kem_comp_meta(e->comp[i]);
@@ -402,7 +455,7 @@ static void test_alg(const char *name) {
     CHECK_EQ_INT(PQH_KEM_encaps(kem, ct, ss, pk), PQH_SUCCESS);
     CHECK_EQ_INT(PQH_KEM_decaps(kem, ss2, ct, sk), PQH_SUCCESS);
     CHECK(memcmp(ss, ss2, e->ss_len) == 0);
-    if (e->concat) {
+    if (e->concat && !framed(e)) { /* framed keys: tests/hybrid/test_oqsprovider.c */
         check_wire_order(e);
     }
     check_description(name, e);

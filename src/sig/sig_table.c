@@ -315,6 +315,21 @@ PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_nested_rfc9955_ecds
 #if defined(PQH_ENABLE_SIG_COMPOSITE_NESTED_RFC9955_ECDSA_P384_SDITH3_L5_GF2_SHORT_SHA512_NEST)
 PQH_INTERNAL extern const PQH_SIG pqh_sig_template_composite_nested_rfc9955_ecdsa_p384_sdith3_l5_gf2_short_sha512_nest;
 #endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_MLDSA65)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_oqsprovider_p384_mldsa65;
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_MAYO3)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_oqsprovider_p384_mayo3;
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_SNOVA3K)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_oqsprovider_p384_snova3k;
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_QRUOV3Q31L10SHAKE)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_oqsprovider_p384_qruov3q31l10shake;
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_SQISIGNP50027)
+PQH_INTERNAL extern const PQH_SIG pqh_sig_template_oqsprovider_p384_sqisignp50027;
+#endif
 
 const PQH_SIG *const pqh_sig_templates[] = {
 #if defined(PQH_ENABLE_SIG_RFC10073_MLDSA44_ED25519_SHA512)
@@ -628,6 +643,21 @@ const PQH_SIG *const pqh_sig_templates[] = {
 #endif
 #if defined(PQH_ENABLE_SIG_COMPOSITE_NESTED_RFC9955_ECDSA_P384_SDITH3_L5_GF2_SHORT_SHA512_NEST)
     &pqh_sig_template_composite_nested_rfc9955_ecdsa_p384_sdith3_l5_gf2_short_sha512_nest,
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_MLDSA65)
+    &pqh_sig_template_oqsprovider_p384_mldsa65,
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_MAYO3)
+    &pqh_sig_template_oqsprovider_p384_mayo3,
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_SNOVA3K)
+    &pqh_sig_template_oqsprovider_p384_snova3k,
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_QRUOV3Q31L10SHAKE)
+    &pqh_sig_template_oqsprovider_p384_qruov3q31l10shake,
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_SQISIGNP50027)
+    &pqh_sig_template_oqsprovider_p384_sqisignp50027,
 #endif
     NULL,
 };
@@ -947,6 +977,21 @@ PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_nested_r
 #if defined(PQH_ENABLE_SIG_COMPOSITE_NESTED_RFC9955_ECDSA_P384_SDITH3_L5_GF2_SHORT_SHA512_NEST)
 PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_composite_nested_rfc9955_ecdsa_p384_sdith3_l5_gf2_short_sha512_nest;
 #endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_MLDSA65)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_oqsprovider_p384_mldsa65;
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_MAYO3)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_oqsprovider_p384_mayo3;
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_SNOVA3K)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_oqsprovider_p384_snova3k;
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_QRUOV3Q31L10SHAKE)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_oqsprovider_p384_qruov3q31l10shake;
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_SQISIGNP50027)
+PQH_INTERNAL extern const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_oqsprovider_p384_sqisignp50027;
+#endif
 
 const PQH_SIG_LAYOUT_ENTRY *const pqh_sig_layouts[] = {
 #if defined(PQH_ENABLE_SIG_RFC10073_MLDSA44_ED25519_SHA512)
@@ -1260,6 +1305,21 @@ const PQH_SIG_LAYOUT_ENTRY *const pqh_sig_layouts[] = {
 #endif
 #if defined(PQH_ENABLE_SIG_COMPOSITE_NESTED_RFC9955_ECDSA_P384_SDITH3_L5_GF2_SHORT_SHA512_NEST)
     &pqh_sig_layout_composite_nested_rfc9955_ecdsa_p384_sdith3_l5_gf2_short_sha512_nest,
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_MLDSA65)
+    &pqh_sig_layout_oqsprovider_p384_mldsa65,
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_MAYO3)
+    &pqh_sig_layout_oqsprovider_p384_mayo3,
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_SNOVA3K)
+    &pqh_sig_layout_oqsprovider_p384_snova3k,
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_QRUOV3Q31L10SHAKE)
+    &pqh_sig_layout_oqsprovider_p384_qruov3q31l10shake,
+#endif
+#if defined(PQH_ENABLE_SIG_OQSPROVIDER_P384_SQISIGNP50027)
+    &pqh_sig_layout_oqsprovider_p384_sqisignp50027,
 #endif
     NULL,
 };

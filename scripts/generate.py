@@ -37,7 +37,7 @@ FLAGS = ("SEED_KEYGEN", "PK_FROM_SK", "CTX_STR", "VARLEN_SIG", "C2PRI", "ENCAPS_
 PROPERTY_FLAGS = ("VARLEN_SIG", "C2PRI")
 PARAM_TYPES = ("BYTES", "HASH", "CHOICE")
 BYTES_ATTRIBUTES = ("UNIQUE", "SUFFIX_FREE", "PREFIX_FREE")
-CONSTRUCTION_FLAGS = ("DEFINITIONS_ALLOWED", "RAW_SHARED_SECRET", "LENGTH_PREFIXED")
+CONSTRUCTION_FLAGS = ("DEFINITIONS_ALLOWED", "RAW_SHARED_SECRET", "LENGTH_PREFIXED", "CTX_FROM_PQ")
 # Values of HASH parameters: the PQH_HASH_ID enumerators of src/common/symmetric/symmetric.h.
 HASH_IDS = ("SHA256", "SHA384", "SHA512", "SHA3_256", "SHA3_384", "SHA3_512")
 # Symmetric primitives a backend can declare with PQH_BACKEND_SYMMETRIC (docs/DESIGN.md, 8).
@@ -334,7 +334,7 @@ def size_expr(alg, kind):
         The expression, e.g. "PQH_RFC10073_PK_LEN(ML_DSA_44, ED25519)" or
         "(PQH_X_PK_PART(ECDSA_P384_SHA384) + PQH_X_PK_PART(MAYO_3))".
     """
-    cu = alg["construction"]["name"].upper()
+    cu = alg["construction"]["cu"]
     if alg["construction"]["list"] is None:
         return f"PQH_{cu}_{kind}_LEN({macro_args(alg)})"
     return "(" + " + ".join(f"PQH_{cu}_{kind}_PART({cid})" for cid in alg["wire"]) + ")"
@@ -431,7 +431,8 @@ def load_constructions(root):
         root: repository root.
 
     Returns:
-        {(type, name): construction}, each with its slots, parameters and spec table.
+        {(type, name): construction}, each with its slots, parameters, spec table, and the prefix
+        of its identifiers ("cu" for types and macros, "func" for functions).
     """
     constructions = {}
     for ctype in TYPES:
@@ -444,6 +445,13 @@ def load_constructions(root):
                 continue
             c = _parse_construction(path, entry, ctype)
             constructions[(ctype, entry)] = c
+    # the prefix of a construction's identifiers: <name>, or <name>_<type> when a KEM and a
+    # signature construction share the name, so that their functions, types and macros do not
+    # collide (PQH_<CU>_PARAMS, PQH_<CU>_PK_LEN, ..., and pqh_<cu>_keypair, ...)
+    for (ctype, name), c in constructions.items():
+        shared = all((t, name) in constructions for t in TYPES)
+        c["cu"] = (f"{name}_{ctype}" if shared else name).upper()
+        c["func"] = f"pqh_{c['cu'].lower()}"
     return constructions
 
 
@@ -481,6 +489,8 @@ def _parse_construction(path, folder, ctype):
                 raise GenError(f"{where}: RAW_SHARED_SECRET applies to KEM constructions only")
             if "LENGTH_PREFIXED" in flags and ctype != "SIG":
                 raise GenError(f"{where}: LENGTH_PREFIXED applies to signature constructions only")
+            if "CTX_FROM_PQ" in flags and ctype != "SIG":
+                raise GenError(f"{where}: CTX_FROM_PQ applies to signature constructions only")
             c = {"name": folder, "type": ctype, "spec": _cstring(args[2], where).decode(),
                  "spec_version": _cstring(args[3], where).decode(), "flags": flags}
         elif macro == "PQH_SLOT":
@@ -538,6 +548,9 @@ def _parse_construction(path, folder, ctype):
                            f"DEFINITIONS_ALLOWED")
         if lst["min"] < 1:
             raise GenError(f"{lst['where']}: a PQH_SLOT_LIST needs at least one component")
+        if "CTX_FROM_PQ" in c["flags"]:
+            raise GenError(f"{lst['where']}: CTX_FROM_PQ needs PQH_SLOT lines, not a "
+                           f"PQH_SLOT_LIST")
         c["list"] = lst
     elif not slots:
         raise GenError(f"{path}: a construction needs PQH_SLOT lines or a PQH_SLOT_LIST")
@@ -1187,7 +1200,7 @@ def gen_variant(alg):
     c = alg["construction"]
     ctype = c["type"]
     cname = c["name"]
-    cu = cname.upper()
+    cu = c["cu"]
     enable = f"PQH_ENABLE_{cmake_name(alg).upper()}"
     slot_args = macro_args(alg) if c["list"] is None else ""
     out = [SPDX_C,
@@ -1230,13 +1243,13 @@ def gen_variant(alg):
     if ctype == "KEM":
         out += [
             "static PQH_STATUS keypair(uint8_t *pk, uint8_t *sk) {",
-            f"    return pqh_{cname}_keypair(&params, pk, sk);", "}", "",
+            f"    return {c['func']}_keypair(&params, pk, sk);", "}", "",
             "static PQH_STATUS encaps(uint8_t *ct, uint8_t *ss, const uint8_t *pk) {",
-            f"    return pqh_{cname}_encaps(&params, ct, ss, pk);", "}", "",
+            f"    return {c['func']}_encaps(&params, ct, ss, pk);", "}", "",
             "static PQH_STATUS decaps(uint8_t *ss, const uint8_t *ct, const uint8_t *sk) {",
-            f"    return pqh_{cname}_decaps(&params, ss, ct, sk);", "}", "",
+            f"    return {c['func']}_decaps(&params, ss, ct, sk);", "}", "",
             "static void layout(PQH_KEM_VALUE value, PQH_KEM_LAYOUT *out) {",
-            f"    pqh_{cname}_layout(&params, value, out);", "}", "",
+            f"    {c['func']}_layout(&params, value, out);", "}", "",
             f"PQH_INTERNAL const PQH_KEM pqh_kem_template_{symbol(alg)};",
             f"const PQH_KEM pqh_kem_template_{symbol(alg)} = {{",
             f"    .method_name = {_c_str(alg['name'])},",
@@ -1255,20 +1268,23 @@ def gen_variant(alg):
             f"const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_{symbol(alg)} = "
             f"{{&pqh_kem_template_{symbol(alg)}, layout}};"]
     else:
+        # CTX_FROM_PQ: the limit depends on the algorithm's components
+        ctx_max = (f"PQH_{cu}_CTX_STR_MAX_FOR({slot_args})" if "CTX_FROM_PQ" in c["flags"]
+                   else f"PQH_{cu}_CTX_STR_MAX")
         out += [
             "static PQH_STATUS keypair(uint8_t *pk, uint8_t *sk) {",
-            f"    return pqh_{cname}_keypair(&params, pk, sk);", "}", "",
+            f"    return {c['func']}_keypair(&params, pk, sk);", "}", "",
             "static PQH_STATUS sign(uint8_t *sig, size_t *sig_len, const uint8_t *m, size_t mlen,",
             "                       const uint8_t *ctx, size_t ctxlen, const uint8_t *sk) {",
-            f"    return pqh_{cname}_sign(&params, sig, sig_len, m, mlen, ctx, ctxlen, sk);", "}",
+            f"    return {c['func']}_sign(&params, sig, sig_len, m, mlen, ctx, ctxlen, sk);", "}",
             "",
             "static PQH_STATUS verify(const uint8_t *m, size_t mlen, const uint8_t *sig,",
             "                         size_t sig_len, const uint8_t *ctx, size_t ctxlen,",
             "                         const uint8_t *pk) {",
-            f"    return pqh_{cname}_verify(&params, m, mlen, sig, sig_len, ctx, ctxlen, pk);",
+            f"    return {c['func']}_verify(&params, m, mlen, sig, sig_len, ctx, ctxlen, pk);",
             "}", "",
             "static void layout(PQH_SIG_VALUE value, PQH_LAYOUT *out) {",
-            f"    pqh_{cname}_layout(&params, value, out);", "}", "",
+            f"    {c['func']}_layout(&params, value, out);", "}", "",
             f"PQH_INTERNAL const PQH_SIG pqh_sig_template_{symbol(alg)};",
             f"const PQH_SIG pqh_sig_template_{symbol(alg)} = {{",
             f"    .method_name = {_c_str(alg['name'])},",
@@ -1279,7 +1295,7 @@ def gen_variant(alg):
             f"    .length_public_key = {size_expr(alg, 'PK')},",
             f"    .length_secret_key = {size_expr(alg, 'SK')},",
             f"    .length_signature = {size_expr(alg, 'SIG')},",
-            f"    .length_ctx_str_max = PQH_{cu}_CTX_STR_MAX,",
+            f"    .length_ctx_str_max = {ctx_max},",
             "    .keypair = keypair,", "    .sign = sign,", "    .verify = verify,", "};",
             "",
             f"PQH_INTERNAL const PQH_SIG_LAYOUT_ENTRY pqh_sig_layout_{symbol(alg)};",

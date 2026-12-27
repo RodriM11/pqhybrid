@@ -1,0 +1,30 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* The hybrid KEMs of oqs-provider (docs/constructions/kem/oqsprovider.md): a classical and a PQ
+ * KEM concatenated, in the encodings oqs-provider stores. The public and secret keys start with
+ * the 4-byte length of their classical part; the ciphertext and the shared secret are plain
+ * concatenations, the shared secret raw. Classical first, except the algorithms oqs-provider
+ * marks reverse_share, which put the PQ part first. oqs-provider defines the algorithms, so
+ * there are no definitions. */
+
+/*               name         type spec            version                flags */
+PQH_CONSTRUCTION(oqsprovider, KEM, "oqs-provider", "0.13.0-dev (9850e3e)", RAW_SHARED_SECRET)
+
+/*       name       type role       family required flags  presence */
+PQH_SLOT(classical, KEM, CLASSICAL, ANY,   PK_FROM_SK,     REQUIRED)
+PQH_SLOT(pq,        KEM, PQ,        ANY,   0,              REQUIRED)
+
+/*        name   type    values */
+PQH_PARAM(order, CHOICE, CLASSICAL_FIRST|PQ_FIRST)
+
+/* oqs-provider's hybrid KEMs whose components pqhybrid has (oqs-template/generate.yml): name,
+ * classical, pq, order. */
+PQH_SPEC_ALG("x25519_mlkem512",   X25519,    ML_KEM_512,       PQ_FIRST)
+PQH_SPEC_ALG("p384_mlkem768",     ECDH_P384, ML_KEM_768,       CLASSICAL_FIRST)
+PQH_SPEC_ALG("x448_mlkem768",     X448,      ML_KEM_768,       PQ_FIRST)
+PQH_SPEC_ALG("p256_hqc1",         ECDH_P256, HQC_1,            CLASSICAL_FIRST)
+PQH_SPEC_ALG("x25519_hqc1",       X25519,    HQC_1,            CLASSICAL_FIRST)
+PQH_SPEC_ALG("p384_hqc3",         ECDH_P384, HQC_3,            CLASSICAL_FIRST)
+PQH_SPEC_ALG("x448_hqc3",         X448,      HQC_3,            CLASSICAL_FIRST)
+PQH_SPEC_ALG("p384_frodo976aes",  ECDH_P384, FRODOKEM_976_AES, CLASSICAL_FIRST)
+PQH_SPEC_ALG("x448_frodo976aes",  X448,      FRODOKEM_976_AES, CLASSICAL_FIRST)

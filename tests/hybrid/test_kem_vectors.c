@@ -19,7 +19,15 @@
 #include "../common/rsp.h"
 #include "../common/test.h"
 
-#define MAX_LEN 8192
+/* Longest value of any algorithm (FrodoKEM's keys reach tens of KB). */
+#define MAX_LEN                                                                                    \
+    (PQH_KEM_MAX_LENGTH_SECRET_KEY > PQH_KEM_MAX_LENGTH_CIPHERTEXT                                 \
+         ? (PQH_KEM_MAX_LENGTH_SECRET_KEY > PQH_KEM_MAX_LENGTH_PUBLIC_KEY                          \
+                ? PQH_KEM_MAX_LENGTH_SECRET_KEY                                                    \
+                : PQH_KEM_MAX_LENGTH_PUBLIC_KEY)                                                   \
+         : (PQH_KEM_MAX_LENGTH_CIPHERTEXT > PQH_KEM_MAX_LENGTH_PUBLIC_KEY                          \
+                ? PQH_KEM_MAX_LENGTH_CIPHERTEXT                                                    \
+                : PQH_KEM_MAX_LENGTH_PUBLIC_KEY))
 
 static uint8_t pk[MAX_LEN], sk[MAX_LEN], ct[MAX_LEN], ss[MAX_LEN], got[MAX_LEN], ct2[MAX_LEN],
     ss2[MAX_LEN];

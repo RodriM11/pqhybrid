@@ -150,6 +150,33 @@ PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc9954_secp384r1mlkem1024ntr
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1MLKEM1024FRODOKEM1344AES)
 PQH_INTERNAL extern const PQH_KEM pqh_kem_template_rfc9954_secp384r1mlkem1024frodokem1344aes;
 #endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X25519_MLKEM512)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_oqsprovider_x25519_mlkem512;
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_P384_MLKEM768)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_oqsprovider_p384_mlkem768;
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X448_MLKEM768)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_oqsprovider_x448_mlkem768;
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_P256_HQC1)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_oqsprovider_p256_hqc1;
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X25519_HQC1)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_oqsprovider_x25519_hqc1;
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_P384_HQC3)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_oqsprovider_p384_hqc3;
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X448_HQC3)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_oqsprovider_x448_hqc3;
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_P384_FRODO976AES)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_oqsprovider_p384_frodo976aes;
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X448_FRODO976AES)
+PQH_INTERNAL extern const PQH_KEM pqh_kem_template_oqsprovider_x448_frodo976aes;
+#endif
 
 const PQH_KEM *const pqh_kem_templates[] = {
 #if defined(PQH_ENABLE_KEM_LAMPS_COMPOSITE_KEM_MLKEM768_ECDH_P256_SHA3_256)
@@ -298,6 +325,33 @@ const PQH_KEM *const pqh_kem_templates[] = {
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1MLKEM1024FRODOKEM1344AES)
     &pqh_kem_template_rfc9954_secp384r1mlkem1024frodokem1344aes,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X25519_MLKEM512)
+    &pqh_kem_template_oqsprovider_x25519_mlkem512,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_P384_MLKEM768)
+    &pqh_kem_template_oqsprovider_p384_mlkem768,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X448_MLKEM768)
+    &pqh_kem_template_oqsprovider_x448_mlkem768,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_P256_HQC1)
+    &pqh_kem_template_oqsprovider_p256_hqc1,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X25519_HQC1)
+    &pqh_kem_template_oqsprovider_x25519_hqc1,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_P384_HQC3)
+    &pqh_kem_template_oqsprovider_p384_hqc3,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X448_HQC3)
+    &pqh_kem_template_oqsprovider_x448_hqc3,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_P384_FRODO976AES)
+    &pqh_kem_template_oqsprovider_p384_frodo976aes,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X448_FRODO976AES)
+    &pqh_kem_template_oqsprovider_x448_frodo976aes,
 #endif
     NULL,
 };
@@ -452,6 +506,33 @@ PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_secp384r1m
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1MLKEM1024FRODOKEM1344AES)
 PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_rfc9954_secp384r1mlkem1024frodokem1344aes;
 #endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X25519_MLKEM512)
+PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_oqsprovider_x25519_mlkem512;
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_P384_MLKEM768)
+PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_oqsprovider_p384_mlkem768;
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X448_MLKEM768)
+PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_oqsprovider_x448_mlkem768;
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_P256_HQC1)
+PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_oqsprovider_p256_hqc1;
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X25519_HQC1)
+PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_oqsprovider_x25519_hqc1;
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_P384_HQC3)
+PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_oqsprovider_p384_hqc3;
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X448_HQC3)
+PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_oqsprovider_x448_hqc3;
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_P384_FRODO976AES)
+PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_oqsprovider_p384_frodo976aes;
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X448_FRODO976AES)
+PQH_INTERNAL extern const PQH_KEM_LAYOUT_ENTRY pqh_kem_layout_oqsprovider_x448_frodo976aes;
+#endif
 
 const PQH_KEM_LAYOUT_ENTRY *const pqh_kem_layouts[] = {
 #if defined(PQH_ENABLE_KEM_LAMPS_COMPOSITE_KEM_MLKEM768_ECDH_P256_SHA3_256)
@@ -600,6 +681,33 @@ const PQH_KEM_LAYOUT_ENTRY *const pqh_kem_layouts[] = {
 #endif
 #if defined(PQH_ENABLE_KEM_RFC9954_SECP384R1MLKEM1024FRODOKEM1344AES)
     &pqh_kem_layout_rfc9954_secp384r1mlkem1024frodokem1344aes,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X25519_MLKEM512)
+    &pqh_kem_layout_oqsprovider_x25519_mlkem512,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_P384_MLKEM768)
+    &pqh_kem_layout_oqsprovider_p384_mlkem768,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X448_MLKEM768)
+    &pqh_kem_layout_oqsprovider_x448_mlkem768,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_P256_HQC1)
+    &pqh_kem_layout_oqsprovider_p256_hqc1,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X25519_HQC1)
+    &pqh_kem_layout_oqsprovider_x25519_hqc1,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_P384_HQC3)
+    &pqh_kem_layout_oqsprovider_p384_hqc3,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X448_HQC3)
+    &pqh_kem_layout_oqsprovider_x448_hqc3,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_P384_FRODO976AES)
+    &pqh_kem_layout_oqsprovider_p384_frodo976aes,
+#endif
+#if defined(PQH_ENABLE_KEM_OQSPROVIDER_X448_FRODO976AES)
+    &pqh_kem_layout_oqsprovider_x448_frodo976aes,
 #endif
     NULL,
 };

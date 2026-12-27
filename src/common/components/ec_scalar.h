@@ -5,7 +5,8 @@
  * (docs/DESIGN.md, section 7.2), and the RFC 5915 ECPrivateKey framing that specifications use
  * for it. Used by the OpenSSL backend, by constructions that derive private keys (RandomScalar),
  * and by the LAMPS composite KEM and RFC 10073 signatures, whose ECDH and ECDSA keys share the
- * framing. Internal; not installed. */
+ * framing; the oqsprovider constructions use the framing that also carries the public key.
+ * Internal; not installed. */
 
 #ifndef PQH_EC_SCALAR_H
 #define PQH_EC_SCALAR_H
@@ -67,5 +68,47 @@ PQH_INTERNAL void pqh_ec_private_key_encode(PQH_EC_CURVE curve, uint8_t *out, co
  */
 PQH_INTERNAL PQH_STATUS pqh_ec_private_key_decode(PQH_EC_CURVE curve, uint8_t *d,
                                                   const uint8_t *in);
+
+/* Length of the ECPrivateKey below that also carries the public key, for a scalar of scalar_len
+ * bytes (32: P-256, 48: P-384); pqh_ec_private_key_with_pk_len() gives the same at run time. */
+#define PQH_EC_PRIVATE_KEY_WITH_PK_LEN(scalar_len) ((scalar_len) == 32 ? 121 : 167)
+
+/**
+ * Length of a private scalar's ECPrivateKey (RFC 5915) with the public key: version 1, the scalar
+ * as an OCTET STRING of the curve's length, the curve's OID as parameters, and the public key as
+ * an uncompressed point (SEC 1) in the BIT STRING. This is the encoding OpenSSL's
+ * i2d_PrivateKey() writes for these curves; it is the same for every key of the curve but for
+ * the scalar and the point.
+ *
+ * @param curve the curve
+ * @return 121 bytes for P-256, 167 for P-384.
+ */
+PQH_INTERNAL size_t pqh_ec_private_key_with_pk_len(PQH_EC_CURVE curve);
+
+/**
+ * Encodes a private scalar and its public key as an ECPrivateKey with the public key.
+ *
+ * @param curve the curve
+ * @param[out] out the ECPrivateKey, pqh_ec_private_key_with_pk_len(curve) bytes
+ * @param d the big-endian scalar, 32 bytes for P-256, 48 for P-384
+ * @param point the public key, an uncompressed point: 65 bytes for P-256, 97 for P-384
+ */
+PQH_INTERNAL void pqh_ec_private_key_with_pk_encode(PQH_EC_CURVE curve, uint8_t *out,
+                                                    const uint8_t *d, const uint8_t *point);
+
+/**
+ * Decodes an ECPrivateKey with the public key: checks its exact framing (the encoding above) and
+ * extracts the scalar and the point. The framing is public, so the check need not be
+ * constant-time; the scalar is only copied. The point is not checked against the scalar: callers
+ * that need the pair to match compute the public key of the scalar and compare.
+ *
+ * @param curve the curve
+ * @param[out] d the big-endian scalar, 32 bytes for P-256, 48 for P-384
+ * @param[out] point the public key, 65 bytes for P-256, 97 for P-384
+ * @param in the ECPrivateKey, pqh_ec_private_key_with_pk_len(curve) bytes
+ * @return PQH_SUCCESS, or PQH_ERROR if the framing differs.
+ */
+PQH_INTERNAL PQH_STATUS pqh_ec_private_key_with_pk_decode(PQH_EC_CURVE curve, uint8_t *d,
+                                                          uint8_t *point, const uint8_t *in);
 
 #endif /* PQH_EC_SCALAR_H */
