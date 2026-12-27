@@ -48,6 +48,11 @@ before changing code; when a change conflicts with it, propose the change to the
   `python3 scripts/update_docs.py`. It builds `pqh_info` once per PQ backend under `build-docs/`
   and merges their output; CMake options go after `--`, as in
   `python3 scripts/update_docs.py -- -DOPENSSL_ROOT_DIR=/opt/openssl-3.5`.
+- When algorithms are added, run `python3 scripts/update_kats.py` (same CMake options after
+  `--`) and commit the known-answer files it writes for algorithms whose specification
+  publishes none. Existing files are never regenerated: a known answer that fails is a
+  regression, unless the change is intended; then delete the file, rerun the script, and say in
+  the pull request why the values changed.
 
 ## Code
 
