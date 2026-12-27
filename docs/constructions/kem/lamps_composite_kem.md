@@ -183,17 +183,27 @@ decapsulation expands the ML-KEM seed and recomputes the traditional public key.
     nothing about tradSK or the ML-KEM key, and ML-KEM's implicit rejection does not change.
   - ECDH components are not affected: an invalid point never reaches the computation, because
     point validation rejects it (see Input validation).
-- There is no derandomised encapsulation, so the vectors' ciphertexts cannot be reproduced, only
-  decapsulated.
+- The draft's vectors give no randomness, so their keys and ciphertexts cannot be reproduced,
+  only decapsulated; pqhybrid's own known answers cover key generation and encapsulation.
 
 ## Testing
 
 The spec's test vectors (appendix G, `src/testvectors.json` of the draft's repository) are
 imported by `scripts/vectors/hybrid_kem.py`, one file per composite algorithm.
 `tests/hybrid/test_kem_vectors.c` runs those whose components exist: decapsulating the vector's
-ciphertext with its private key must give the vector's shared secret, and a fresh encapsulation
-to its public key must decapsulate. `tests/hybrid/test_kem_algs.c` checks sizes, tampering, the
+ciphertext with its private key must give the vector's shared secret, a fresh encapsulation
+to its public key must decapsulate, and the private key must give the public key (the ML-KEM key
+pair of mlkemSeed, the traditional public key of tradSK). The vectors give no randomness, so
+these checks stand in for replaying key generation and encapsulation. `tests/hybrid/test_kem_algs.c` checks sizes, tampering, the
 ML-KEM key check and the rejection of a malformed ECPrivateKey.
+
+Every algorithm also has a known answer built by pqhybrid
+(`tests/vectors/kem/lamps_composite_kem/<name>-pqhybrid.rsp`, docs/DESIGN.md, section 15.2): the randomness
+of each operation and its outputs. `tests/hybrid/test_kem_vectors.c` replays key generation and encapsulation
+on that randomness in the deterministic test mode, compares every output, then
+decapsulates.
+The specification's published vectors, which give no randomness, are checked by
+decapsulation in the same runner.
 
 ## Algorithms
 

@@ -99,6 +99,12 @@ The draft publishes no test vectors. `tests/hybrid/test_kem_algs.c` checks sizes
 against the draft's tables, per-component tampering, and rejection of an invalid ML-KEM key.
 Components are tested with ACVP (ML-KEM), and with RFC 7748 and Wycheproof (X448).
 
+Every algorithm also has a known answer built by pqhybrid
+(`tests/vectors/kem/tls_mlkem_x448_04/<name>-pqhybrid.rsp`, docs/DESIGN.md, section 15.2): the randomness
+of each operation and its outputs. `tests/hybrid/test_kem_vectors.c` replays key generation and encapsulation
+on that randomness in the deterministic test mode, compares every output, then
+decapsulates.
+
 ## Algorithms
 
 <!-- BEGIN GENERATED ALGORITHMS -->

@@ -543,7 +543,9 @@ PKCS #8 form is defined for them.
 - Not interoperable: no other implementation defines these algorithms.
 - The shipped algorithms are not available with `PQH_PQ_BACKEND=openssl` (see Slots).
 - Signing is randomised (hedged ML-DSA, random ECDSA nonces, and the round 3 schemes' own
-  randomness), so no known-answer vectors of the composite exist yet (TODO item 20).
+  randomness), so there are no published known-answer vectors; pqhybrid's own regression known
+  answers, outputs from the deterministic test mode committed for every algorithm, take their
+  place (docs/DESIGN.md, section 15.2).
 
 ## Testing
 
@@ -564,6 +566,12 @@ algorithm runs per configuration: the same components' kinds in order (role, con
 variable signature length, ML-DSA, ECDSA or another family), the first without FAEST, SQIsign,
 MQOM or SDitH, which are slow (docs/DESIGN.md, section 15.4). The components themselves are tested
 by their own vectors (docs/DESIGN.md, section 15.2).
+
+Every algorithm also has a known answer built by pqhybrid
+(`tests/vectors/sig/composite_parallel_rfc9955/<name>-pqhybrid.rsp`, docs/DESIGN.md, section 15.2): the randomness
+of each operation and its outputs. `tests/hybrid/test_sig_vectors.c` replays key generation and signing
+on that randomness in the deterministic test mode, compares every output, then
+verifies.
 
 ## Algorithms
 

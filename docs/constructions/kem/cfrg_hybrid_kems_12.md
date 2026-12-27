@@ -323,27 +323,27 @@ The draft defines no X.509 or other encodings. DER/PEM wrapping is not provided.
   all-zero shared secret is rejected, as everywhere in pqhybrid (DESIGN.md, section 7.2; RFC
   7748, section 6.1). The draft combines it. The check depends only on public values, and honestly
   generated keys and ciphertexts never trigger it.
-- **No derandomised encapsulation.** Ciphertexts cannot be reproduced from randomness, only
-  decapsulated (DESIGN.md, section 21.3, item 2).
 - The UK and CK frameworks (a classical KEM rather than a group) are not implemented.
 
 ## Testing
 
-The draft has no test vectors. `scripts/vectors/cfrg_hybrid_kems_12.py` computes known answers
-from the draft's definitions, independently of the C code: ML-KEM with kyber-py (checked against
-the NIST ACVP vectors), the groups with pyca/cryptography, SHAKE256 and SHA3-256 with hashlib.
+The draft has no test vectors.
 
-- `tests/vectors/kem/cfrg_hybrid_kems_12/*.rsp` (the ML-KEM algorithms) are run by
-  `tests/hybrid/test_kem_vectors.c`: decapsulating each vector's ciphertext with its seed must
-  give its shared secret, and a fresh encapsulation to its public key must decapsulate.
 - `tests/hybrid/test_cfrg_hybrid_kems_12.c` checks RandomScalar against
-  `tests/vectors/random_scalar/random_scalar.rsp`. It also checks the rejection path with crafted
+  `tests/vectors/random_scalar/random_scalar.rsp`, computed from its definition by
+  `scripts/vectors/cfrg_hybrid_kems_12.py`. It also checks the rejection path with crafted
   blocks: 0, n and values above n are skipped, and 256 blocks out of range give `PQH_ERROR` with
   the private key cleansed. For all 16 algorithms, HQC included, it checks through the public API
   that the secret key holds the component keys of the public key, and that the shared secret is
   SHA3-256 over the combiner's inputs, computed from the components' own decapsulations.
 - Sizes, layouts, tampering and the ML-KEM key check are covered by
   `tests/hybrid/test_kem_algs.c`.
+
+Every algorithm also has a known answer built by pqhybrid
+(`tests/vectors/kem/cfrg_hybrid_kems_12/<name>-pqhybrid.rsp`, docs/DESIGN.md, section 15.2): the randomness
+of each operation and its outputs. `tests/hybrid/test_kem_vectors.c` replays key generation and encapsulation
+on that randomness in the deterministic test mode, compares every output, then
+decapsulates.
 
 ## Algorithms
 

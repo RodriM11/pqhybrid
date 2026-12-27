@@ -16,11 +16,13 @@ Each file starts with a header recording the source URL, the upstream commit and
 the upstream file. The first record names the algorithm (algorithm = <pqhybrid name>); every
 other record is one vector:
 
-  tcId, pk, sk, ct, ss      public key, secret key, ciphertext, shared secret (hex)
+  tcId, [keygen_rand,] pk, sk, [encaps_rand,] ct, ss
 
-The vectors' encapsulation randomness is not imported: pqhybrid has no derandomised
-encapsulation (docs/DESIGN.md, section 21.3, item 2), so the tests check decapsulation and the
-consistency of the public key with the secret key.
+the randomness of key generation and of encapsulation, where the specification gives it, then
+public key, secret key, ciphertext and shared secret (hex). X-Wing gives it (seed and eseed), so
+tests/hybrid/test_kem_vectors.c replays its operations on it and compares every output (docs/
+DESIGN.md, section 15.2); the LAMPS vectors do not, so their values are checked by decapsulation,
+and pqhybrid builds their known answers with randomness (scripts/update_kats.py).
 """
 
 import argparse
@@ -77,14 +79,15 @@ def xwing(checkout, out):
         data = f.read()
     vectors = json.loads(data)
     commit = commit_of(checkout)
-    records = [[("tcId", str(i)), ("pk", v["pk"]), ("sk", v["sk"]), ("ct", v["ct"]),
-                ("ss", v["ss"])] for i, v in enumerate(vectors)]
+    records = [[("tcId", str(i)), ("keygen_rand", v["seed"]), ("pk", v["pk"]), ("sk", v["sk"]),
+                ("encaps_rand", v["eseed"]), ("ct", v["ct"]), ("ss", v["ss"])]
+               for i, v in enumerate(vectors)]
     header = ["X-Wing test vectors (draft-connolly-cfrg-xwing-kem-11, appendix C), converted by",
               "scripts/vectors/hybrid_kem.py. Do not edit.",
               "source: https://github.com/dconnolly/draft-connolly-cfrg-xwing-kem/blob/"
               f"{commit}/spec/test-vectors.json",
               f"commit: {commit}", f"sha256: {hashlib.sha256(data).hexdigest()}",
-              f"{len(records)} vectors; the encapsulation randomness (eseed) is not imported"]
+              f"{len(records)} vectors; keygen_rand is the draft's seed, encaps_rand its eseed"]
     os.makedirs(out, exist_ok=True)
     write(os.path.join(out, "x_wing.rsp"), header, "X-Wing", records)
     return 1

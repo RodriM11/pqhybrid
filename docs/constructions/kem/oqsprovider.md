@@ -212,6 +212,11 @@ ciphertexts or a transcript, as TLS 1.3 does. Do not use it directly as a key el
   per algorithm generated here, imported into oqs-provider (which gave back the same bytes),
   oqs-provider's encapsulation decapsulated here, and this construction's encapsulation
   decapsulated by oqs-provider.
+- oqs-provider's vectors give no randomness. Every algorithm, and each with every key combiner,
+  also has a known answer built by pqhybrid (`tests/vectors/kem/oqsprovider/<name>-pqhybrid.rsp`,
+  docs/DESIGN.md, section 15.2): the randomness of each operation and its outputs.
+  `tests/hybrid/test_kem_vectors.c` replays key generation and encapsulation on that randomness
+  in the deterministic test mode, compares every output, then decapsulates.
 
 ## Algorithms
 

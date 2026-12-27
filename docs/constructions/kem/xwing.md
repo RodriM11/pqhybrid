@@ -111,16 +111,16 @@ seed, which costs one ML-KEM key generation and one X25519 scalar multiplication
     nothing about sk_X or the ML-KEM key. ML-KEM's implicit rejection does not change. The spec
     does not rely on the check, since the combiner also hashes ss_M; pqhybrid keeps it so that
     its X25519 component behaves the same in every construction.
-- There is no derandomised encapsulation (eseed), so the vectors' ciphertexts cannot be
-  reproduced, only decapsulated.
 
 ## Testing
 
-The draft's test vectors (appendix C, `spec/test-vectors.json` of the draft's repository) are
-imported by `scripts/vectors/hybrid_kem.py`. `tests/hybrid/test_kem_vectors.c` runs them:
-decapsulating each vector's ciphertext with its seed must give the vector's shared secret, and a
-fresh encapsulation to the vector's public key must decapsulate with the seed. Sizes, tampering
-and the ML-KEM key check are covered by `tests/hybrid/test_kem_algs.c`.
+Its known answers are the draft's (appendix C, `spec/test-vectors.json` of the draft's
+repository), imported by `scripts/vectors/hybrid_kem.py` into `tests/vectors/kem/xwing/x_wing.rsp`
+with the draft's `seed` and `eseed` as the randomness of key generation and encapsulation.
+`tests/hybrid/test_kem_vectors.c` replays both operations on them in the deterministic test mode
+and compares every output (pk, sk, ct, ss), then decapsulates and checks that the public key
+belongs to the seed (docs/DESIGN.md, section 15.2). Sizes, tampering and the ML-KEM key check are
+covered by `tests/hybrid/test_kem_algs.c`.
 
 ## Algorithms
 

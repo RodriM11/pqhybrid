@@ -52,6 +52,21 @@ foreach(_src IN LISTS PQH_INTERNAL_TESTS)
     endif()
 endforeach()
 
+# Known answers (docs/DESIGN.md, sections 10.3 and 15.2): the vector runners replay recorded
+# randomness in the deterministic test mode (tests/common/test_rng.c), which test_test_rng
+# checks; test_kat_coverage checks that every enabled algorithm has a known answer with
+# randomness.
+target_sources(test_kem_vectors PRIVATE common/test_rng.c)
+target_sources(test_sig_vectors PRIVATE common/test_rng.c)
+add_executable(test_test_rng hybrid/test_test_rng.c common/test_rng.c)
+target_link_libraries(test_test_rng PRIVATE pqhybrid_obj pqh_compile_options)
+target_include_directories(test_test_rng PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_test(NAME test_test_rng COMMAND test_test_rng)
+add_executable(test_kat_coverage hybrid/test_kat_coverage.c)
+target_link_libraries(test_kat_coverage PRIVATE pqhybrid_obj pqh_compile_options)
+target_include_directories(test_kat_coverage PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_test(NAME test_kat_coverage COMMAND test_kat_coverage ${CMAKE_CURRENT_SOURCE_DIR}/vectors)
+
 # Component tests carry the label `component` (docs/DESIGN.md, section 17): a component behaves
 # the same whatever pqhybrid's build options, so one CI job per PQ backend runs them in full and
 # the others leave them out (ctest -LE component). Those of the components below also carry
@@ -111,7 +126,8 @@ foreach(_source IN ITEMS wycheproof acvp nist_kat)
     endforeach()
 endforeach()
 
-# One test per imported hybrid KEM vector file; an algorithm not in the build is skipped.
+# One test per hybrid KEM known-answer file, imported or built by pqhybrid; an algorithm not in
+# the build is skipped.
 file(GLOB _pqh_kem_vector_files "${CMAKE_CURRENT_SOURCE_DIR}/vectors/kem/*/*.rsp")
 foreach(_file IN LISTS _pqh_kem_vector_files)
     get_filename_component(_name ${_file} NAME_WE)
@@ -119,7 +135,8 @@ foreach(_file IN LISTS _pqh_kem_vector_files)
     set_tests_properties(kem_vectors_${_name} PROPERTIES SKIP_RETURN_CODE 77)
 endforeach()
 
-# One test per imported hybrid signature vector file; an algorithm not in the build is skipped.
+# One test per hybrid signature known-answer file, imported or built by pqhybrid; an algorithm
+# not in the build is skipped.
 file(GLOB _pqh_sig_vector_files "${CMAKE_CURRENT_SOURCE_DIR}/vectors/sig/*/*.rsp")
 foreach(_file IN LISTS _pqh_sig_vector_files)
     get_filename_component(_name ${_file} NAME_WE)
