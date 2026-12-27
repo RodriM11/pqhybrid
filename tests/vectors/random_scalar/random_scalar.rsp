@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # RandomScalar known answers (cfrg_hybrid_kems_12).
 # Computed by scripts/vectors/cfrg_hybrid_kems_12.py. Do not edit.
-# kyber-py 1.0.1, cryptography 50.0.1
+# cryptography 50.0.1
 
 component = X25519
 tcId = 1
