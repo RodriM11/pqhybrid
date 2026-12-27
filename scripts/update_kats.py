@@ -5,17 +5,21 @@
 Usage:
   python3 scripts/update_kats.py [--build-dir <dir>] [-- <CMake arguments>...]
 
-The values depend only on the algorithms and the deterministic DRBG's stream, not on the
-backend that implements a component, so there is one file for every build,
-tests/kat_regression/values.txt. Each PQ backend enables different algorithms, so this script
-configures and builds test_regression_kats once per PQ backend, under <dir> (default
-build-kats/: default/ for the default backend, <backend>/ for each other one), as
-scripts/update_docs.py does for pqh_info, runs each with --write, and merges their entries. An
-entry that two builds give different values fails the update: that is a backend disagreeing.
+The committed files, tests/kat_regression/kem/<construction>.rsp and sig/<construction>.rsp,
+hold each entry's outputs (pk, sk, ct, ss; for signatures msg, ctx, pk, sk, sig) and the seed
+they come from. The values depend only on the algorithms and the deterministic DRBG's stream,
+not on the backend that implements a component, so one set of files serves every build. Each PQ
+backend enables different algorithms, so this script configures and builds test_regression_kats
+once per PQ backend, under <dir> (default build-kats/: default/ for the default backend,
+<backend>/ for each other one), as scripts/update_docs.py does for pqh_info, runs each with
+--write, and merges their entries. An entry that two builds give different values fails the
+update: that is a backend disagreeing. The committed files are then rewritten in full, so a
+construction or an entry that no build produces any more disappears.
 Arguments after "--" go to every CMake configuration (e.g. -G Ninja, -DOPENSSL_ROOT_DIR=...).
 """
 
 import argparse
+import glob
 import importlib.util
 import os
 import subprocess
@@ -28,58 +32,132 @@ update_docs = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(update_docs)
 
 
-VALUES = os.path.join(ROOT, "tests", "kat_regression", "values.txt")
+KATS = os.path.join(ROOT, "tests", "kat_regression")
+KEY_ORDER = {"kem": ["alg", "combiner", "seed", "pk", "sk", "ct", "ss"],
+             "sig": ["alg", "seed", "msg", "ctx", "pk", "sk", "sig"]}
 HEADER = """# SPDX-License-Identifier: Apache-2.0
-# Regression known answers (docs/DESIGN.md, section 15.2), written by scripts/update_kats.py
-# from one build per PQ backend: per entry the algorithm, the key combiner ("-" for none) and
-# SHA-256 of the outputs (tests/hybrid/test_regression_kats.c). Every build compares the
-# entries it enables.
+# Regression known answers of {construction} (docs/DESIGN.md, section 15.2), written by
+# scripts/update_kats.py from one build per PQ backend; checked by
+# tests/hybrid/test_regression_kats.c. {fields}
 """
+FIELDS = {"kem": "Per algorithm: the DRBG seed, pk, sk, ct and ss; per\n"
+                 "# algorithm and key combiner: the combined ss (pk, sk and ct are the algorithm's).",
+          "sig": "Per algorithm: the DRBG seed, the message and\n"
+                 "# context signed (ctx empty if the algorithm takes none), pk, sk and sig."}
 
 
-def read_entries(text):
-    """Parses the entries of a values file.
+def read_blocks(text):
+    """Parses blocks of "key = value" lines separated by empty lines.
 
     Args:
-        text: the file's contents; lines starting with "#" and empty lines are skipped.
+        text: the text; lines starting with "#" are comments.
 
     Returns:
-        A dict from (algorithm, combiner) to the value.
+        A list of dicts, one per block, keys in the order read.
 
     Raises:
-        ValueError: a line does not have three fields.
+        ValueError: a line is not "key = value", or a block repeats a key or lacks alg.
+    """
+    blocks, block = [], None
+    for line in text.splitlines():
+        if not line.strip():
+            block = None
+            continue
+        if line.startswith("#"):
+            continue
+        key, sep, value = line.partition(" =")
+        if not sep or (value and not value.startswith(" ")):
+            raise ValueError(f"malformed line: {line[:60]}")
+        if block is None:
+            block = {}
+            blocks.append(block)
+        if key in block:
+            raise ValueError(f"repeated key {key}: {line[:60]}")
+        block[key] = value[1:]
+    for b in blocks:
+        if "alg" not in b:
+            raise ValueError(f"a block without alg: {sorted(b)}")
+    return blocks
+
+
+def entries_of_build(text):
+    """The entries a build wrote with --write: each block names its file first.
+
+    Args:
+        text: the --write output.
+
+    Returns:
+        A dict from (file, algorithm, combiner or "") to the block without its file key.
+
+    Raises:
+        ValueError: malformed text, a block without file, or an entry given twice.
     """
     entries = {}
-    for line in text.splitlines():
-        if not line.strip() or line.startswith("#"):
-            continue
-        fields = line.split()
-        if len(fields) != 3:
-            raise ValueError(f"malformed line: {line}")
-        entries[(fields[0], fields[1])] = fields[2]
+    for block in read_blocks(text):
+        path = block.pop("file", None)
+        if path is None:
+            raise ValueError(f"{block['alg']}: no file")
+        key = (path, block["alg"], block.get("combiner", ""))
+        if key in entries:
+            raise ValueError(f"{key[1]} {key[2]}".rstrip() + ": given twice")
+        entries[key] = block
     return entries
 
 
 def merge(per_build):
-    """Merges the entries of several builds.
+    """Merges the entries of several builds into the committed files' texts.
 
     Args:
-        per_build: a list of (build name, entries dict) pairs.
+        per_build: a list of (build name, entries dict) pairs, as from entries_of_build.
 
     Returns:
-        The values file's text: the header, then every entry once, sorted.
+        A dict from file (e.g. "kem/rfc9954.rsp") to its text: the header, then each entry's
+        block, algorithms sorted, an algorithm's own block before its combined ones.
 
     Raises:
         ValueError: two builds give one entry different values.
     """
     merged, source = {}, {}
     for name, entries in per_build:
-        for key, value in entries.items():
-            if key in merged and merged[key] != value:
-                raise ValueError(f"{key[0]} {key[1]}: {source[key]} gives {merged[key]}, "
-                                 f"{name} gives {value}")
-            merged[key], source[key] = value, name
-    return HEADER + "".join(f"{a} {c} {merged[(a, c)]}\n" for a, c in sorted(merged))
+        for key, block in entries.items():
+            if key in merged and merged[key] != block:
+                differ = sorted(k for k in set(block) | set(merged[key])
+                                if block.get(k) != merged[key].get(k))
+                entry = key[1] + (f" with {key[2]}" if key[2] else "")
+                raise ValueError(f"{entry}: {source[key]} and {name} give different "
+                                 f"{', '.join(differ)}")
+            merged[key], source[key] = block, name
+    texts = {}
+    for path, alg, combiner in sorted(merged):
+        kind, construction = path.split("/")[0], os.path.splitext(os.path.basename(path))[0]
+        block = merged[(path, alg, combiner)]
+        if path not in texts:
+            texts[path] = HEADER.format(construction=construction, fields=FIELDS[kind])
+        order = [k for k in KEY_ORDER[kind] if k in block] + sorted(
+            k for k in block if k not in KEY_ORDER[kind])
+        texts[path] += "\n" + "".join(f"{k} = {block[k]}\n".replace(" = \n", " =\n")
+                                      for k in order)
+    return texts
+
+
+def write_files(texts, directory=KATS):
+    """Replaces the committed files with the merged ones.
+
+    Args:
+        texts: a dict from file (relative to directory) to its text, as from merge.
+        directory: the directory of committed files.
+
+    Returns:
+        The number of files written.
+    """
+    for old in glob.glob(os.path.join(directory, "*", "*.rsp")):
+        os.remove(old)
+    for path, text in texts.items():
+        full = os.path.join(directory, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w", encoding="utf-8") as f:
+            f.write(text)
+    return len(texts)
 
 
 def build_test(build_dir, backend, cmake_args):
@@ -112,7 +190,7 @@ def main(argv=None):
         argv: command-line arguments; None for sys.argv.
 
     Returns:
-        0 if the file was written, 1 otherwise.
+        0 if the files were written, 1 otherwise.
     """
     argv = sys.argv[1:] if argv is None else argv
     cmake_args = []
@@ -134,21 +212,20 @@ def main(argv=None):
     env.pop("PQH_TEST_QUICK", None)
     per_build = []
     for backend, test in zip(backends, tests):
-        out = os.path.join(os.path.dirname(os.path.dirname(test)), "regression-values.txt")
+        out = os.path.join(os.path.dirname(os.path.dirname(test)), "regression-kats.txt")
         if subprocess.run([test, "--write", out], check=False, env=env).returncode != 0:
             print(f"{backend}: test_regression_kats failed", file=sys.stderr)
             return 1
         with open(out, encoding="utf-8") as f:
-            per_build.append((backend, read_entries(f.read())))
+            per_build.append((backend, entries_of_build(f.read())))
     try:
-        text = merge(per_build)
+        texts = merge(per_build)
     except ValueError as e:
         print(f"update_kats.py: {e}", file=sys.stderr)
         return 1
-    os.makedirs(os.path.dirname(VALUES), exist_ok=True)
-    with open(VALUES, "w", encoding="utf-8") as f:
-        f.write(text)
-    print(f"{VALUES}: {text.count(chr(10)) - HEADER.count(chr(10))} entries")
+    n = write_files(texts)
+    entries = sum(len(read_blocks(t)) for t in texts.values())
+    print(f"{KATS}: {n} files, {entries} entries")
     return 0
 
 

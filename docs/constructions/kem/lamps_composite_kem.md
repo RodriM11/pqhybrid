@@ -195,9 +195,10 @@ ciphertext with its private key must give the vector's shared secret, and a fres
 to its public key must decapsulate. `tests/hybrid/test_kem_algs.c` checks sizes, tampering, the
 ML-KEM key check and the rejection of a malformed ECPrivateKey.
 
-Every algorithm also has a regression known answer, from the deterministic test mode
-(`tests/hybrid/test_regression_kats.c`, docs/DESIGN.md, section 15.2), so that a change in its
-outputs is noticed.
+Every algorithm also has regression known answers (`tests/hybrid/test_regression_kats.c`,
+docs/DESIGN.md, section 15.2): its outputs from the deterministic test mode, committed in
+`tests/kat_regression/kem/lamps_composite_kem.rsp`. The test checks that the committed ciphertext decapsulates to the committed shared secret,
+and that the committed seed gives the same outputs again.
 
 ## Algorithms
 

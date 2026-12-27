@@ -1,33 +1,46 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
-/* Regression known answers (docs/DESIGN.md, sections 10.3 and 15.2): every enabled algorithm,
- * and every raw-secret KEM algorithm with every key combiner, run in deterministic mode
- * (tests/common/test_rng.h), each from its own seed:
+/* Regression known answers (docs/DESIGN.md, sections 10.3 and 15.2).
  *
- *   - KEM: key generation, encapsulation, decapsulation (which must give the encapsulated
- *     secret); the value is SHA-256(pk || sk || ct || ss);
- *   - signature: key generation, signing a fixed message under a 16-byte context (none if the
- *     algorithm takes no context), verification; the value is SHA-256(pk || sk || signature).
+ * The committed files, tests/kat_regression/kem/<construction>.rsp and sig/<construction>.rsp
+ * (the directory is the first argument), hold the outputs themselves, one block per entry:
  *
- * The seed of an entry is SHA-384("pqhybrid regression:" || algorithm || ":" || combiner), with
- * "-" for no combiner, as the DRBG's 48-byte entropy input. Every entry runs twice and must give
- * the same value: the deterministic mode leaves no other random source.
+ *   - KEM algorithm: alg, seed, pk, sk, ct, ss;
+ *   - raw-secret KEM algorithm with a key combiner: alg, combiner, ss; its pk, sk and ct are
+ *     those of the algorithm's block, since the combiner changes only the shared secret;
+ *   - signature algorithm: alg, seed, msg, ctx, pk, sk, sig. msg is a fixed message and ctx a
+ *     16-byte context, empty if the algorithm takes no context.
  *
- * The values are compared with the committed file given as the first argument
- * (tests/kat_regression/values.txt). They depend only on the algorithms and the DRBG's stream,
- * not on which backend implements a component or its version, so one file serves every build;
- * each build compares the entries it enables, and an enabled entry missing from the file fails.
- * With "--write <file>" the test writes this build's entries instead (scripts/update_kats.py,
- * which merges the builds of every PQ backend).
+ * For every enabled entry the test checks two things:
  *
- * The first lines of the DRBG's NIST self-test (the seed of the first entry of every NIST PQC
+ *   1. Compatibility, from the committed values alone: decapsulating the committed ct with the
+ *      committed sk gives the committed ss; the committed signature verifies under the committed
+ *      pk, and with one bit flipped it does not. This uses no randomness, so it holds whatever
+ *      the order in which an implementation draws random bytes.
+ *   2. Regression: in deterministic mode (tests/common/test_rng.h), from the committed seed, key
+ *      generation, encapsulation and signing give the committed bytes. A difference is reported
+ *      by object and first differing byte.
+ *
+ * An enabled entry missing from the files fails. The values depend only on the algorithms and
+ * the DRBG's stream, not on which backend implements a component, so one set of files serves
+ * every build.
+ *
+ * With "--write <file>" the test computes this build's entries instead, each twice (they must
+ * agree: deterministic mode leaves no other random source), and writes them to one file, each
+ * block preceded by its file ("file = kem/<construction>.rsp"); scripts/update_kats.py merges
+ * the builds of every PQ backend and writes the committed files. The seed of an algorithm is
+ * SHA-384("pqhybrid regression:" || algorithm), used as the DRBG's 48-byte entropy input; a
+ * combined entry uses its algorithm's seed.
+ *
+ * The first bytes of the DRBG's NIST self-test (the seed of the first entry of every NIST PQC
  * .rsp file) and the routing of each random source are checked first, and after
  * pqh_test_rng_end() that no source is left on the DRBG's stream.
  *
- * With PQH_TEST_QUICK set (Valgrind), only the first algorithm of each construction, and of the
- * combiners the first raw-secret algorithm, run; nothing is compared. */
+ * With PQH_TEST_QUICK set (Valgrind), only the first algorithm of each construction, and the
+ * combiners of the first raw-secret algorithm, are checked. */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <openssl/evp.h>
@@ -44,8 +57,9 @@
 #include <oqs/oqs.h>
 #endif
 
-#define MAX_ENTRIES  512
-#define NAME_MAX_LEN 96
+#define MAX_FILES    64
+#define MAX_BLOCKS   256
+#define PATH_MAX_LEN 512
 #define PK_MAX                                                                                     \
     (PQH_SIG_MAX_LENGTH_PUBLIC_KEY > PQH_KEM_MAX_LENGTH_PUBLIC_KEY                                 \
          ? PQH_SIG_MAX_LENGTH_PUBLIC_KEY                                                           \
@@ -54,142 +68,494 @@
     (PQH_SIG_MAX_LENGTH_SECRET_KEY > PQH_KEM_MAX_LENGTH_SECRET_KEY                                 \
          ? PQH_SIG_MAX_LENGTH_SECRET_KEY                                                           \
          : PQH_KEM_MAX_LENGTH_SECRET_KEY)
+#define CTX_LEN 16
 
-/* One known answer. */
+/* One block of a committed file: pointers into the file's text, NUL-terminated; NULL if absent. */
 typedef struct {
-    char name[NAME_MAX_LEN];     /* algorithm */
-    char combiner[NAME_MAX_LEN]; /* key combiner, or "-" */
-    char value[65];              /* SHA-256, hex */
-} ENTRY;
+    const char *alg, *combiner, *seed, *pk, *sk, *ct, *ss, *msg, *ctx, *sig;
+} BLOCK;
 
-static ENTRY committed[MAX_ENTRIES], computed[MAX_ENTRIES];
-static size_t n_committed = 0, n_computed = 0;
+/* A committed file, read once. */
+typedef struct {
+    char path[PATH_MAX_LEN]; /* relative to the directory, e.g. "kem/rfc9954.rsp" */
+    char *text;              /* its contents, NULL if it could not be read */
+    BLOCK blocks[MAX_BLOCKS];
+    size_t n_blocks;
+} KAT_FILE;
 
-static uint8_t pk[PK_MAX], sk[SK_MAX], ct[PQH_KEM_MAX_LENGTH_CIPHERTEXT],
-    sig[PQH_SIG_MAX_LENGTH_SIGNATURE], ss[PQH_KEM_MAX_LENGTH_SHARED_SECRET],
-    ss2[PQH_KEM_MAX_LENGTH_SHARED_SECRET];
+static const char *kat_dir = NULL;
+static KAT_FILE *files[MAX_FILES];
+static size_t n_files = 0;
+static FILE *out = NULL; /* --write */
+static size_t n_checked = 0, n_written = 0;
+
 static const uint8_t msg[] = "pqhybrid regression message";
+static const uint8_t ctx16[CTX_LEN] = {0x70, 0x71, 0x68, 0x79, 0x62, 0x72, 0x69, 0x64,
+                                       0x2d, 0x63, 0x6f, 0x6e, 0x74, 0x65, 0x78, 0x74};
+
+/* outputs computed here, and the committed values decoded */
+static uint8_t pk[PK_MAX], sk[SK_MAX], ct[PQH_KEM_MAX_LENGTH_CIPHERTEXT],
+    ss[PQH_KEM_MAX_LENGTH_SHARED_SECRET], ss2[PQH_KEM_MAX_LENGTH_SHARED_SECRET],
+    sig[PQH_SIG_MAX_LENGTH_SIGNATURE];
+static uint8_t c_pk[PK_MAX], c_sk[SK_MAX], c_ct[PQH_KEM_MAX_LENGTH_CIPHERTEXT],
+    c_ss[PQH_KEM_MAX_LENGTH_SHARED_SECRET], c_sig[PQH_SIG_MAX_LENGTH_SIGNATURE], c_seed[48],
+    c_msg[sizeof(msg)], c_ctx[CTX_LEN];
 
 /**
- * The seed of an entry (file comment).
+ * The seed of an algorithm (file comment).
  *
  * @param name algorithm
- * @param combiner key combiner, or "-"
  * @param[out] seed 48 bytes
  */
-static void entry_seed(const char *name, const char *combiner, uint8_t seed[48]) {
-    char text[2 * NAME_MAX_LEN + 32];
+static void alg_seed(const char *name, uint8_t seed[48]) {
+    char text[160];
     unsigned int len = 0;
-    int n = snprintf(text, sizeof(text), "pqhybrid regression:%s:%s", name, combiner);
+    int n = snprintf(text, sizeof(text), "pqhybrid regression:%s", name);
 
     CHECK(n > 0 && (size_t)n < sizeof(text));
     CHECK(EVP_Digest(text, (size_t)n, seed, &len, EVP_sha384(), NULL) == 1 && len == 48);
 }
 
 /**
- * SHA-256 of up to four buffers, in hex.
+ * Parses a file's text into blocks, in place: each "key = value" line's value is NUL-terminated
+ * where it stands; an empty line ends a block; lines starting with "#" are comments.
  *
- * @param parts the buffers
- * @param lens their lengths
- * @param n number of buffers
- * @param[out] hex 65 bytes, NUL-terminated
+ * @param[in,out] f the file, with its text read
+ * @return 1 if parsed, 0 for a malformed line, an unknown key or too many blocks (reported).
  */
-static void sha256_hex(const uint8_t *const *parts, const size_t *lens, size_t n, char hex[65]) {
-    uint8_t md[32];
-    unsigned int len = 0;
-    EVP_MD_CTX *ctx = EVP_MD_CTX_new();
-    int ok = ctx != NULL && EVP_DigestInit_ex(ctx, EVP_sha256(), NULL) == 1;
+static int parse_blocks(KAT_FILE *f) {
+    BLOCK *b = NULL;
+    char *line = f->text;
 
-    for (size_t i = 0; ok && i < n; i++) {
-        ok = EVP_DigestUpdate(ctx, parts[i], lens[i]) == 1;
+    while (line != NULL && *line != '\0') {
+        char *end = strchr(line, '\n'), *eq;
+
+        if (end != NULL) {
+            *end = '\0';
+        }
+        if (end != NULL && end > line && end[-1] == '\r') {
+            end[-1] = '\0';
+        }
+        if (line[0] == '\0') {
+            b = NULL;
+        } else if (line[0] != '#') {
+            const char **field = NULL;
+
+            eq = strstr(line, " = ");
+            if (eq == NULL) {
+                eq = strstr(line, " =");
+                if (eq == NULL || eq[2] != '\0') {
+                    fprintf(stderr, "%s: malformed line: %.60s\n", f->path, line);
+                    return 0;
+                }
+            }
+            *eq = '\0';
+            if (b == NULL) {
+                if (f->n_blocks >= MAX_BLOCKS) {
+                    fprintf(stderr, "%s: more than %d blocks\n", f->path, MAX_BLOCKS);
+                    return 0;
+                }
+                b = &f->blocks[f->n_blocks++];
+                memset(b, 0, sizeof(*b));
+            }
+            field = strcmp(line, "alg") == 0        ? &b->alg
+                    : strcmp(line, "combiner") == 0 ? &b->combiner
+                    : strcmp(line, "seed") == 0     ? &b->seed
+                    : strcmp(line, "pk") == 0       ? &b->pk
+                    : strcmp(line, "sk") == 0       ? &b->sk
+                    : strcmp(line, "ct") == 0       ? &b->ct
+                    : strcmp(line, "ss") == 0       ? &b->ss
+                    : strcmp(line, "msg") == 0      ? &b->msg
+                    : strcmp(line, "ctx") == 0      ? &b->ctx
+                    : strcmp(line, "sig") == 0      ? &b->sig
+                                                    : NULL;
+            if (field == NULL || *field != NULL) {
+                fprintf(stderr, "%s: %s key: %s\n", f->path, field == NULL ? "unknown" : "repeated",
+                        line);
+                return 0;
+            }
+            *field = eq[1] == '\0' ? eq + 1 : eq + 3;
+        }
+        line = end != NULL ? end + 1 : NULL;
     }
-    ok = ok && EVP_DigestFinal_ex(ctx, md, &len) == 1 && len == 32;
-    EVP_MD_CTX_free(ctx);
-    CHECK(ok);
-    for (size_t i = 0; i < 32; i++) {
-        snprintf(hex + 2 * i, 3, "%02x", md[i]);
+    for (size_t i = 0; i < f->n_blocks; i++) {
+        if (f->blocks[i].alg == NULL) {
+            fprintf(stderr, "%s: a block without alg\n", f->path);
+            return 0;
+        }
     }
+    return 1;
 }
 
 /**
- * Runs a KEM object once from a seed.
+ * The committed file of a construction, read and parsed on first use.
+ *
+ * @param kind "kem" or "sig"
+ * @param construction the construction
+ * @return The file; its text is NULL if it could not be read or parsed (reported once).
+ */
+static KAT_FILE *kat_file(const char *kind, const char *construction) {
+    char rel[PATH_MAX_LEN], full[2 * PATH_MAX_LEN];
+    KAT_FILE *f;
+    FILE *fp;
+    long size;
+
+    snprintf(rel, sizeof(rel), "%s/%s.rsp", kind, construction);
+    for (size_t i = 0; i < n_files; i++) {
+        if (strcmp(files[i]->path, rel) == 0) {
+            return files[i];
+        }
+    }
+    CHECK(n_files < MAX_FILES);
+    f = calloc(1, sizeof(*f));
+    CHECK(f != NULL);
+    if (f == NULL || n_files >= MAX_FILES) {
+        free(f);
+        exit(1);
+    }
+    files[n_files++] = f;
+    snprintf(f->path, sizeof(f->path), "%s", rel);
+    snprintf(full, sizeof(full), "%s/%s", kat_dir, rel);
+    fp = fopen(full, "rb");
+    if (fp == NULL) {
+        fprintf(stderr, "%s: cannot open (run scripts/update_kats.py)\n", full);
+        return f;
+    }
+    if (fseek(fp, 0, SEEK_END) == 0 && (size = ftell(fp)) >= 0 && fseek(fp, 0, SEEK_SET) == 0 &&
+        (f->text = malloc((size_t)size + 1)) != NULL &&
+        fread(f->text, 1, (size_t)size, fp) == (size_t)size) {
+        f->text[size] = '\0';
+        if (!parse_blocks(f)) {
+            free(f->text);
+            f->text = NULL;
+        }
+    } else {
+        fprintf(stderr, "%s: cannot read\n", full);
+        free(f->text);
+        f->text = NULL;
+    }
+    fclose(fp);
+    return f;
+}
+
+/**
+ * The committed block of an entry.
+ *
+ * @param f the construction's file
+ * @param name algorithm
+ * @param combiner key combiner, or NULL for the algorithm's own block
+ * @return The block, or NULL if the file has none.
+ */
+static const BLOCK *find_block(const KAT_FILE *f, const char *name, const char *combiner) {
+    for (size_t i = 0; f->text != NULL && i < f->n_blocks; i++) {
+        const BLOCK *b = &f->blocks[i];
+        if (strcmp(b->alg, name) == 0 &&
+            (combiner == NULL ? b->combiner == NULL
+                              : b->combiner != NULL && strcmp(b->combiner, combiner) == 0)) {
+            return b;
+        }
+    }
+    return NULL;
+}
+
+/**
+ * Decodes a committed value of a known length.
+ *
+ * @param entry the entry, for the report
+ * @param key the value's key, for the report
+ * @param hex the value, or NULL if the block lacks it
+ * @param[out] dst decoded bytes
+ * @param max capacity of dst
+ * @param want the length it must have, or (size_t)-1 for any length up to max
+ * @param[out] got the decoded length, or NULL
+ * @return 1 if present, valid hexadecimal and of the length required; 0 otherwise (reported).
+ */
+static int decode(const char *entry, const char *key, const char *hex, uint8_t *dst, size_t max,
+                  size_t want, size_t *got) {
+    size_t n = hex == NULL ? (size_t)-1 : pqh_test_unhex(dst, max, hex);
+
+    if (hex == NULL || n == (size_t)-1 || (want != (size_t)-1 && n != want)) {
+        fprintf(stderr, "%s: committed %s %s\n", entry, key,
+                hex == NULL ? "missing" : "malformed or of the wrong length");
+        pqh_test_failures++;
+        return 0;
+    }
+    if (got != NULL) {
+        *got = n;
+    }
+    return 1;
+}
+
+/**
+ * Compares a computed output with the committed one; reports the first differing byte.
+ *
+ * @param entry the entry, for the report
+ * @param key the output's key
+ * @param a computed bytes
+ * @param a_len their length
+ * @param b committed bytes
+ * @param b_len their length
+ * @return 1 if equal, 0 otherwise.
+ */
+static int same(const char *entry, const char *key, const uint8_t *a, size_t a_len,
+                const uint8_t *b, size_t b_len) {
+    size_t i = 0;
+
+    if (a_len == b_len && memcmp(a, b, a_len) == 0) {
+        return 1;
+    }
+    if (a_len != b_len) {
+        fprintf(stderr, "%s: %s is %zu bytes, committed %zu\n", entry, key, a_len, b_len);
+    } else {
+        while (a[i] == b[i]) {
+            i++;
+        }
+        fprintf(stderr, "%s: %s differs from the committed value at byte %zu\n", entry, key, i);
+    }
+    pqh_test_failures++;
+    return 0;
+}
+
+/**
+ * Writes one value line in the --write output.
+ *
+ * @param key the value's key
+ * @param p the bytes
+ * @param len their length
+ */
+static void write_hex(const char *key, const uint8_t *p, size_t len) {
+    fprintf(out, "%s = ", key);
+    for (size_t i = 0; i < len; i++) {
+        fprintf(out, "%02x", p[i]);
+    }
+    fputc('\n', out);
+}
+
+/**
+ * Runs a KEM object from a seed: key generation, encapsulation, decapsulation.
  *
  * @param kem the object
  * @param seed 48 bytes
- * @param[out] hex the value, 65 bytes
  * @return 1 if every operation succeeded and decapsulation gave the encapsulated secret.
  */
-static int run_kem(const PQH_KEM *kem, const uint8_t seed[48], char hex[65]) {
-    const uint8_t *parts[4] = {pk, sk, ct, ss};
-    size_t lens[4] = {kem->length_public_key, kem->length_secret_key, kem->length_ciphertext,
-                      kem->length_shared_secret};
-    int ok;
-
+static int run_kem(const PQH_KEM *kem, const uint8_t seed[48]) {
     pqh_test_drbg_init(seed);
-    ok = PQH_KEM_keypair(kem, pk, sk) == PQH_SUCCESS &&
-         PQH_KEM_encaps(kem, ct, ss, pk) == PQH_SUCCESS &&
-         PQH_KEM_decaps(kem, ss2, ct, sk) == PQH_SUCCESS &&
-         memcmp(ss, ss2, kem->length_shared_secret) == 0;
-    sha256_hex(parts, lens, 4, hex);
-    return ok;
+    return PQH_KEM_keypair(kem, pk, sk) == PQH_SUCCESS &&
+           PQH_KEM_encaps(kem, ct, ss, pk) == PQH_SUCCESS &&
+           PQH_KEM_decaps(kem, ss2, ct, sk) == PQH_SUCCESS &&
+           memcmp(ss, ss2, kem->length_shared_secret) == 0;
 }
 
 /**
- * Runs a signature object once from a seed.
+ * Runs a signature object from a seed: key generation, signing, verification.
  *
  * @param s the object
  * @param seed 48 bytes
- * @param[out] hex the value, 65 bytes
+ * @param ctx_len context length: CTX_LEN or 0
+ * @param[out] sig_len the signature's length
  * @return 1 if key generation and signing succeeded and the signature verified.
  */
-static int run_sig(const PQH_SIG *s, const uint8_t seed[48], char hex[65]) {
-    static const uint8_t ctx[16] = {0x70, 0x71, 0x68, 0x79, 0x62, 0x72, 0x69, 0x64,
-                                    0x2d, 0x63, 0x6f, 0x6e, 0x74, 0x65, 0x78, 0x74};
-    size_t ctx_len = s->length_ctx_str_max >= sizeof(ctx) ? sizeof(ctx) : 0;
-    size_t sig_len = 0;
-    int ok;
-
+static int run_sig(const PQH_SIG *s, const uint8_t seed[48], size_t ctx_len, size_t *sig_len) {
     pqh_test_drbg_init(seed);
-    ok = PQH_SIG_keypair(s, pk, sk) == PQH_SUCCESS &&
-         PQH_SIG_sign(s, sig, &sig_len, msg, sizeof(msg) - 1, ctx, ctx_len, sk) == PQH_SUCCESS &&
-         PQH_SIG_verify(s, msg, sizeof(msg) - 1, sig, sig_len, ctx, ctx_len, pk) == PQH_SUCCESS;
-    {
-        const uint8_t *parts[3] = {pk, sk, sig};
-        size_t lens[3] = {s->length_public_key, s->length_secret_key, sig_len};
-        sha256_hex(parts, lens, 3, hex);
-    }
-    return ok;
+    return PQH_SIG_keypair(s, pk, sk) == PQH_SUCCESS &&
+           PQH_SIG_sign(s, sig, sig_len, msg, sizeof(msg) - 1, ctx16, ctx_len, sk) == PQH_SUCCESS &&
+           PQH_SIG_verify(s, msg, sizeof(msg) - 1, sig, *sig_len, ctx16, ctx_len, pk) ==
+               PQH_SUCCESS;
 }
 
 /**
- * Records a computed entry, after running it twice and checking both runs agree.
+ * --write: computes a KEM entry twice and writes its block.
  *
+ * @param kem the object (with its combiner, if any)
  * @param name algorithm
- * @param combiner key combiner, or "-"
- * @param kem the KEM object, or NULL
- * @param s the signature object, or NULL
+ * @param combiner key combiner, or NULL
  */
-static void record(const char *name, const char *combiner, const PQH_KEM *kem, const PQH_SIG *s) {
+static void write_kem(const PQH_KEM *kem, const char *name, const char *combiner) {
+    static uint8_t
+        first[PK_MAX + SK_MAX + PQH_KEM_MAX_LENGTH_CIPHERTEXT + PQH_KEM_MAX_LENGTH_SHARED_SECRET];
+    const size_t lpk = kem->length_public_key, lsk = kem->length_secret_key,
+                 lct = kem->length_ciphertext, lss = kem->length_shared_secret;
     uint8_t seed[48];
-    char first[65], second[65];
-    int ok1, ok2;
+    int ok;
 
-    entry_seed(name, combiner, seed);
-    ok1 = kem != NULL ? run_kem(kem, seed, first) : run_sig(s, seed, first);
-    ok2 = kem != NULL ? run_kem(kem, seed, second) : run_sig(s, seed, second);
-    if (!ok1 || !ok2 || strcmp(first, second) != 0) {
-        fprintf(stderr, "%s %s: %s\n", name, combiner,
-                ok1 && ok2 ? "not deterministic" : "an operation failed");
+    alg_seed(name, seed);
+    ok = run_kem(kem, seed);
+    memcpy(first, pk, lpk);
+    memcpy(first + lpk, sk, lsk);
+    memcpy(first + lpk + lsk, ct, lct);
+    memcpy(first + lpk + lsk + lct, ss, lss);
+    ok = ok && run_kem(kem, seed);
+    if (!ok || memcmp(first, pk, lpk) != 0 || memcmp(first + lpk, sk, lsk) != 0 ||
+        memcmp(first + lpk + lsk, ct, lct) != 0 || memcmp(first + lpk + lsk + lct, ss, lss) != 0) {
+        fprintf(stderr, "%s %s: %s\n", name, combiner != NULL ? combiner : "",
+                ok ? "not deterministic" : "an operation failed");
         pqh_test_failures++;
         return;
     }
-    CHECK(n_computed < MAX_ENTRIES);
-    if (n_computed < MAX_ENTRIES) {
-        ENTRY *e = &computed[n_computed++];
-        snprintf(e->name, sizeof(e->name), "%s", name);
-        snprintf(e->combiner, sizeof(e->combiner), "%s", combiner);
-        memcpy(e->value, first, sizeof(e->value));
+    fprintf(out, "file = kem/%s.rsp\nalg = %s\n", kem->construction, name);
+    if (combiner != NULL) {
+        fprintf(out, "combiner = %s\n", combiner);
+    } else {
+        write_hex("seed", seed, sizeof(seed));
+        write_hex("pk", pk, lpk);
+        write_hex("sk", sk, lsk);
+        write_hex("ct", ct, lct);
     }
+    write_hex("ss", ss, lss);
+    fputc('\n', out);
+    n_written++;
+}
+
+/**
+ * --write: computes a signature entry twice and writes its block.
+ *
+ * @param s the object
+ * @param name algorithm
+ */
+static void write_sig(const PQH_SIG *s, const char *name) {
+    static uint8_t first[PK_MAX + SK_MAX + PQH_SIG_MAX_LENGTH_SIGNATURE];
+    const size_t lpk = s->length_public_key, lsk = s->length_secret_key;
+    const size_t ctx_len = s->length_ctx_str_max >= CTX_LEN ? CTX_LEN : 0;
+    size_t len1 = 0, len2 = 0;
+    uint8_t seed[48];
+    int ok;
+
+    alg_seed(name, seed);
+    ok = run_sig(s, seed, ctx_len, &len1);
+    memcpy(first, pk, lpk);
+    memcpy(first + lpk, sk, lsk);
+    memcpy(first + lpk + lsk, sig, len1);
+    ok = ok && run_sig(s, seed, ctx_len, &len2);
+    if (!ok || len1 != len2 || memcmp(first, pk, lpk) != 0 || memcmp(first + lpk, sk, lsk) != 0 ||
+        memcmp(first + lpk + lsk, sig, len1) != 0) {
+        fprintf(stderr, "%s: %s\n", name, ok ? "not deterministic" : "an operation failed");
+        pqh_test_failures++;
+        return;
+    }
+    fprintf(out, "file = sig/%s.rsp\nalg = %s\n", s->construction, name);
+    write_hex("seed", seed, sizeof(seed));
+    write_hex("msg", msg, sizeof(msg) - 1);
+    write_hex("ctx", ctx16, ctx_len);
+    write_hex("pk", pk, lpk);
+    write_hex("sk", sk, lsk);
+    write_hex("sig", sig, len1);
+    fputc('\n', out);
+    n_written++;
+}
+
+/**
+ * Checks a KEM entry against its committed values: compatibility, then regression (file
+ * comment).
+ *
+ * @param kem the object (with its combiner, if any)
+ * @param name algorithm
+ * @param combiner key combiner, or NULL
+ */
+static void check_kem(const PQH_KEM *kem, const char *name, const char *combiner) {
+    const size_t lpk = kem->length_public_key, lsk = kem->length_secret_key,
+                 lct = kem->length_ciphertext, lss = kem->length_shared_secret;
+    const KAT_FILE *f = kat_file("kem", kem->construction);
+    const BLOCK *base = find_block(f, name, NULL);
+    const BLOCK *b = combiner == NULL ? base : find_block(f, name, combiner);
+    char entry[256];
+
+    snprintf(entry, sizeof(entry), "%s%s%s", name, combiner != NULL ? " with " : "",
+             combiner != NULL ? combiner : "");
+    if (base == NULL || b == NULL) {
+        fprintf(stderr, "%s: no committed entry in %s (run scripts/update_kats.py)\n", entry,
+                f->path);
+        pqh_test_failures++;
+        return;
+    }
+    if (!decode(name, "seed", base->seed, c_seed, sizeof(c_seed), sizeof(c_seed), NULL) ||
+        !decode(name, "pk", base->pk, c_pk, sizeof(c_pk), lpk, NULL) ||
+        !decode(name, "sk", base->sk, c_sk, sizeof(c_sk), lsk, NULL) ||
+        !decode(name, "ct", base->ct, c_ct, sizeof(c_ct), lct, NULL) ||
+        !decode(entry, "ss", b->ss, c_ss, sizeof(c_ss), lss, NULL)) {
+        return;
+    }
+    n_checked++;
+
+    /* 1. compatibility: the committed ciphertext decapsulates to the committed secret */
+    if (PQH_KEM_decaps(kem, ss2, c_ct, c_sk) != PQH_SUCCESS) {
+        fprintf(stderr, "%s: decapsulating the committed ct fails\n", entry);
+        pqh_test_failures++;
+    } else if (memcmp(ss2, c_ss, lss) != 0) {
+        fprintf(stderr, "%s: the committed ct decapsulates to another ss\n", entry);
+        pqh_test_failures++;
+    }
+
+    /* 2. regression: the committed seed gives the committed outputs */
+    if (!run_kem(kem, c_seed)) {
+        fprintf(stderr, "%s: an operation failed from the committed seed\n", entry);
+        pqh_test_failures++;
+        return;
+    }
+    (void)(same(entry, "pk", pk, lpk, c_pk, lpk) && same(entry, "sk", sk, lsk, c_sk, lsk) &&
+           same(entry, "ct", ct, lct, c_ct, lct) && same(entry, "ss", ss, lss, c_ss, lss));
+}
+
+/**
+ * Checks a signature entry against its committed values: compatibility, then regression (file
+ * comment).
+ *
+ * @param s the object
+ * @param name algorithm
+ */
+static void check_sig(const PQH_SIG *s, const char *name) {
+    const size_t lpk = s->length_public_key, lsk = s->length_secret_key;
+    const KAT_FILE *f = kat_file("sig", s->construction);
+    const BLOCK *b = find_block(f, name, NULL);
+    size_t msg_len = 0, ctx_len = 0, c_sig_len = 0, sig_len = 0;
+
+    if (b == NULL) {
+        fprintf(stderr, "%s: no committed entry in %s (run scripts/update_kats.py)\n", name,
+                f->path);
+        pqh_test_failures++;
+        return;
+    }
+    if (!decode(name, "seed", b->seed, c_seed, sizeof(c_seed), sizeof(c_seed), NULL) ||
+        !decode(name, "msg", b->msg, c_msg, sizeof(c_msg), (size_t)-1, &msg_len) ||
+        !decode(name, "ctx", b->ctx, c_ctx, sizeof(c_ctx), (size_t)-1, &ctx_len) ||
+        !decode(name, "pk", b->pk, c_pk, sizeof(c_pk), lpk, NULL) ||
+        !decode(name, "sk", b->sk, c_sk, sizeof(c_sk), lsk, NULL) ||
+        !decode(name, "sig", b->sig, c_sig, sizeof(c_sig), (size_t)-1, &c_sig_len)) {
+        return;
+    }
+    if (ctx_len != (s->length_ctx_str_max >= CTX_LEN ? CTX_LEN : 0) || c_sig_len == 0 ||
+        c_sig_len > s->length_signature) {
+        fprintf(stderr, "%s: committed ctx or sig of the wrong length\n", name);
+        pqh_test_failures++;
+        return;
+    }
+    n_checked++;
+
+    /* 1. compatibility: the committed signature verifies, and not with one bit flipped */
+    if (PQH_SIG_verify(s, c_msg, msg_len, c_sig, c_sig_len, c_ctx, ctx_len, c_pk) != PQH_SUCCESS) {
+        fprintf(stderr, "%s: the committed signature does not verify\n", name);
+        pqh_test_failures++;
+    }
+    c_sig[c_sig_len - 1] ^= 0x01;
+    if (PQH_SIG_verify(s, c_msg, msg_len, c_sig, c_sig_len, c_ctx, ctx_len, c_pk) == PQH_SUCCESS) {
+        fprintf(stderr, "%s: the committed signature verifies with its last bit flipped\n", name);
+        pqh_test_failures++;
+    }
+    c_sig[c_sig_len - 1] ^= 0x01;
+
+    /* 2. regression: the committed seed gives the committed outputs */
+    if (msg_len != sizeof(msg) - 1 || memcmp(c_msg, msg, msg_len) != 0 ||
+        memcmp(c_ctx, ctx16, ctx_len) != 0) {
+        fprintf(stderr, "%s: committed msg or ctx differs from the test's\n", name);
+        pqh_test_failures++;
+        return;
+    }
+    if (!run_sig(s, c_seed, ctx_len, &sig_len)) {
+        fprintf(stderr, "%s: an operation failed from the committed seed\n", name);
+        pqh_test_failures++;
+        return;
+    }
+    (void)(same(name, "pk", pk, lpk, c_pk, lpk) && same(name, "sk", sk, lsk, c_sk, lsk) &&
+           same(name, "sig", sig, sig_len, c_sig, c_sig_len));
 }
 
 /**
@@ -217,9 +583,9 @@ static int quick_skip(const char *construction) {
 }
 
 /**
- * Computes every entry of this build.
+ * Checks, or with --write computes, every entry of this build.
  */
-static void compute_all(void) {
+static void run_all(void) {
     for (size_t i = 0; i < PQH_KEM_alg_count(); i++) {
         const char *name = PQH_KEM_alg_identifier(i);
         PQH_KEM *kem = PQH_KEM_new(name);
@@ -229,7 +595,7 @@ static void compute_all(void) {
             continue;
         }
         if (!quick_skip(kem->construction)) {
-            record(name, "-", kem, NULL);
+            out != NULL ? write_kem(kem, name, NULL) : check_kem(kem, name, NULL);
         }
         for (size_t j = 0; kem->raw_shared_secret && j < PQH_KEM_combiner_count(); j++) {
             const char *combiner = PQH_KEM_combiner_identifier(j);
@@ -237,7 +603,8 @@ static void compute_all(void) {
 
             CHECK(combined != NULL);
             if (combined != NULL && !quick_skip(combiner)) {
-                record(name, combiner, combined, NULL);
+                out != NULL ? write_kem(combined, name, combiner)
+                            : check_kem(combined, name, combiner);
             }
             PQH_KEM_free(combined);
         }
@@ -249,110 +616,10 @@ static void compute_all(void) {
 
         CHECK(s != NULL);
         if (s != NULL && !quick_skip(s->construction)) {
-            record(name, "-", NULL, s);
+            out != NULL ? write_sig(s, name) : check_sig(s, name);
         }
         PQH_SIG_free(s);
     }
-}
-
-/**
- * Reads a values file: "algorithm combiner value" lines; lines starting with "#" are comments.
- *
- * @param path the file
- * @return 1 if read, 0 if it cannot be opened or a line is malformed (reported).
- */
-static int read_values(const char *path) {
-    FILE *f = fopen(path, "r");
-    char line[512];
-
-    if (f == NULL) {
-        fprintf(stderr, "%s: cannot open\n", path);
-        return 0;
-    }
-    while (fgets(line, sizeof(line), f) != NULL) {
-        size_t len = strlen(line);
-
-        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) {
-            line[--len] = '\0';
-        }
-        if (len == 0 || line[0] == '#') {
-            continue;
-        }
-        if (n_committed >= MAX_ENTRIES) {
-            fprintf(stderr, "%s: more than %d entries\n", path, MAX_ENTRIES);
-            fclose(f);
-            return 0;
-        }
-        {
-            ENTRY *e = &committed[n_committed];
-            if (sscanf(line, "%95s %95s %64s", e->name, e->combiner, e->value) != 3 ||
-                strlen(e->value) != 64) {
-                fprintf(stderr, "%s: malformed line: %s\n", path, line);
-                fclose(f);
-                return 0;
-            }
-            n_committed++;
-        }
-    }
-    fclose(f);
-    return 1;
-}
-
-/**
- * Writes the values file of this build.
- *
- * @param path the file
- * @return 1 if written, 0 otherwise (reported).
- */
-static int write_values(const char *path) {
-    FILE *f = fopen(path, "w");
-
-    if (f == NULL) {
-        fprintf(stderr, "%s: cannot write\n", path);
-        return 0;
-    }
-    fprintf(f, "# Regression known answers of one build (docs/DESIGN.md, section 15.2): per entry\n"
-               "# the algorithm, the key combiner (\"-\" for none) and SHA-256 of the outputs.\n");
-    for (size_t i = 0; i < n_computed; i++) {
-        fprintf(f, "%s %s %s\n", computed[i].name, computed[i].combiner, computed[i].value);
-    }
-    if (fclose(f) != 0) {
-        fprintf(stderr, "%s: write failed\n", path);
-        return 0;
-    }
-    printf("%s: %zu entries\n", path, n_computed);
-    return 1;
-}
-
-/**
- * Compares the computed entries with the committed ones.
- */
-static void compare(void) {
-    size_t matched = 0;
-
-    for (size_t i = 0; i < n_computed; i++) {
-        const ENTRY *c = &computed[i];
-        const ENTRY *found = NULL;
-
-        for (size_t j = 0; j < n_committed && found == NULL; j++) {
-            if (strcmp(committed[j].name, c->name) == 0 &&
-                strcmp(committed[j].combiner, c->combiner) == 0) {
-                found = &committed[j];
-            }
-        }
-        if (found == NULL) {
-            fprintf(stderr, "%s %s: no committed value (run scripts/update_kats.py)\n", c->name,
-                    c->combiner);
-            pqh_test_failures++;
-        } else if (strcmp(found->value, c->value) != 0) {
-            fprintf(stderr, "%s %s: %s, committed %s\n", c->name, c->combiner, c->value,
-                    found->value);
-            pqh_test_failures++;
-        } else {
-            matched++;
-        }
-    }
-    printf("%zu of %zu entries match the committed values\n", matched, n_computed);
 }
 
 /**
@@ -423,37 +690,47 @@ static void check_lifted(void) {
 
 int main(int argc, char **argv) {
     static const uint8_t zero_seed[48] = {0};
-    const char *write_path = NULL, *read_path = NULL;
+    const char *write_path = NULL;
 
     if (argc == 3 && strcmp(argv[1], "--write") == 0) {
         write_path = argv[2];
     } else if (argc == 2) {
-        read_path = argv[1];
+        kat_dir = argv[1];
     } else {
-        fprintf(stderr, "usage: %s <values file> | --write <values file>\n", argv[0]);
+        fprintf(stderr, "usage: %s <directory of committed files> | --write <file>\n", argv[0]);
         return 2;
+    }
+    if (write_path != NULL) {
+        if (pqh_test_quick()) {
+            fprintf(stderr, "%s: not written in quick mode\n", write_path);
+            return 1;
+        }
+        out = fopen(write_path, "w");
+        if (out == NULL) {
+            fprintf(stderr, "%s: cannot write\n", write_path);
+            return 1;
+        }
     }
     if (pqh_test_rng_begin(zero_seed) != PQH_SUCCESS) {
         fprintf(stderr, "deterministic mode could not start\n");
         return 1;
     }
     check_rng();
-    compute_all();
+    run_all();
     pqh_test_rng_end();
     check_lifted();
-    printf("%zu entries, each deterministic\n", n_computed);
-    if (write_path != NULL) {
-        if (pqh_test_quick() || !write_values(write_path)) {
-            fprintf(stderr, "%s: not written%s\n", write_path,
-                    pqh_test_quick() ? " in quick mode" : "");
+    if (out != NULL) {
+        if (fclose(out) != 0) {
+            fprintf(stderr, "%s: write failed\n", write_path);
             pqh_test_failures++;
         }
-    } else if (!pqh_test_quick()) {
-        if (read_values(read_path)) {
-            compare();
-        } else {
-            pqh_test_failures++;
-        }
+        printf("%s: %zu entries\n", write_path, n_written);
+    } else {
+        printf("%zu entries checked against the committed values\n", n_checked);
+    }
+    for (size_t i = 0; i < n_files; i++) {
+        free(files[i]->text);
+        free(files[i]);
     }
     return TEST_RESULT();
 }

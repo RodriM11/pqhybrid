@@ -99,9 +99,10 @@ The draft publishes no test vectors. `tests/hybrid/test_kem_algs.c` checks sizes
 against the draft's tables, per-component tampering, and rejection of an invalid ML-KEM key.
 Components are tested with ACVP (ML-KEM), and with RFC 7748 and Wycheproof (X448).
 
-Every algorithm also has a regression known answer, from the deterministic test mode
-(`tests/hybrid/test_regression_kats.c`, docs/DESIGN.md, section 15.2), so that a change in its
-outputs is noticed.
+Every algorithm also has regression known answers (`tests/hybrid/test_regression_kats.c`,
+docs/DESIGN.md, section 15.2): its outputs from the deterministic test mode, committed in
+`tests/kat_regression/kem/tls_mlkem_x448_04.rsp`. The test checks that the committed ciphertext decapsulates to the committed shared secret,
+and that the committed seed gives the same outputs again.
 
 ## Algorithms
 
