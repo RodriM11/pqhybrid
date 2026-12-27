@@ -155,8 +155,8 @@ ciphertext layouts.
   component's ciphertext changes the key; the default and a caller's domain separator;
 - the refusals of Input validation.
 
-Every raw-secret algorithm with every combiner also has a regression known answer
-(`tests/hybrid/test_regression_kats.c`, docs/DESIGN.md, section 15.2): the combined shared secret,
-committed in its construction's file in `tests/kat_regression/kem/` next to the algorithm's
-keys and ciphertext. The test checks that the committed ciphertext decapsulates to it, and
-that the algorithm's committed seed gives it again.
+Every raw-secret algorithm with every combiner also has a known answer (docs/DESIGN.md, section
+15.2): the combined shared secret, in the algorithm's file built by pqhybrid
+(`tests/vectors/kem/<construction>/<name>-pqhybrid.rsp`). `tests/hybrid/test_kem_vectors.c`
+replays the file's first record's key generation and encapsulation with the combiner, checks
+that it gives that record's keys and ciphertext and this shared secret, and decapsulates.

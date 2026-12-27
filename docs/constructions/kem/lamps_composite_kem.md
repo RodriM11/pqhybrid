@@ -183,8 +183,8 @@ decapsulation expands the ML-KEM seed and recomputes the traditional public key.
     nothing about tradSK or the ML-KEM key, and ML-KEM's implicit rejection does not change.
   - ECDH components are not affected: an invalid point never reaches the computation, because
     point validation rejects it (see Input validation).
-- There is no derandomised encapsulation, so the vectors' ciphertexts cannot be reproduced, only
-  decapsulated.
+- The draft's vectors give no randomness, so their keys and ciphertexts cannot be reproduced,
+  only decapsulated; pqhybrid's own known answers cover key generation and encapsulation.
 
 ## Testing
 
@@ -195,10 +195,13 @@ ciphertext with its private key must give the vector's shared secret, and a fres
 to its public key must decapsulate. `tests/hybrid/test_kem_algs.c` checks sizes, tampering, the
 ML-KEM key check and the rejection of a malformed ECPrivateKey.
 
-Every algorithm also has regression known answers (`tests/hybrid/test_regression_kats.c`,
-docs/DESIGN.md, section 15.2): its outputs from the deterministic test mode, committed in
-`tests/kat_regression/kem/lamps_composite_kem.rsp`. The test checks that the committed ciphertext decapsulates to the committed shared secret,
-and that the committed seed gives the same outputs again.
+Every algorithm also has a known answer built by pqhybrid
+(`tests/vectors/kem/lamps_composite_kem/<name>-pqhybrid.rsp`, docs/DESIGN.md, section 15.2): the randomness
+of each operation and its outputs. `tests/hybrid/test_kem_vectors.c` replays key generation and encapsulation
+on that randomness in the deterministic test mode, compares every output, then
+decapsulates.
+The specification's published vectors, which give no randomness, are checked by
+decapsulation in the same runner.
 
 ## Algorithms
 

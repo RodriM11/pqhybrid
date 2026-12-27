@@ -149,10 +149,11 @@ part of the shared secret. It also checks that tampering with one component chan
 part, and that an invalid ML-KEM key is rejected. HQC has no ACVP vectors; its component tests
 are round trips and tampering.
 
-Every algorithm also has regression known answers (`tests/hybrid/test_regression_kats.c`,
-docs/DESIGN.md, section 15.2): its outputs from the deterministic test mode, committed in
-`tests/kat_regression/kem/tls_hqckem_03.rsp`. The test checks that the committed ciphertext decapsulates to the committed shared secret,
-and that the committed seed gives the same outputs again.
+Every algorithm also has a known answer built by pqhybrid
+(`tests/vectors/kem/tls_hqckem_03/<name>-pqhybrid.rsp`, docs/DESIGN.md, section 15.2): the randomness
+of each operation and its outputs. `tests/hybrid/test_kem_vectors.c` replays key generation and encapsulation
+on that randomness in the deterministic test mode, compares every output, then
+decapsulates.
 
 ## Algorithms
 

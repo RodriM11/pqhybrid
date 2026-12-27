@@ -7,7 +7,7 @@ Work deferred beyond v1, from docs/DESIGN.md, section 21.3. Items move to GitHub
 1. `reference` backend in portable C, removing the need for an external library for the classical and symmetric roles:
    - classical: X25519/X448, ECDH P-256/384/521, ECDSA, Ed25519/Ed448, RSA; constant-time, from verified or audited sources (e.g. fiat-crypto field arithmetic);
    - symmetric: SHA-2/SHA-3 imported from liboqs's portable code (MIT, attributed in `NOTICE`), HMAC/HKDF/KMAC on top.
-2. Bit-exact keygen/encaps/sign KATs against external vectors through the test DRBG, where randomness consumption can be matched.
+2. Done: bit-exact key generation, encapsulation and signing against known answers, by replaying their randomness through the test random source (§10.3, §15.2); X-Wing's published ones give it.
 3. Prepared-key API, if benchmarks justify it.
 4. DER/PEM encodings with OIDs.
 5. Algorithm definitions from an additional file outside the repository (`PQH_EXTRA_ALGORITHMS`, mandatory name prefix).
@@ -25,7 +25,7 @@ Work deferred beyond v1, from docs/DESIGN.md, section 21.3. Items move to GitHub
 17. HQC: once FIPS 207 is published, confirm the 32-byte seed as the canonical private-key format and re-evaluate `SEED_KEYGEN` for HQC components (requires a backend implementing seed key generation; liboqs 0.17.0 does not).
 18. cSHAKE128/256 in the symmetric layer, if a construction needs it: OpenSSL provides `CSHAKE-128`/`CSHAKE-256` from 4.0, so the OpenSSL implementation is compiled only against OpenSSL >= 4.0 (`OPENSSL_VERSION_NUMBER >= 0x40000000L`). This needs version-dependent symmetric primitives in the backend declarations, so that algorithms using cSHAKE are disabled (§11.2, step 3) when building against OpenSSL 3.x.
 19. ML-DSA (and SLH-DSA) seed key generation through liboqs, once its public API offers it (liboqs 0.17.0 exports only `OQS_SIG_ml_dsa_*_keypair`; mldsa-native's seeded `keypair_internal` is not part of the API). Until then, they have `SEED_KEYGEN` only with the OpenSSL PQ backend. When it lands: declare `SEED_KEYGEN` as depending on the installation in `liboqs.def`, detect the function in `cmake/backends/liboqs.cmake`, and set `keypair_from_seed` under the resulting macro (§7.3.2); the ACVP key-generation vectors then run against liboqs.
-20. Done: the deterministic test mode (§10.3) and the regression KATs built on it (§15.2).
+20. Done: the deterministic test mode (§10.3) and the known answers built on it (§15.2).
 21. HQC-KEM encapsulation key checks (draft-preussmattsson-tls-hqckem requires those FIPS 207 specifies, if any): once FIPS 207 is published, confirm which checks it specifies, that the HQC backend performs them in its encapsulation (DESIGN.md, §7.4), and add rejection tests.
 22. CFRG hybrid KEMs (draft-irtf-cfrg-hybrid-kems): the UK and CK frameworks, over a classical KEM rather than a group; the seed key format for HQC once item 17 gives HQC `SEED_KEYGEN`; and, once the CFRG or another document fixes instances and a RandomScalar for each group, those in place of pqhybrid's own (docs/constructions/kem/cfrg_hybrid_kems_12.md, Deviations).
 23. RFC 9954 combinations of NTRU-HPS and FrodoKEM: use registered code-point names if any of them gets one, and add vectors if any are published; NTRU-HPS and FrodoKEM through the OpenSSL backend if it ever provides them.

@@ -567,10 +567,11 @@ variable signature length, ML-DSA, ECDSA or another family), the first without F
 MQOM or SDitH, which are slow (docs/DESIGN.md, section 15.4). The components themselves are tested
 by their own vectors (docs/DESIGN.md, section 15.2).
 
-Every algorithm also has regression known answers (`tests/hybrid/test_regression_kats.c`,
-docs/DESIGN.md, section 15.2): its outputs from the deterministic test mode, committed in
-`tests/kat_regression/sig/composite_parallel_rfc9955.rsp`. The test checks that the committed signature verifies, and not with a bit flipped,
-and that the committed seed gives the same outputs again.
+Every algorithm also has a known answer built by pqhybrid
+(`tests/vectors/sig/composite_parallel_rfc9955/<name>-pqhybrid.rsp`, docs/DESIGN.md, section 15.2): the randomness
+of each operation and its outputs. `tests/hybrid/test_sig_vectors.c` replays key generation and signing
+on that randomness in the deterministic test mode, compares every output, then
+verifies.
 
 ## Algorithms
 
