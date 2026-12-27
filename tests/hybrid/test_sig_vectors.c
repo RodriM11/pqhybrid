@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
-/* Runs a hybrid signature vector file (.rsp, from scripts/vectors/hybrid_sig.py) against the
- * algorithm it names (docs/DESIGN.md, section 15.3). Signing is randomised, so for each vector:
+/* Runs a hybrid signature known-answer file (.rsp) against the algorithm it names, through the
+ * public API (docs/DESIGN.md, section 15.2). The file is the specification's (scripts/vectors/
+ * hybrid_sig.py, scripts/vectors/oqsprovider.c) or, where the specification publishes none,
+ * pqhybrid's (scripts/update_kats.py). Signing is randomised, so for each record (pk, sk, msg,
+ * ctx, sig):
  *
  *   - the sizes of pk and sk are the algorithm's, and the signature fits length_signature;
  *   - the signature verifies over msg with ctx, and fails with another context (for an
@@ -11,7 +14,13 @@
  *     public key of tradSK (decoded from its ECPrivateKey for ECDSA), through the component
  *     layer (tests/hybrid/test_oqsprovider.c does the same for the oqsprovider construction).
  *
- * Usage: test_sig_vectors <file.rsp>. An algorithm not in this build is skipped (exit 77). */
+ * Usage:
+ *   test_sig_vectors <file.rsp>     checks a file; an algorithm not in this build is skipped
+ *                                   (exit 77)
+ *   test_sig_vectors --write <out>  writes one record for every enabled algorithm, preceded by
+ *                                   its file ("file = sig/<construction>/<name>.rsp"), for
+ *                                   scripts/update_kats.py; each signature verifies before it is
+ *                                   written */
 
 #include <stdio.h>
 #include <string.h>
@@ -161,14 +170,106 @@ static void run(const PQH_SIG *s, const PQH_RSP *r) {
     }
 }
 
+/**
+ * Writes one hex line.
+ *
+ * @param f the file
+ * @param key the field name
+ * @param p the bytes
+ * @param len their length
+ */
+static void hex_line(FILE *f, const char *key, const uint8_t *p, size_t len) {
+    size_t i;
+
+    fprintf(f, "%s = ", key);
+    for (i = 0; i < len; i++) {
+        fprintf(f, "%02x", p[i]);
+    }
+    fputc('\n', f);
+}
+
+/**
+ * The file name of an algorithm's known answers: its name in lower case, '-' as '_'.
+ *
+ * @param[out] out the name, with ".rsp"
+ * @param cap its capacity
+ * @param name the algorithm
+ */
+static void file_name(char *out, size_t cap, const char *name) {
+    size_t i;
+
+    for (i = 0; name[i] != '\0' && i + 5 < cap; i++) {
+        char c = name[i];
+        out[i] = c == '-' ? '_' : (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
+    }
+    snprintf(out + i, cap - i, ".rsp");
+}
+
+/**
+ * Writes one record for every enabled algorithm: a key pair and a signature of a fixed message,
+ * with a 16-byte context if the algorithm takes contexts, with the library's normal randomness.
+ * A record is written only if its signature verifies.
+ *
+ * @param path the output file
+ * @return 0 if every enabled algorithm was written, 1 otherwise.
+ */
+static int write_all(const char *path) {
+    static const uint8_t kat_msg[] = "pqhybrid known-answer message";
+    static const uint8_t kat_ctx[16] = "pqhybrid context";
+    FILE *f = fopen(path, "w");
+    char file[160];
+    size_t i, sig_len, ctx_len;
+    int failed = 0;
+
+    if (f == NULL) {
+        fprintf(stderr, "%s: cannot write\n", path);
+        return 1;
+    }
+    CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
+    for (i = 0; i < PQH_SIG_alg_count(); i++) {
+        const char *name = PQH_SIG_alg_identifier(i);
+        PQH_SIG *s;
+
+        if (!PQH_SIG_alg_is_enabled(name) || (s = PQH_SIG_new(name)) == NULL) {
+            continue;
+        }
+        ctx_len = s->length_ctx_str_max >= sizeof(kat_ctx) ? sizeof(kat_ctx) : 0;
+        sig_len = 0;
+        if (PQH_SIG_keypair(s, pk, sk) != PQH_SUCCESS ||
+            PQH_SIG_sign(s, sig, &sig_len, kat_msg, sizeof(kat_msg) - 1, kat_ctx, ctx_len, sk) !=
+                PQH_SUCCESS ||
+            PQH_SIG_verify(s, kat_msg, sizeof(kat_msg) - 1, sig, sig_len, kat_ctx, ctx_len, pk) !=
+                PQH_SUCCESS) {
+            fprintf(stderr, "%s: the generated signature does not verify\n", name);
+            failed = 1;
+        } else {
+            file_name(file, sizeof(file), name);
+            fprintf(f, "file = sig/%s/%s\nalgorithm = %s\ntcId = pqhybrid-0\n", s->construction,
+                    file, name);
+            hex_line(f, "pk", pk, s->length_public_key);
+            hex_line(f, "sk", sk, s->length_secret_key);
+            hex_line(f, "msg", kat_msg, sizeof(kat_msg) - 1);
+            hex_line(f, "ctx", kat_ctx, ctx_len);
+            hex_line(f, "sig", sig, sig_len);
+            fputc('\n', f);
+        }
+        PQH_SIG_free(s);
+    }
+    PQH_destroy();
+    return fclose(f) == 0 && !failed ? 0 : 1;
+}
+
 int main(int argc, char **argv) {
     PQH_RSP r;
     const char *name;
     PQH_SIG *s;
     int n, cases = 0;
 
+    if (argc == 3 && strcmp(argv[1], "--write") == 0) {
+        return write_all(argv[2]);
+    }
     if (argc != 2 || !pqh_rsp_open(&r, argv[1])) {
-        fprintf(stderr, "usage: test_sig_vectors <file.rsp> (cannot read it)\n");
+        fprintf(stderr, "usage: test_sig_vectors <file.rsp> | --write <out>\n");
         return 2;
     }
     if (pqh_rsp_next(&r) <= 0 || (name = pqh_rsp_get(&r, "algorithm")) == NULL) {

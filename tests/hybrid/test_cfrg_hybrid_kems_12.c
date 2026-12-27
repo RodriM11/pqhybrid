@@ -3,13 +3,10 @@
 /* The cfrg_hybrid_kems_12 construction (docs/constructions/kem/cfrg_hybrid_kems_12.md), beyond
  * what test_kem_algs and test_kem_vectors check:
  *
- *   - RandomScalar against the known answers of scripts/vectors/cfrg_hybrid_kems_12.py
- *     (SHAKE256 with hashlib, public keys with pyca/cryptography);
  *   - the selection of RandomScalar with a crafted block source: ECDH skips 0, n and blocks
  *     above n and takes the first block in [1, n - 1]; 256 blocks out of range are an error
  *     with the private key cleansed; XDH takes the first block; other components are refused;
- *   - every algorithm of the construction in the build (HQC included, which has no
- *     independent implementation to compute vectors with), through the public API: the secret
+ *   - every algorithm of the construction in the build, through the public API: the secret
  *     key holds the component keys of the public key (seed format: expanded here from the seed
  *     with SHAKE256 and the components' own derivations; alternative format: dk_PQ || ek_PQ ||
  *     dk_T || ek_T), and the shared secret is SHA3-256 over the inputs of its combiner, computed
@@ -19,16 +16,14 @@
  *     fixed to a constant, ct_T and dk_T are those RandomScalar gives for that seed;
  *   - derive_key_pair refused for the alternative format.
  *
- * Usage: test_cfrg_hybrid_kems_12 [random_scalar.rsp]; without an argument it reads the file named
- * at build time (PQH_RANDOM_SCALAR_VECTORS, tests/vectors/random_scalar/random_scalar.rsp). */
+ * Each algorithm's known answer is in tests/vectors/kem/cfrg_hybrid_kems_12/, run by
+ * test_kem_vectors; its seed-format secret keys go through RandomScalar. */
 
 #include <stdio.h>
 #include <string.h>
 
 #include <pqhybrid/pqhybrid.h>
 
-#include "../common/hex.h"
-#include "../common/rsp.h"
 #include "../common/test.h"
 #include "common/component_kem/component_kem.h"
 #include "common/rand/rand.h"
@@ -67,71 +62,6 @@ static const ALG algs[] = {
 };
 
 static uint8_t pk[MAX], sk[MAX], ct[MAX], ss[64], ss2[64], buf[MAX], buf2[MAX];
-
-/**
- * Finds a classical component by name.
- *
- * @param name component name, as in components.def ("X25519", "ECDH-P256", ...)
- * @return The identifier, or PQH_KEM_COMP__COUNT if no component has that name.
- */
-static PQH_KEM_COMP_ID comp_by_name(const char *name) {
-    for (int i = 0; i < PQH_KEM_COMP__COUNT; i++) {
-        if (strcmp(pqh_kem_comp_meta((PQH_KEM_COMP_ID)i)->name, name) == 0) {
-            return (PQH_KEM_COMP_ID)i;
-        }
-    }
-    return PQH_KEM_COMP__COUNT;
-}
-
-/**
- * Decodes a hex field of the current record.
- *
- * @param r reader positioned on a record
- * @param key field name
- * @param[out] out decoded bytes, at most MAX
- * @return The number of bytes, or (size_t)-1 if the field is missing or not hex.
- */
-static size_t field(const PQH_RSP *r, const char *key, uint8_t *out) {
-    const char *v = pqh_rsp_get(r, key);
-    return v != NULL ? pqh_test_unhex(out, MAX, v) : (size_t)-1;
-}
-
-/**
- * Checks RandomScalar against the known answers of a vector file.
- *
- * @param path the random_scalar.rsp file
- */
-static void test_vectors(const char *path) {
-    PQH_RSP r;
-    uint8_t seed[MAX], want_sk[MAX], want_pk[MAX];
-    int n = 0;
-
-    if (!pqh_rsp_open(&r, path)) {
-        fprintf(stderr, "cannot read %s\n", path);
-        pqh_test_failures++;
-        return;
-    }
-    while (pqh_rsp_next(&r)) {
-        const char *name = pqh_rsp_get(&r, "component");
-        PQH_KEM_COMP_ID id = name != NULL ? comp_by_name(name) : PQH_KEM_COMP__COUNT;
-
-        CHECK(id != PQH_KEM_COMP__COUNT);
-        if (id == PQH_KEM_COMP__COUNT || !pqh_comp_kem_available(id)) {
-            continue;
-        }
-        const PQH_KEM_COMP_META *m = pqh_kem_comp_meta(id);
-        CHECK(field(&r, "seed", seed) == PQH_RANDOM_SCALAR_SEED_LEN);
-        CHECK(field(&r, "sk", want_sk) == m->sk_len);
-        CHECK(field(&r, "pk", want_pk) == m->pk_len);
-        CHECK_EQ_INT(pqh_random_scalar(id, seed, sk, pk), PQH_SUCCESS);
-        CHECK(memcmp(sk, want_sk, m->sk_len) == 0);
-        CHECK(memcmp(pk, want_pk, m->pk_len) == 0);
-        n++;
-    }
-    pqh_rsp_close(&r);
-    printf("RandomScalar: %d vectors\n", n);
-    CHECK(n > 0);
-}
 
 /* Crafted block source: hands out blocks[0], blocks[1], ... and the last one after that. */
 typedef struct {
@@ -370,13 +300,8 @@ static void test_alg(const ALG *a) {
 }
 
 /* Entry point; see the file's header comment. */
-int main(int argc, char **argv) {
-    if (argc > 2) {
-        fprintf(stderr, "usage: %s [random_scalar.rsp]\n", argv[0]);
-        return 2;
-    }
+int main(void) {
     CHECK_EQ_INT(PQH_init(), PQH_SUCCESS);
-    test_vectors(argc == 2 ? argv[1] : PQH_RANDOM_SCALAR_VECTORS);
     test_select_ecdh(PQH_COMP_ECDH_P256, pqh_ec_order_p256);
     test_select_ecdh(PQH_COMP_ECDH_P384, pqh_ec_order_p384);
     test_select_other();
