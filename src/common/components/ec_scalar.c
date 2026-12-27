@@ -93,3 +93,80 @@ PQH_STATUS pqh_ec_private_key_decode(PQH_EC_CURVE curve, uint8_t *d, const uint8
     memcpy(d, in + der->prefix_len, der->scalar_len);
     return PQH_SUCCESS;
 }
+
+/* The fixed DER of an ECPrivateKey with the public key: SEQUENCE, INTEGER 1, OCTET STRING header
+ * before the scalar; [0] { curve OID }, [1] { BIT STRING, no unused bits } between the scalar and
+ * the point. */
+typedef struct {
+    const uint8_t *prefix;
+    size_t prefix_len;
+    const uint8_t *middle;
+    size_t middle_len;
+    size_t scalar_len, point_len;
+} EC_PRIVATE_DER_WITH_PK;
+
+static const uint8_t p256_pk_prefix[] = {0x30, 0x77, 0x02, 0x01, 0x01, 0x04, 0x20};
+static const uint8_t p256_pk_middle[] = {0xa0, 0x0a, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d,
+                                         0x03, 0x01, 0x07, 0xa1, 0x44, 0x03, 0x42, 0x00};
+static const uint8_t p384_pk_prefix[] = {0x30, 0x81, 0xa4, 0x02, 0x01, 0x01, 0x04, 0x30};
+static const uint8_t p384_pk_middle[] = {0xa0, 0x07, 0x06, 0x05, 0x2b, 0x81, 0x04,
+                                         0x00, 0x22, 0xa1, 0x64, 0x03, 0x62, 0x00};
+
+_Static_assert(sizeof(p256_pk_prefix) + 32 + sizeof(p256_pk_middle) + 65 ==
+                   PQH_EC_PRIVATE_KEY_WITH_PK_LEN(32),
+               "P-256 ECPrivateKey with public key length");
+_Static_assert(sizeof(p384_pk_prefix) + 48 + sizeof(p384_pk_middle) + 97 ==
+                   PQH_EC_PRIVATE_KEY_WITH_PK_LEN(48),
+               "P-384 ECPrivateKey with public key length");
+
+/**
+ * The framing of a curve's ECPrivateKey with the public key.
+ *
+ * @param curve the curve
+ * @return Its framing.
+ */
+static const EC_PRIVATE_DER_WITH_PK *framing_with_pk(PQH_EC_CURVE curve) {
+    static const EC_PRIVATE_DER_WITH_PK der[] = {
+        {p256_pk_prefix, sizeof(p256_pk_prefix), p256_pk_middle, sizeof(p256_pk_middle), 32, 65},
+        {p384_pk_prefix, sizeof(p384_pk_prefix), p384_pk_middle, sizeof(p384_pk_middle), 48, 97},
+    };
+
+    return &der[curve == PQH_EC_P384 ? 1 : 0];
+}
+
+/* Framing, scalar and point (header). */
+size_t pqh_ec_private_key_with_pk_len(PQH_EC_CURVE curve) {
+    const EC_PRIVATE_DER_WITH_PK *der = framing_with_pk(curve);
+
+    return der->prefix_len + der->scalar_len + der->middle_len + der->point_len;
+}
+
+/* Framing around the scalar and the point (header). */
+void pqh_ec_private_key_with_pk_encode(PQH_EC_CURVE curve, uint8_t *out, const uint8_t *d,
+                                       const uint8_t *point) {
+    const EC_PRIVATE_DER_WITH_PK *der = framing_with_pk(curve);
+    uint8_t *o = out;
+
+    memcpy(o, der->prefix, der->prefix_len);
+    o += der->prefix_len;
+    memcpy(o, d, der->scalar_len);
+    o += der->scalar_len;
+    memcpy(o, der->middle, der->middle_len);
+    o += der->middle_len;
+    memcpy(o, point, der->point_len);
+}
+
+/* Exact framing, then the scalar and the point (header). */
+PQH_STATUS pqh_ec_private_key_with_pk_decode(PQH_EC_CURVE curve, uint8_t *d, uint8_t *point,
+                                             const uint8_t *in) {
+    const EC_PRIVATE_DER_WITH_PK *der = framing_with_pk(curve);
+    const uint8_t *middle = in + der->prefix_len + der->scalar_len;
+
+    if (memcmp(in, der->prefix, der->prefix_len) != 0 ||
+        memcmp(middle, der->middle, der->middle_len) != 0) {
+        return PQH_ERROR;
+    }
+    memcpy(d, in + der->prefix_len, der->scalar_len);
+    memcpy(point, middle + der->middle_len, der->point_len);
+    return PQH_SUCCESS;
+}
