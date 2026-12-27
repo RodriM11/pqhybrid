@@ -103,7 +103,7 @@ jobs:
 
   # OpenSSL 3.5 is the minimum: configuring against the runner's OpenSSL 3.0 must fail, and the
   # headers of OpenSSL 3.0 must be refused by the compiler. liboqs is not installed here, so the
-  # configuration uses the OpenSSL PQ backend (interop is then skipped) to reach the check.
+  # configuration uses the OpenSSL PQ backend to reach the check.
   openssl-minimum:
     name: rejects OpenSSL 3.0
     runs-on: ubuntu-24.04

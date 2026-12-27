@@ -4,18 +4,17 @@
  * Keys are the FIPS 203 encapsulation key and expanded decapsulation key; the seed of
  * keypair_from_seed is d || z. OpenSSL checks the encapsulation key (modulus check) and the
  * decapsulation key (hash check) when importing them, and decapsulates an invalid ciphertext to
- * the implicit-rejection secret. Compiled when OpenSSL is the PQ backend, or for the interop
- * tests (PQH_INTEROP_PQ). */
+ * the implicit-rejection secret. Compiled when OpenSSL is the PQ backend. */
 
 #include <openssl/core_names.h>
 
 #include "../../../backend/openssl_helpers.h"
 #include "../../component_kem.h"
 
-/* Compiled only for the PQ role or the interop tests, and when a component is in the build. */
+/* Compiled only for the PQ role, and when a component is in the build. */
 #if defined(PQH_BUILD_PQ_OPENSSL) &&                                                               \
-    (defined(PQH_INTEROP_PQ) || defined(PQH_COMP_ENABLED_ML_KEM_512) ||                            \
-     defined(PQH_COMP_ENABLED_ML_KEM_768) || defined(PQH_COMP_ENABLED_ML_KEM_1024))
+    (defined(PQH_COMP_ENABLED_ML_KEM_512) || defined(PQH_COMP_ENABLED_ML_KEM_768) ||               \
+     defined(PQH_COMP_ENABLED_ML_KEM_1024))
 
 /* Parameters of one ML-KEM parameter set. */
 typedef struct {
@@ -136,7 +135,7 @@ static PQH_STATUS mlkem_decaps(const void *h, uint8_t *ss, const uint8_t *ct, co
     return PQH_SUCCESS;
 }
 
-#if defined(PQH_INTEROP_PQ) || defined(PQH_COMP_ENABLED_ML_KEM_512)
+#if defined(PQH_COMP_ENABLED_ML_KEM_512)
 static const MLKEM ml_kem_512 = {"ML-KEM-512", 800, 1632, 768};
 PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_512;
 const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_512 = {
@@ -144,7 +143,7 @@ const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_512 = {
 };
 #endif
 
-#if defined(PQH_INTEROP_PQ) || defined(PQH_COMP_ENABLED_ML_KEM_768)
+#if defined(PQH_COMP_ENABLED_ML_KEM_768)
 static const MLKEM ml_kem_768 = {"ML-KEM-768", 1184, 2400, 1088};
 PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_768;
 const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_768 = {
@@ -152,7 +151,7 @@ const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_768 = {
 };
 #endif
 
-#if defined(PQH_INTEROP_PQ) || defined(PQH_COMP_ENABLED_ML_KEM_1024)
+#if defined(PQH_COMP_ENABLED_ML_KEM_1024)
 static const MLKEM ml_kem_1024 = {"ML-KEM-1024", 1568, 3168, 1568};
 PQH_INTERNAL extern const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_1024;
 const PQH_COMP_KEM_IMPL pqh_pq_openssl_ml_kem_1024 = {

@@ -29,11 +29,9 @@ set(PQH_INTERNAL_TESTS
     symmetric/test_symmetric
     conformance/test_comp_kem
     conformance/test_comp_sig
-    conformance/test_classical_kat
-    conformance/test_component_vectors
+    conformance/test_classical_rules
     conformance/test_openssl_backend
     conformance/test_liboqs_backend
-    interop/test_interop_pq
     hybrid/test_kem_algs
     hybrid/test_kem_vectors
     hybrid/test_combiner_vectors
@@ -45,9 +43,9 @@ foreach(_src IN LISTS PQH_INTERNAL_TESTS)
     add_executable(${_t} ${_src}.c)
     target_link_libraries(${_t} PRIVATE pqhybrid_obj pqh_compile_options)
     target_include_directories(${_t} PRIVATE ${PROJECT_SOURCE_DIR}/src)
-    if(NOT _t STREQUAL "test_component_vectors" AND NOT _t STREQUAL "test_comp_sig" AND
-       NOT _t STREQUAL "test_comp_kem" AND NOT _t STREQUAL "test_kem_vectors" AND
-       NOT _t STREQUAL "test_sig_vectors" AND NOT _t STREQUAL "test_combiner_vectors")
+    if(NOT _t STREQUAL "test_comp_sig" AND NOT _t STREQUAL "test_comp_kem" AND
+       NOT _t STREQUAL "test_kem_vectors" AND NOT _t STREQUAL "test_sig_vectors" AND
+       NOT _t STREQUAL "test_combiner_vectors")
         add_test(NAME ${_t} COMMAND ${_t})
         set_tests_properties(${_t} PROPERTIES SKIP_RETURN_CODE 77)
     endif()
@@ -93,24 +91,8 @@ foreach(_comp IN LISTS PQH_ENABLED_COMPONENTS)
         pqh_component_test(comp_kem_${_comp} "${PQH_COMP_NAME_${_comp}}")
     endif()
 endforeach()
-# Classical known answers (Valgrind runs them: they are a few operations) and the cross-backend
-# test.
-set_tests_properties(test_classical_kat PROPERTIES LABELS "component;representative")
-set_tests_properties(test_interop_pq PROPERTIES LABELS "component")
-
-# One test per imported vector file (Wycheproof, NIST ACVP, NIST KAT); a component not in the
-# build, or an operation its backend lacks, is skipped.
-foreach(_source IN ITEMS wycheproof acvp nist_kat)
-    file(GLOB _pqh_vector_files "${CMAKE_CURRENT_SOURCE_DIR}/vectors/components/${_source}/*.rsp")
-    foreach(_file IN LISTS _pqh_vector_files)
-        get_filename_component(_name ${_file} NAME_WE)
-        add_test(NAME ${_source}_${_name} COMMAND test_component_vectors ${_file})
-        # the component a file is for, from its `component = <name>` line
-        file(STRINGS ${_file} _component REGEX "^component = " LIMIT_COUNT 1)
-        string(REGEX REPLACE "^component = " "" _component "${_component}")
-        pqh_component_test(${_source}_${_name} "${_component}")
-    endforeach()
-endforeach()
+# The classical encoding and validation rules (Valgrind runs them: they are a few operations).
+set_tests_properties(test_classical_rules PROPERTIES LABELS "component;representative")
 
 # One test per imported hybrid KEM vector file; an algorithm not in the build is skipped.
 file(GLOB _pqh_kem_vector_files "${CMAKE_CURRENT_SOURCE_DIR}/vectors/kem/*/*.rsp")

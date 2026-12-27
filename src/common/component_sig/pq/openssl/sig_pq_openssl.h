@@ -6,7 +6,7 @@
  * "seed" parameter; signing and verification use EVP_PKEY_{sign,verify}_message_init() with the
  * prefetched EVP_SIGNATURE and a "context-string" parameter; signing is hedged (OpenSSL's
  * default). Keys are imported for each operation with EVP_PKEY_fromdata(). Internal; compiled
- * when OpenSSL is the PQ backend or for the interop tests (PQH_BUILD_PQ_OPENSSL). */
+ * when OpenSSL is the PQ backend (PQH_BUILD_PQ_OPENSSL). */
 
 #ifndef PQH_SIG_PQ_OPENSSL_H
 #define PQH_SIG_PQ_OPENSSL_H

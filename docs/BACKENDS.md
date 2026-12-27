@@ -111,8 +111,7 @@ Minimum version: 0.17.0.
 - **Discovery.** `find_package(liboqs CONFIG)`; set `liboqs_ROOT` or `CMAKE_PREFIX_PATH` to choose
   an installation. A component disabled in that installation (`OQS_ENABLE_KEM_*` or
   `OQS_ENABLE_SIG_*` off in `oqsconfig.h`) is not provided, and algorithms using it are
-  unavailable. With `PQH_PQ_BACKEND=openssl`, liboqs is only looked for, optionally, for the
-  interop tests.
+  unavailable. With `PQH_PQ_BACKEND=openssl`, liboqs is not used.
 - **Lifecycle.** `PQH_init()` calls `OQS_init()`, which is idempotent. `PQH_destroy()` does not
   call `OQS_destroy()`: liboqs's state is process-wide, and freeing it would affect other liboqs
   users in the process.
@@ -133,6 +132,11 @@ Minimum version: 0.17.0.
   rejection).
 - **Allocation.** None: pqhybrid calls the per-algorithm functions directly, without `OQS_KEM` or
   `OQS_SIG` objects.
+- **Algorithm tests.** pqhybrid does not test the component algorithms (DESIGN §9.4, §15.2);
+  liboqs's own suite does (0.17.0): `tests/test_acvp_vectors.py` runs the NIST ACVP vectors of
+  ML-KEM, ML-DSA and SLH-DSA, and `tests/test_kat.py` checks every other scheme's NIST
+  known-answer output against the SHA-256 in `tests/KATs/kem/kats.json` and
+  `tests/KATs/sig/kats.json`.
 <!-- END NOTES liboqs -->
 
 ### OpenSSL
@@ -181,4 +185,10 @@ Minimum version: 3.5.0.
   OpenSSL >= 4.0, under version checks, when a construction needs it (docs/TODO.md, item 18).
 - **Allocation.** OpenSSL allocates its key and context objects internally; pqhybrid frees each
   before returning, and secret scalars it passes in are cleansed from its own stack.
+- **Algorithm tests.** pqhybrid does not test the component algorithms (DESIGN §9.4, §15.2);
+  OpenSSL's own suite does (3.5): the NIST ACVP vectors of ML-KEM
+  (`test/recipes/30-test_evp_data/evppkey_ml_kem_*.txt`), ML-DSA (`evppkey_ml_dsa_*.txt`,
+  `test/ml_dsa.inc`) and SLH-DSA (`test/slh_dsa.inc`), Wycheproof and RFC vectors for X25519,
+  X448 and Ed25519 (`evppkey_ecx.txt`), and ECDH and ECDSA vectors (`evppkey_ecdh.txt`,
+  `evppkey_ecdsa*.txt`).
 <!-- END NOTES openssl -->

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Build and test on Linux (x86-64 and arm64): GCC and Clang, static and shared, both PQH_THREADS
-# implementations, both PQ backends (liboqs, the default, and OpenSSL), with the PQ interop tests.
+# implementations, both PQ backends (liboqs, the default, and OpenSSL).
 # The minimum-version checks and liboqs main are in versions.yml.
 
 name: Linux

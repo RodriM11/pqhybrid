@@ -2,8 +2,8 @@
 
 /* What pqhybrid relies on of every KEM component in the build, whatever its backend
  * (docs/DESIGN.md, sections 7.3 and 15.2). The schemes themselves are tested by their backends'
- * own suites and checked against their specifications by the vector files; this test checks
- * pqhybrid's wrapper and the component's declared properties:
+ * own suites against the published vectors (section 9.4), not here; this test checks pqhybrid's
+ * wrapper and the component's declared properties:
  *
  *   - sizes within the buffers and a round trip;
  *   - a changed ciphertext gives another shared secret (implicit rejection) or an error with a
