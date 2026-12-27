@@ -4,8 +4,8 @@
 
 ## Specification
 
-[oqs-provider](https://github.com/open-quantum-safe/oqs-provider), the Open Quantum Safe
-provider for OpenSSL 3, version 0.13.0-dev at commit `9850e3e`. oqs-provider has no written
+[oqs-provider](https://github.com/open-quantum-safe/oqs-provider), version 0.13.0-dev at commit
+`9850e3e`. oqs-provider has no written
 specification of its hybrid encodings; they are defined by its code, mainly
 `oqsprov/oqsprov_keys.c` and `oqsprov/oqs_sig.c`, and by its algorithm list,
 `oqs-template/generate.yml`. The encodings below were read from that code and checked against
@@ -16,9 +16,8 @@ keys and signatures oqs-provider produces (Testing).
 oqs-provider's hybrid signatures: ECDSA and a PQ signature over the same message, side by side.
 A signature is valid only if both component signatures are. The algorithms are the ones
 oqs-provider lists whose components pqhybrid has, under oqs-provider's names. The public and
-secret keys are the ones oqs-provider stores (`OSSL_PKEY_PARAM_PUB_KEY` and
-`OSSL_PKEY_PARAM_PRIV_KEY`); the public key is also the subjectPublicKey of its X.509
-SubjectPublicKeyInfo.
+secret keys are the ones oqs-provider stores for a key pair; the public key is also the
+subjectPublicKey of its X.509 SubjectPublicKeyInfo.
 
 ## Slots
 
@@ -81,8 +80,8 @@ The parts are encoded as follows:
   `oqsprov/oqs_prov.h`). In the signature it is the actual length of the ECDSA signature
   (`oqs_sig_sign_directly()`, `oqsprov/oqs_sig.c`).
 - ECDSA public key: SEC 1 uncompressed point, 97 bytes for P-384.
-- ECDSA secret key: an ECPrivateKey (RFC 5915, DER) with the curve's OID and the public key, as
-  OpenSSL's `i2d_PrivateKey()` writes it, 167 bytes for P-384; the same encoding as for the
+- ECDSA secret key: an ECPrivateKey (RFC 5915, DER) with the curve's OID and the public key,
+  167 bytes for P-384; the same encoding as for the
   [oqsprovider KEMs](../kem/oqsprovider.md).
 - ECDSA signature: DER `Ecdsa-Sig-Value`, 8 to 104 bytes for P-384.
 - ML-DSA: FIPS 204, the private key in expanded form, as liboqs stores it. The round 3
@@ -130,15 +129,10 @@ Not allowed. The algorithms are oqs-provider's.
 
 ## Encoding capacities
 
-- The public key, the secret key and the signature are those oqs-provider stores and computes: a
-  key pair generated here can be imported into oqs-provider as `OSSL_PKEY_PARAM_PUB_KEY` and
-  `OSSL_PKEY_PARAM_PRIV_KEY`, and the other way round; each side verifies the other's
-  signatures.
+- The public key, the secret key and the signature are those oqs-provider stores and computes.
 - The public key is the subjectPublicKey of oqs-provider's SubjectPublicKeyInfo, and the secret
   key the start of its PKCS#8 privateKey, which by default also holds the PQ public key after it.
   pqhybrid does not produce or read these structures.
-- oqs-provider's `OSSL_PKEY_PARAM_ENCODED_PUBLIC_KEY` is the same as the public key for
-  signatures.
 
 ## Security notes
 
@@ -149,22 +143,17 @@ signature.
 
 ## Deviations and limitations
 
-- oqs-provider applies a context string only when it is set after the signing or verification
-  operation has started (`EVP_PKEY_CTX_set_params()`); parameters passed to its init functions
-  are ignored (`oqs_sig_digest_sign_init()` and the other init functions, `oqsprov/oqs_sig.c`).
-  To interoperate with a context, set it on oqs-provider that way.
 - oqs-provider's other hybrid signatures use components pqhybrid does not have: P-521, RSA,
   Falcon, the category 1 and 5 parameter sets of the round 3 schemes, and other variants of
   SNOVA, FAEST, MQOM and SDitH. `p256_mldsa44` needs ECDSA P-256 with SHA-384, since ML-DSA-44 is
   of category 2; pqhybrid's P-256 component hashes with SHA-256.
-- This construction accepts only the exact ECPrivateKey encoding above, the one OpenSSL writes.
+- This construction accepts only the exact ECPrivateKey encoding above.
 
 ## Testing
 
 - `tests/vectors/sig/oqsprovider/`: two key pairs per algorithm, each signing a message with an
   empty context and, for ML-DSA, a 16-byte one, written by oqs-provider itself
-  (`scripts/vectors/oqsprovider.c`, oqs-provider 0.13.0-dev at `9850e3e` with liboqs 0.17.0 and
-  OpenSSL 3.5). `tests/hybrid/test_sig_vectors.c` verifies each signature, checks that it fails
+  (`scripts/vectors/oqsprovider.c`, oqs-provider 0.13.0-dev at `9850e3e` with liboqs 0.17.0). `tests/hybrid/test_sig_vectors.c` verifies each signature, checks that it fails
   over another message (and with another context, for ML-DSA), and that a signature made here
   with oqs-provider's secret key verifies with its public key.
 - `tests/hybrid/test_sig_algs.c` checks the sizes oqs-provider gives, the contexts, the structure
