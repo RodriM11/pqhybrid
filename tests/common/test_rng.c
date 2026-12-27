@@ -421,6 +421,13 @@ void pqh_test_rng_end(void) {
     PQH_destroy();
     pqh_rand_set_test_override(NULL);
 #if defined(PQH_HAVE_BACKEND_LIBOQS)
+    /* liboqs cannot report the selected source, so go back to the one it starts with, which its
+     * build decides (src/common/rand/rand.c): OpenSSL when built with OQS_USE_OPENSSL, else the
+     * system source */
+#if defined(OQS_USE_OPENSSL)
+    (void)OQS_randombytes_switch_algorithm(OQS_RAND_alg_openssl);
+#else
     (void)OQS_randombytes_switch_algorithm(OQS_RAND_alg_system);
+#endif
 #endif
 }

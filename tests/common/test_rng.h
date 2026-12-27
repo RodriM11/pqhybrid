@@ -48,7 +48,9 @@ PQH_STATUS pqh_test_rng_begin(const uint8_t seed[48]);
 
 /**
  * Ends deterministic mode: PQH_destroy() frees the library context with its test DRBGs, and
- * pqh_randombytes() and liboqs return to their normal sources. A later PQH_init() creates a new
+ * pqh_randombytes() and liboqs return to their normal sources: for liboqs, the source it starts
+ * with, which its build decides (OpenSSL with OQS_USE_OPENSSL, else the system source), since
+ * liboqs cannot report the selected one. A later PQH_init() creates a new
  * context with OpenSSL's default DRBG. Safe to call when pqh_test_rng_begin() failed.
  */
 void pqh_test_rng_end(void);
