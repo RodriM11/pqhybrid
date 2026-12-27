@@ -4,10 +4,12 @@
  * algorithm it names (docs/DESIGN.md, section 15.3). Signing is randomised, so for each vector:
  *
  *   - the sizes of pk and sk are the algorithm's, and the signature fits length_signature;
- *   - the signature verifies over msg with ctx, and fails with another context;
+ *   - the signature verifies over msg with ctx, and fails with another context (for an
+ *     algorithm that takes contexts) and over another message;
  *   - a fresh signature with sk verifies with pk;
- *   - pk is the one sk gives: the ML-DSA key pair of the seed, and the traditional public key of
- *     tradSK (decoded from its ECPrivateKey for ECDSA), through the component layer.
+ *   - for RFC 10073, pk is the one sk gives: the ML-DSA key pair of the seed, and the traditional
+ *     public key of tradSK (decoded from its ECPrivateKey for ECDSA), through the component
+ *     layer (tests/hybrid/test_oqsprovider.c does the same for the oqsprovider construction).
  *
  * Usage: test_sig_vectors <file.rsp>. An algorithm not in this build is skipped (exit 77). */
 
@@ -23,7 +25,15 @@
 #include "../common/rsp.h"
 #include "../common/test.h"
 
-#define MAX_LEN 8192
+/* Longest value of any algorithm (QR-UOV's and UOV's public keys reach tens and hundreds of KB). */
+#define MAX_LEN                                                                                    \
+    (PQH_SIG_MAX_LENGTH_PUBLIC_KEY > PQH_SIG_MAX_LENGTH_SIGNATURE                                  \
+         ? (PQH_SIG_MAX_LENGTH_PUBLIC_KEY > PQH_SIG_MAX_LENGTH_SECRET_KEY                          \
+                ? PQH_SIG_MAX_LENGTH_PUBLIC_KEY                                                    \
+                : PQH_SIG_MAX_LENGTH_SECRET_KEY)                                                   \
+         : (PQH_SIG_MAX_LENGTH_SIGNATURE > PQH_SIG_MAX_LENGTH_SECRET_KEY                           \
+                ? PQH_SIG_MAX_LENGTH_SIGNATURE                                                     \
+                : PQH_SIG_MAX_LENGTH_SECRET_KEY))
 
 static uint8_t pk[MAX_LEN], sk[MAX_LEN], msg[MAX_LEN], ctx[MAX_LEN], sig[MAX_LEN], sig2[MAX_LEN],
     pk2[MAX_LEN], sk2[MAX_LEN];
@@ -131,9 +141,14 @@ static void run(const PQH_SIG *s, const PQH_RSP *r) {
         fprintf(stderr, "tcId %s: the signature does not verify\n", tc);
         pqh_test_failures++;
     }
-    if (PQH_SIG_verify(s, msg, mlen, sig, sig_len, other, sizeof(other) - 1, pk) !=
-        PQH_ERR_VERIFY) {
+    if (s->length_ctx_str_max > 0 && PQH_SIG_verify(s, msg, mlen, sig, sig_len, other,
+                                                    sizeof(other) - 1, pk) != PQH_ERR_VERIFY) {
         fprintf(stderr, "tcId %s: the signature verifies with another context\n", tc);
+        pqh_test_failures++;
+    }
+    if (PQH_SIG_verify(s, other, sizeof(other) - 1, sig, sig_len, ctx, ctxlen, pk) !=
+        PQH_ERR_VERIFY) {
+        fprintf(stderr, "tcId %s: the signature verifies over another message\n", tc);
         pqh_test_failures++;
     }
     if (PQH_SIG_sign(s, sig2, &sig2_len, msg, mlen, ctx, ctxlen, sk) != PQH_SUCCESS ||
@@ -141,7 +156,9 @@ static void run(const PQH_SIG *s, const PQH_RSP *r) {
         fprintf(stderr, "tcId %s: a fresh signature with sk does not verify with pk\n", tc);
         pqh_test_failures++;
     }
-    check_pk_from_sk(s->method_name, tc);
+    if (strcmp(s->construction, "rfc10073") == 0) {
+        check_pk_from_sk(s->method_name, tc);
+    }
 }
 
 int main(int argc, char **argv) {
