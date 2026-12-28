@@ -242,7 +242,7 @@ static const EXPECTED expected_rfc9954[] = {
  * key: 121 / 167 bytes for P-256 / P-384; X25519 / X448 raw) + PQ sk; ct and ss concatenated,
  * classical first except for x25519_mlkem512 and x448_mlkem768. */
 #define OQSPROVIDER(name, pk_len, sk_len, ct_len, ss_len, ...)                                     \
-    { name, pk_len, sk_len, ct_len, ss_len, 1, 2, __VA_ARGS__, 0 }
+    { name, pk_len, sk_len, ct_len, ss_len, 1, 2, __VA_ARGS__, 0, 0 }
 static const EXPECTED expected_oqsprovider[] = {
     OQSPROVIDER("x25519_mlkem512", 836, 1668, 800, 64, {PQH_COMP_ML_KEM_512, PQH_COMP_X25519}),
     OQSPROVIDER("p384_mlkem768", 1285, 2571, 1185, 80, {PQH_COMP_ECDH_P384, PQH_COMP_ML_KEM_768}),
