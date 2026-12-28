@@ -2,8 +2,7 @@
 #
 # liboqs backend (docs/DESIGN.md, sections 9.2 and 9.3): PQ components (ML-KEM, HQC, ML-DSA,
 # SLH-DSA).
-# Included when it is the PQ backend, or the interop backend of the tests (then optional: if not
-# found, PQH_LIBOQS_FOUND is set OFF). Sets the variables described in cmake/backends.cmake.
+# Included when it is the PQ backend. Sets the variables described in cmake/backends.cmake.
 #
 # The installation used is found through its CMake package (liboqsConfig.cmake); set
 # liboqs_ROOT, liboqs_DIR or CMAKE_PREFIX_PATH to choose one. The minimum version (liboqs.def,
@@ -14,15 +13,7 @@
 # installation does not enable (oqsconfig.h, OQS_ENABLE_KEM_* / OQS_ENABLE_SIG_*) are
 # unavailable.
 
-if(PQH_LIBOQS_OPTIONAL)
-    find_package(liboqs CONFIG QUIET)
-    if(NOT liboqs_FOUND)
-        set(PQH_LIBOQS_FOUND OFF)
-        return()
-    endif()
-else()
-    find_package(liboqs CONFIG REQUIRED)
-endif()
+find_package(liboqs CONFIG REQUIRED)
 
 # The version, from the installed header (liboqs's package version file is not relied on).
 get_target_property(_oqs_includes OQS::oqs INTERFACE_INCLUDE_DIRECTORIES)
@@ -34,12 +25,6 @@ file(READ "${PQH_OQSCONFIG_H}" _oqsconfig)
 string(REGEX MATCH "#define OQS_VERSION_TEXT \"([0-9]+\\.[0-9]+\\.[0-9]+)" _m "${_oqsconfig}")
 set(PQH_LIBOQS_VERSION "${CMAKE_MATCH_1}")
 if(NOT PQH_LIBOQS_VERSION OR PQH_LIBOQS_VERSION VERSION_LESS PQH_BACKEND_MIN_VERSION_liboqs)
-    if(PQH_LIBOQS_OPTIONAL)
-        message(STATUS "liboqs ${PQH_LIBOQS_VERSION} is older than "
-                       "${PQH_BACKEND_MIN_VERSION_liboqs}: not used for interop tests")
-        set(PQH_LIBOQS_FOUND OFF)
-        return()
-    endif()
     message(FATAL_ERROR "liboqs ${PQH_BACKEND_MIN_VERSION_liboqs} or later is required; found "
                         "'${PQH_LIBOQS_VERSION}' (${PQH_OQSCONFIG_H}). Set liboqs_DIR.")
 endif()

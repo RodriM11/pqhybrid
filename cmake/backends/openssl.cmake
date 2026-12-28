@@ -4,7 +4,7 @@
 # primitives and the 'openssl' random source. Included when a role or the random source selects
 # it; sets PQH_OPENSSL_SOURCES, the backend's sources relative to src/,
 # PQH_OPENSSL_COMPILE_DEFINITIONS and PQH_OPENSSL_LIBRARIES (cmake/backends.cmake). Its PQ
-# entries (ML-KEM, ML-DSA, SLH-DSA) are compiled when it is the PQ backend or the interop backend.
+# entries (ML-KEM, ML-DSA, SLH-DSA) are compiled when it is the PQ backend.
 #
 # The installation used is found by CMake's FindOpenSSL; set OPENSSL_ROOT_DIR to choose one.
 #

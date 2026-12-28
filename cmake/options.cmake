@@ -5,10 +5,6 @@
 option(BUILD_SHARED_LIBS "Build pqhybrid as a shared library" OFF)
 option(PQH_BUILD_TESTS "Build the test suite" ON)
 option(PQH_WERROR "Treat compiler warnings as errors" OFF)
-# With the tests, also compile the PQ implementations of the backend not selected for the PQ role
-# (when it is installed), so that the interop tests compare both (section 15.2). They are never
-# reachable through the component tables.
-option(PQH_TEST_INTEROP "Compile non-selected backend implementations for interop tests" ON)
 
 set(PQH_OPT_TARGET "generic" CACHE STRING "Optimisation target: generic or auto (-march=native)")
 set_property(CACHE PQH_OPT_TARGET PROPERTY STRINGS generic auto)

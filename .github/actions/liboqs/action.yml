@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# Provides liboqs for the liboqs PQ backend and the PQ interop tests, and sets liboqs_ROOT, which
+# Provides liboqs for the liboqs PQ backend, and sets liboqs_ROOT, which
 # find_package(liboqs) reads. liboqs is built from source as a shared library, with only the
 # algorithms pqhybrid uses, and cached per commit, algorithm list, OS and architecture.
 #
