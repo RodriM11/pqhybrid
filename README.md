@@ -15,109 +15,455 @@ composite KEM and signatures, X-Wing, the TLS hybrid groups, …).
 
 ## Backends
 
-Each role is served by one backend, chosen at configure time.
+A build uses one backend for each role: classical components, PQ components, symmetric
+primitives, and pqhybrid's own random bytes. The PQ backend decides which PQ components, and so
+which algorithms, the build has. [docs/BACKENDS.md](docs/BACKENDS.md) has the full tables and
+each backend's notes.
 
-| Role | Option | OpenSSL (3.5 or later) | liboqs (0.17.0 or later) |
-|---|---|---|---|
-| Classical components | `PQH_CLASSICAL_BACKEND` | yes (only) | — |
-| PQ components | `PQH_PQ_BACKEND` | yes | yes (default) |
-| Symmetric primitives (SHA-2, SHA-3, SHAKE, HMAC, HKDF, KMAC) | `PQH_SYMMETRIC_BACKEND` | yes (only) | — |
-| pqhybrid's own random bytes | `PQH_RAND_SOURCE` | `openssl` (default) | — |
+### OpenSSL
 
-OpenSSL is always required. liboqs is needed only with the default PQ backend; with
-`-DPQH_PQ_BACKEND=openssl` it is not used. `-DPQH_RAND_SOURCE=system` takes pqhybrid's own random
-bytes from the operating system instead of OpenSSL.
+- **Version:** 3.5 or later. Always required.
+- **Roles:**
+  - classical components: the only backend;
+  - symmetric primitives: the only backend;
+  - pqhybrid's own random bytes: the default (`-DPQH_RAND_SOURCE=system` takes them from the
+    operating system instead);
+  - PQ components: with `-DPQH_PQ_BACKEND=openssl`.
+- **Classical components:** X25519, X448, ECDH P-256 and P-384, Ed25519, ECDSA P-256 and P-384.
+- **PQ components:** ML-KEM, ML-DSA and SLH-DSA, all three with key generation from a seed.
+- **Symmetric primitives:** SHA-256, SHA-384, SHA-512, SHA3-256, SHA3-384, SHA3-512, SHAKE128,
+  SHAKE256, HMAC, HKDF, KMAC128, KMAC256.
+
+### liboqs
+
+- **Version:** 0.17.0 or later. Needed only when it is the PQ backend.
+- **Roles:** PQ components, the default (`-DPQH_PQ_BACKEND=liboqs`).
+- **PQ components:** ML-KEM (with key generation from a seed), HQC, NTRU-HPS, FrodoKEM-AES,
+  ML-DSA and SLH-DSA (without key generation from a seed), and the round 3 additional
+  signatures.
 
 ## Components
 
-The PQ backend decides which PQ components, and so which algorithms, a build has.
+Each component family below lists its parameter sets, the backends that provide it, and what it
+offers to the constructions beyond its basic operations.
 
-| Component | OpenSSL | liboqs |
-|---|---|---|
-| X25519, X448, ECDH P-256, ECDH P-384 | yes | — |
-| Ed25519, ECDSA P-256 (SHA-256), ECDSA P-384 (SHA-384) | yes | — |
-| ML-KEM-512, -768, -1024 | yes | yes |
-| HQC-1, -3, -5 | — | yes |
-| NTRU-HPS-2048-677, NTRU-HPS-4096-821 | — | yes |
-| FrodoKEM-976-AES, FrodoKEM-1344-AES | — | yes |
-| ML-DSA-44, -65, -87 | yes, with seed key generation | yes, without seed key generation |
-| SLH-DSA, the 12 pure parameter sets (SHA2 and SHAKE, 128/192/256, s/f) | yes, with seed key generation | yes, without seed key generation |
-| NIST additional signatures, round 3, at categories 3 and 5: MAYO, SNOVA, UOV, QR-UOV, SQIsign, FAEST, MQOM, SDitH | — | yes |
+### X25519 and X448
 
-ML-DSA seed key generation matters for RFC 10073, whose private keys are ML-DSA seeds: liboqs
-0.17.0 does not offer it. [docs/BACKENDS.md](docs/BACKENDS.md) lists every component, its
-capabilities and the backend notes.
+- **Parameter sets:** X25519, X448.
+- **Backends:** OpenSSL.
+- **Capabilities:** public key from the private key; encapsulation from given randomness.
+
+### ECDH
+
+- **Parameter sets:** ECDH-P256, ECDH-P384.
+- **Backends:** OpenSSL.
+- **Capabilities:** public key from the private key; encapsulation from given randomness.
+
+### Ed25519
+
+- **Parameter sets:** Ed25519.
+- **Backends:** OpenSSL.
+- **Capabilities:** public key from the private key.
+
+### ECDSA
+
+- **Parameter sets:** ECDSA-P256-SHA256, ECDSA-P384-SHA384.
+- **Backends:** OpenSSL.
+- **Capabilities:** public key from the private key.
+
+### ML-KEM
+
+- **Parameter sets:** ML-KEM-512, ML-KEM-768, ML-KEM-1024.
+- **Backends:** OpenSSL, liboqs.
+- **Capabilities:** key generation from a seed, with both backends.
+
+### HQC
+
+- **Parameter sets:** HQC-1, HQC-3, HQC-5.
+- **Backends:** liboqs.
+- **Capabilities:** none.
+
+### NTRU-HPS
+
+- **Parameter sets:** NTRU-HPS-2048-677, NTRU-HPS-4096-821.
+- **Backends:** liboqs.
+- **Capabilities:** none.
+
+### FrodoKEM
+
+- **Parameter sets:** FrodoKEM-976-AES, FrodoKEM-1344-AES.
+- **Backends:** liboqs.
+- **Capabilities:** none.
+
+### ML-DSA
+
+- **Parameter sets:** ML-DSA-44, ML-DSA-65, ML-DSA-87.
+- **Backends:** OpenSSL, liboqs.
+- **Capabilities:** context strings, with both backends; key generation from a seed, with
+  OpenSSL only.
+
+### SLH-DSA
+
+- **Parameter sets:** the twelve pure ones: SLH-DSA-SHA2-128s, -128f, -192s, -192f, -256s, -256f
+  and SLH-DSA-SHAKE-128s, -128f, -192s, -192f, -256s, -256f.
+- **Backends:** OpenSSL, liboqs.
+- **Capabilities:** context strings, with both backends; key generation from a seed, with
+  OpenSSL only.
+
+### Round 3 additional signatures
+
+- **Parameter sets:** MAYO-3, MAYO-5, SNOVA_III_K, SNOVA_V_K, OV-III-pkc-skc, OV-V-pkc-skc,
+  QRUOV-3q31L10-shake, QRUOV-5q31L10-shake, SQIsign-p500-27, SQIsign-p664-17, FAEST-EM-192S,
+  FAEST-EM-256S, mqom3_cat3_gf2_shorter_ct, mqom3_cat5_gf2_shorter_ct, SDitH3-L3-gf2-short,
+  SDitH3-L5-gf2-short.
+- **Backends:** liboqs.
+- **Capabilities:** none.
 
 ## Hybrid KEMs
 
-The PQ backend column gives the values of `PQH_PQ_BACKEND` with which an algorithm is built.
+Each construction below gives its specification, the configurations it allows, and its
+algorithms with their components and the PQ backends that build them.
+[docs/ALGORITHMS.md](docs/ALGORITHMS.md) gives every algorithm's sizes.
 
-| Construction | Specification | Algorithms | PQ backend |
-|---|---|---|---|
-| [X-Wing](docs/constructions/kem/xwing.md) | draft-connolly-cfrg-xwing-kem-11 | X-Wing | OpenSSL, liboqs |
-| [LAMPS composite ML-KEM](docs/constructions/kem/lamps_composite_kem.md) | draft-ietf-lamps-pq-composite-kem-24 | MLKEM768-X25519-SHA3-256, MLKEM768-ECDH-P256-SHA3-256, MLKEM768-ECDH-P384-SHA3-256, MLKEM1024-ECDH-P384-SHA3-256, MLKEM1024-X448-SHA3-256 | OpenSSL, liboqs |
-| [ML-KEM groups for TLS 1.3](docs/constructions/kem/rfc10024.md) | RFC 10024 | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024 | OpenSSL, liboqs |
-| [ML-KEM with X448 for TLS 1.3](docs/constructions/kem/tls_mlkem_x448_04.md) | draft-preussmattsson-tls-mlkem1024-x448-04 | MLKEM768X448, MLKEM1024X448 | OpenSSL, liboqs |
-| [HQC groups for TLS 1.3](docs/constructions/kem/tls_hqckem_03.md) | draft-preussmattsson-tls-hqckem-03 | HQCKEM192X25519, HQCKEM256X448, HQCKEM192MLKEM768, HQCKEM256MLKEM1024, HQCKEM192MLKEM768X25519, HQCKEM256MLKEM1024X448 | liboqs |
-| [Generic CFRG hybrid KEMs](docs/constructions/kem/cfrg_hybrid_kems_12.md) | draft-irtf-cfrg-hybrid-kems-12 | {MLKEM768, HQC3}-{X25519, P256}-{UG, CG}, {MLKEM1024, HQC5}-{X448, P384}-{UG, CG} (16) | OpenSSL, liboqs for the ML-KEM ones; liboqs for the HQC ones |
-| [Concatenation KEMs](docs/constructions/kem/rfc9954.md) | RFC 9954 | NTRU-HPS or FrodoKEM-AES with an EC group, ML-KEM, or both (16, listed below) | liboqs |
-| [oqs-provider hybrids](docs/constructions/kem/oqsprovider.md) | oqs-provider 0.13.0-dev (9850e3e) | x25519_mlkem512, p384_mlkem768, x448_mlkem768 | OpenSSL, liboqs |
-| | | p256_hqc1, x25519_hqc1, p384_hqc3, x448_hqc3, p384_frodo976aes, x448_frodo976aes | liboqs |
+### X-Wing
 
-The RFC 9954 algorithms:
+ML-KEM-768 and X25519 with X-Wing's SHA3-256 combiner.
 
-| Category | With an EC group | With ML-KEM | With an EC group and ML-KEM |
-|---|---|---|---|
-| 3 | X25519NTRUHPS2048677, SecP256r1NTRUHPS2048677, X25519FrodoKEM976AES, SecP256r1FrodoKEM976AES | MLKEM768NTRUHPS2048677, MLKEM768FrodoKEM976AES | SecP256r1MLKEM768NTRUHPS2048677, SecP256r1MLKEM768FrodoKEM976AES |
-| 5 | X448NTRUHPS4096821, SecP384r1NTRUHPS4096821, X448FrodoKEM1344AES, SecP384r1FrodoKEM1344AES | MLKEM1024NTRUHPS4096821, MLKEM1024FrodoKEM1344AES | SecP384r1MLKEM1024NTRUHPS4096821, SecP384r1MLKEM1024FrodoKEM1344AES |
+- **Specification:** draft-connolly-cfrg-xwing-kem-11.
+- **Details:** [xwing.md](docs/constructions/kem/xwing.md).
+- **Configurations:** none.
 
-**Configurations.**
+| Algorithm | Components, in wire order | PQ backend |
+|---|---|---|
+| `X-Wing` | ML-KEM-768 + X25519 | OpenSSL, liboqs |
 
-- **Key combiners.** The algorithms of RFC 10024, the two TLS drafts, RFC 9954 and oqs-provider
-  return the raw concatenation of their components' secrets, as TLS 1.3 expects.
-  `PQH_KEM_new_with_combiner()` gives the same algorithm with one of six
-  [key combiners](docs/constructions/kem/key_combiners.md) applied to the secrets and the
-  ciphertext, and an optional domain separator:
-  - SP 800-56C: `SHA3-256-CT`, `HKDF-SHA256-CT`, `KMAC256-CT`;
-  - PRF-then-XOR: `KMAC256-PRF-XOR-CT`, `HMAC-SHA256-PRF-XOR-CT`, `HMAC-SHA256-PRF-XOR-CT-OTHERS`.
+### LAMPS composite ML-KEM
 
-  X-Wing, LAMPS and the CFRG KEMs have their own combiner and take none.
-- **CFRG: UG or CG.** `-UG` uses the draft's universal combiner, `-CG` its C2PRI combiner.
-- **CFRG: key format.** The ML-KEM algorithms store a 64-byte seed as the secret key. The HQC
-  ones store the expanded keys, since HQC has no seed key generation.
-- **oqs-provider: wire order.** x25519_mlkem512 and x448_mlkem768 put the PQ part first, as
-  oqs-provider does; the others put the classical part first.
+ML-KEM with an X25519, X448 or ECDH key, and the draft's SHA3-256 combiner.
+
+- **Specification:** draft-ietf-lamps-pq-composite-kem-24.
+- **Details:** [lamps_composite_kem.md](docs/constructions/kem/lamps_composite_kem.md).
+- **Configurations:** none.
+
+| Algorithm | Components, in wire order | PQ backend |
+|---|---|---|
+| `MLKEM768-ECDH-P256-SHA3-256` | ML-KEM-768 + ECDH-P256 | OpenSSL, liboqs |
+| `MLKEM1024-ECDH-P384-SHA3-256` | ML-KEM-1024 + ECDH-P384 | OpenSSL, liboqs |
+| `MLKEM768-X25519-SHA3-256` | ML-KEM-768 + X25519 | OpenSSL, liboqs |
+| `MLKEM768-ECDH-P384-SHA3-256` | ML-KEM-768 + ECDH-P384 | OpenSSL, liboqs |
+| `MLKEM1024-X448-SHA3-256` | ML-KEM-1024 + X448 | OpenSSL, liboqs |
+
+### ML-KEM groups for TLS 1.3
+
+ML-KEM with X25519 or ECDH; the shared secret is the concatenation of the components' secrets.
+
+- **Specification:** RFC 10024.
+- **Details:** [rfc10024.md](docs/constructions/kem/rfc10024.md).
+- **Configurations:** shared secret: the raw secret, or one of the six key combiners (see below).
+
+| Algorithm | Components, in wire order | PQ backend |
+|---|---|---|
+| `X25519MLKEM768` | ML-KEM-768 + X25519 | OpenSSL, liboqs |
+| `SecP256r1MLKEM768` | ECDH-P256 + ML-KEM-768 | OpenSSL, liboqs |
+| `SecP384r1MLKEM1024` | ECDH-P384 + ML-KEM-1024 | OpenSSL, liboqs |
+
+### ML-KEM with X448 for TLS 1.3
+
+ML-KEM with X448; the shared secret is the concatenation of the components' secrets.
+
+- **Specification:** draft-preussmattsson-tls-mlkem1024-x448-04.
+- **Details:** [tls_mlkem_x448_04.md](docs/constructions/kem/tls_mlkem_x448_04.md).
+- **Configurations:** shared secret: the raw secret, or one of the six key combiners (see below).
+
+| Algorithm | Components, in wire order | PQ backend |
+|---|---|---|
+| `MLKEM1024X448` | ML-KEM-1024 + X448 | OpenSSL, liboqs |
+| `MLKEM768X448` | ML-KEM-768 + X448 | OpenSSL, liboqs |
+
+### HQC groups for TLS 1.3
+
+HQC with X25519 or X448, with ML-KEM, or with both; the shared secret is the concatenation of the
+components' secrets.
+
+- **Specification:** draft-preussmattsson-tls-hqckem-03.
+- **Details:** [tls_hqckem_03.md](docs/constructions/kem/tls_hqckem_03.md).
+- **Configurations:** shared secret: the raw secret, or one of the six key combiners (see below).
+
+| Algorithm | Components, in wire order | PQ backend |
+|---|---|---|
+| `HQCKEM192X25519` | HQC-3 + X25519 | liboqs |
+| `HQCKEM256X448` | HQC-5 + X448 | liboqs |
+| `HQCKEM192MLKEM768` | HQC-3 + ML-KEM-768 | liboqs |
+| `HQCKEM256MLKEM1024` | HQC-5 + ML-KEM-1024 | liboqs |
+| `HQCKEM192MLKEM768X25519` | HQC-3 + ML-KEM-768 + X25519 | liboqs |
+| `HQCKEM256MLKEM1024X448` | HQC-5 + ML-KEM-1024 + X448 | liboqs |
+
+### Generic CFRG hybrid KEMs
+
+ML-KEM or HQC with X25519, X448, P-256 or P-384, under the draft's generic frameworks.
+
+- **Specification:** draft-irtf-cfrg-hybrid-kems-12.
+- **Details:** [cfrg_hybrid_kems_12.md](docs/constructions/kem/cfrg_hybrid_kems_12.md).
+- **Configurations:** combiner: `-UG` for the draft's universal combiner, `-CG` for its C2PRI
+  combiner. Secret key: the 64-byte seed for the ML-KEM algorithms, the expanded component keys for
+  the HQC ones (HQC has no seed key generation).
+
+| Algorithm | Components, in wire order | PQ backend |
+|---|---|---|
+| `MLKEM768-X25519-UG` | ML-KEM-768 + X25519 | OpenSSL, liboqs |
+| `MLKEM768-P256-UG` | ML-KEM-768 + ECDH-P256 | OpenSSL, liboqs |
+| `HQC3-X25519-UG` | HQC-3 + X25519 | liboqs |
+| `HQC3-P256-UG` | HQC-3 + ECDH-P256 | liboqs |
+| `MLKEM1024-X448-UG` | ML-KEM-1024 + X448 | OpenSSL, liboqs |
+| `MLKEM1024-P384-UG` | ML-KEM-1024 + ECDH-P384 | OpenSSL, liboqs |
+| `HQC5-X448-UG` | HQC-5 + X448 | liboqs |
+| `HQC5-P384-UG` | HQC-5 + ECDH-P384 | liboqs |
+| `MLKEM768-X25519-CG` | ML-KEM-768 + X25519 | OpenSSL, liboqs |
+| `MLKEM768-P256-CG` | ML-KEM-768 + ECDH-P256 | OpenSSL, liboqs |
+| `HQC3-X25519-CG` | HQC-3 + X25519 | liboqs |
+| `HQC3-P256-CG` | HQC-3 + ECDH-P256 | liboqs |
+| `MLKEM1024-X448-CG` | ML-KEM-1024 + X448 | OpenSSL, liboqs |
+| `MLKEM1024-P384-CG` | ML-KEM-1024 + ECDH-P384 | OpenSSL, liboqs |
+| `HQC5-X448-CG` | HQC-5 + X448 | liboqs |
+| `HQC5-P384-CG` | HQC-5 + ECDH-P384 | liboqs |
+
+### Concatenation KEMs
+
+NTRU-HPS or FrodoKEM-AES with an EC group, with ML-KEM, or with both; the shared secret is the
+concatenation of the components' secrets.
+
+- **Specification:** RFC 9954.
+- **Details:** [rfc9954.md](docs/constructions/kem/rfc9954.md).
+- **Configurations:** shared secret: the raw secret, or one of the six key combiners (see below).
+
+| Algorithm | Components, in wire order | PQ backend |
+|---|---|---|
+| `X25519NTRUHPS2048677` | X25519 + NTRU-HPS-2048-677 | liboqs |
+| `SecP256r1NTRUHPS2048677` | ECDH-P256 + NTRU-HPS-2048-677 | liboqs |
+| `X25519FrodoKEM976AES` | X25519 + FrodoKEM-976-AES | liboqs |
+| `SecP256r1FrodoKEM976AES` | ECDH-P256 + FrodoKEM-976-AES | liboqs |
+| `X448NTRUHPS4096821` | X448 + NTRU-HPS-4096-821 | liboqs |
+| `SecP384r1NTRUHPS4096821` | ECDH-P384 + NTRU-HPS-4096-821 | liboqs |
+| `X448FrodoKEM1344AES` | X448 + FrodoKEM-1344-AES | liboqs |
+| `SecP384r1FrodoKEM1344AES` | ECDH-P384 + FrodoKEM-1344-AES | liboqs |
+| `MLKEM768NTRUHPS2048677` | ML-KEM-768 + NTRU-HPS-2048-677 | liboqs |
+| `MLKEM768FrodoKEM976AES` | ML-KEM-768 + FrodoKEM-976-AES | liboqs |
+| `MLKEM1024NTRUHPS4096821` | ML-KEM-1024 + NTRU-HPS-4096-821 | liboqs |
+| `MLKEM1024FrodoKEM1344AES` | ML-KEM-1024 + FrodoKEM-1344-AES | liboqs |
+| `SecP256r1MLKEM768NTRUHPS2048677` | ECDH-P256 + ML-KEM-768 + NTRU-HPS-2048-677 | liboqs |
+| `SecP256r1MLKEM768FrodoKEM976AES` | ECDH-P256 + ML-KEM-768 + FrodoKEM-976-AES | liboqs |
+| `SecP384r1MLKEM1024NTRUHPS4096821` | ECDH-P384 + ML-KEM-1024 + NTRU-HPS-4096-821 | liboqs |
+| `SecP384r1MLKEM1024FrodoKEM1344AES` | ECDH-P384 + ML-KEM-1024 + FrodoKEM-1344-AES | liboqs |
+
+### oqs-provider hybrid KEMs
+
+The hybrid KEMs of oqs-provider, in its default encodings: the public and secret keys start with the
+4-byte length of the classical part.
+
+- **Specification:** oqs-provider 0.13.0-dev (commit 9850e3e).
+- **Details:** [oqsprovider.md](docs/constructions/kem/oqsprovider.md).
+- **Configurations:** shared secret: the raw secret, or one of the six key combiners (see below).
+  Wire order: PQ first for x25519_mlkem512 and x448_mlkem768, as oqs-provider does, classical first
+  for the others.
+
+| Algorithm | Components, in wire order | PQ backend |
+|---|---|---|
+| `x25519_mlkem512` | ML-KEM-512 + X25519 | OpenSSL, liboqs |
+| `p384_mlkem768` | ECDH-P384 + ML-KEM-768 | OpenSSL, liboqs |
+| `x448_mlkem768` | ML-KEM-768 + X448 | OpenSSL, liboqs |
+| `p256_hqc1` | ECDH-P256 + HQC-1 | liboqs |
+| `x25519_hqc1` | X25519 + HQC-1 | liboqs |
+| `p384_hqc3` | ECDH-P384 + HQC-3 | liboqs |
+| `x448_hqc3` | X448 + HQC-3 | liboqs |
+| `p384_frodo976aes` | ECDH-P384 + FrodoKEM-976-AES | liboqs |
+| `x448_frodo976aes` | X448 + FrodoKEM-976-AES | liboqs |
+
+### Key combiners
+
+The algorithms of RFC 10024, the two TLS drafts, RFC 9954 and oqs-provider return the
+concatenation of their components' secrets, as TLS 1.3 expects. `PQH_KEM_new_with_combiner()`
+gives the same algorithm with a key combiner applied to those secrets and the ciphertext, and an
+optional domain separator.
+
+- **Specification:** none: defined by pqhybrid, from the key derivation of NIST SP 800-227 and SP
+  800-56C, and the PRF-then-XOR combiners of Giacon, Heuer and Poettering (PKC 2018).
+- **Details:** [key_combiners.md](docs/constructions/kem/key_combiners.md).
+- **Configurations:** the domain separator; by default `pqhybrid:<algorithm>:<combiner>`.
+
+| Combiner | Family |
+|---|---|
+| `SHA3-256-CT` | SP 800-56C |
+| `HKDF-SHA256-CT` | SP 800-56C |
+| `KMAC256-CT` | SP 800-56C |
+| `KMAC256-PRF-XOR-CT` | PRF-then-XOR |
+| `HMAC-SHA256-PRF-XOR-CT` | PRF-then-XOR |
+| `HMAC-SHA256-PRF-XOR-CT-OTHERS` | improved PRF-then-XOR |
 
 ## Hybrid signatures
 
-| Construction | Specification | Algorithms | PQ backend |
-|---|---|---|---|
-| [Composite ML-DSA](docs/constructions/sig/rfc10073.md) | RFC 10073 | MLDSA44-Ed25519-SHA512, MLDSA44-ECDSA-P256-SHA256, MLDSA65-ECDSA-P256-SHA512, MLDSA65-ECDSA-P384-SHA512, MLDSA65-Ed25519-SHA512, MLDSA87-ECDSA-P384-SHA512 | OpenSSL |
-| [oqs-provider hybrids](docs/constructions/sig/oqsprovider.md) | oqs-provider 0.13.0-dev (9850e3e) | p384_mldsa65 | OpenSSL, liboqs |
-| | | p384_mayo3, p384_snova3k, p384_qruov3q31l10shake, p384_sqisignp50027 | liboqs |
-| [Parallel composites](docs/constructions/sig/composite_parallel_rfc9955.md) | pqhybrid v1 (RFC 9955 composition) | 48, listed below, ending in `-SHA512-PAR` | liboqs |
-| [Nested composites](docs/constructions/sig/composite_nested_rfc9955.md) | pqhybrid v1 (RFC 9955 composition) | ECDSA-P384-MLDSA65-SHA512-NEST, ECDSA-P384-MLDSA87-SHA512-NEST | OpenSSL, liboqs |
-| | | 48, listed below, ending in `-SHA512-NEST` | liboqs |
+Each construction below gives its specification, the configurations it allows, and its
+algorithms with their components and the PQ backends that build them.
+[docs/ALGORITHMS.md](docs/ALGORITHMS.md) gives every algorithm's sizes.
 
-The parallel and nested composites combine one round 3 signature with ML-DSA, with ECDSA P-384,
-or with both, at the same category. Each name is the components in order, then `-SHA512-PAR`
-or `-SHA512-NEST`, e.g. `ECDSA-P384-MLDSA65-MAYO-3-SHA512-NEST`:
+### Composite ML-DSA
 
-| Category | Combined with | Round 3 signature |
+ML-DSA with Ed25519 or ECDSA. The secret key holds the ML-DSA seed, so these algorithms need ML-DSA
+seed key generation, which only the OpenSSL backend offers.
+
+- **Specification:** RFC 10073.
+- **Details:** [rfc10073.md](docs/constructions/sig/rfc10073.md).
+- **Configurations:** context string: up to 255 bytes.
+
+| Algorithm | Components, in wire order | PQ backend |
 |---|---|---|
-| 3 | `MLDSA65-`, `ECDSA-P384-MLDSA65-`, `ECDSA-P384-` | MAYO-3, SNOVA_III_K, OV-III-pkc-skc, QRUOV-3q31L10-shake, SQIsign-p500-27, FAEST-EM-192S, mqom3_cat3_gf2_shorter_ct, SDitH3-L3-gf2-short |
-| 5 | `MLDSA87-`, `ECDSA-P384-MLDSA87-`, `ECDSA-P384-` | MAYO-5, SNOVA_V_K, OV-V-pkc-skc, QRUOV-5q31L10-shake, SQIsign-p664-17, FAEST-EM-256S, mqom3_cat5_gf2_shorter_ct, SDitH3-L5-gf2-short |
+| `MLDSA44-Ed25519-SHA512` | ML-DSA-44 + Ed25519 | OpenSSL |
+| `MLDSA44-ECDSA-P256-SHA256` | ML-DSA-44 + ECDSA-P256-SHA256 | OpenSSL |
+| `MLDSA65-ECDSA-P256-SHA512` | ML-DSA-65 + ECDSA-P256-SHA256 | OpenSSL |
+| `MLDSA65-ECDSA-P384-SHA512` | ML-DSA-65 + ECDSA-P384-SHA384 | OpenSSL |
+| `MLDSA65-Ed25519-SHA512` | ML-DSA-65 + Ed25519 | OpenSSL |
+| `MLDSA87-ECDSA-P384-SHA512` | ML-DSA-87 + ECDSA-P384-SHA384 | OpenSSL |
 
-**Configurations.**
+### oqs-provider hybrid signatures
 
-- **Context strings.** Every algorithm takes a context string of up to 255 bytes, except the
-  oqs-provider ones with a round 3 PQ scheme, which take none.
-- **Parallel or nested.** In a parallel composite every component signs the same message,
-  independently. In a nested one each component also signs the signatures of the components
-  before it, so no component signature can be replaced on its own.
+The hybrid signatures of oqs-provider with ECDSA P-384, in its default encodings: the public key,
+the secret key and the signature start with the 4-byte length of the classical part.
 
-[docs/ALGORITHMS.md](docs/ALGORITHMS.md) gives every algorithm's sizes and whether it is
-standard.
+- **Specification:** oqs-provider 0.13.0-dev (commit 9850e3e).
+- **Details:** [oqsprovider.md](docs/constructions/sig/oqsprovider.md).
+- **Configurations:** context string: up to 255 bytes with ML-DSA, none with the other schemes.
+
+| Algorithm | Components, in wire order | PQ backend |
+|---|---|---|
+| `p384_mldsa65` | ECDSA-P384-SHA384 + ML-DSA-65 | OpenSSL, liboqs |
+| `p384_mayo3` | ECDSA-P384-SHA384 + MAYO-3 | liboqs |
+| `p384_snova3k` | ECDSA-P384-SHA384 + SNOVA_III_K | liboqs |
+| `p384_qruov3q31l10shake` | ECDSA-P384-SHA384 + QRUOV-3q31L10-shake | liboqs |
+| `p384_sqisignp50027` | ECDSA-P384-SHA384 + SQIsign-p500-27 | liboqs |
+
+### Parallel composites
+
+A round 3 additional signature with ML-DSA, with ECDSA P-384, or with both. Every component signs
+the same message, independently.
+
+- **Specification:** none: defined by pqhybrid (version 1), the parallel combiner of RFC 9955's
+  hybrid signature spectrums.
+- **Details:** [composite_parallel_rfc9955.md](docs/constructions/sig/composite_parallel_rfc9955.md).
+- **Configurations:** context string: up to 255 bytes.
+
+| Algorithm | Components, in wire order | PQ backend |
+|---|---|---|
+| `MLDSA65-MAYO-3-SHA512-PAR` | ML-DSA-65 + MAYO-3 | liboqs |
+| `MLDSA65-SNOVA_III_K-SHA512-PAR` | ML-DSA-65 + SNOVA_III_K | liboqs |
+| `MLDSA65-OV-III-pkc-skc-SHA512-PAR` | ML-DSA-65 + OV-III-pkc-skc | liboqs |
+| `MLDSA65-QRUOV-3q31L10-shake-SHA512-PAR` | ML-DSA-65 + QRUOV-3q31L10-shake | liboqs |
+| `MLDSA65-SQIsign-p500-27-SHA512-PAR` | ML-DSA-65 + SQIsign-p500-27 | liboqs |
+| `MLDSA65-FAEST-EM-192S-SHA512-PAR` | ML-DSA-65 + FAEST-EM-192S | liboqs |
+| `MLDSA65-mqom3_cat3_gf2_shorter_ct-SHA512-PAR` | ML-DSA-65 + mqom3_cat3_gf2_shorter_ct | liboqs |
+| `MLDSA65-SDitH3-L3-gf2-short-SHA512-PAR` | ML-DSA-65 + SDitH3-L3-gf2-short | liboqs |
+| `MLDSA87-MAYO-5-SHA512-PAR` | ML-DSA-87 + MAYO-5 | liboqs |
+| `MLDSA87-SNOVA_V_K-SHA512-PAR` | ML-DSA-87 + SNOVA_V_K | liboqs |
+| `MLDSA87-OV-V-pkc-skc-SHA512-PAR` | ML-DSA-87 + OV-V-pkc-skc | liboqs |
+| `MLDSA87-QRUOV-5q31L10-shake-SHA512-PAR` | ML-DSA-87 + QRUOV-5q31L10-shake | liboqs |
+| `MLDSA87-SQIsign-p664-17-SHA512-PAR` | ML-DSA-87 + SQIsign-p664-17 | liboqs |
+| `MLDSA87-FAEST-EM-256S-SHA512-PAR` | ML-DSA-87 + FAEST-EM-256S | liboqs |
+| `MLDSA87-mqom3_cat5_gf2_shorter_ct-SHA512-PAR` | ML-DSA-87 + mqom3_cat5_gf2_shorter_ct | liboqs |
+| `MLDSA87-SDitH3-L5-gf2-short-SHA512-PAR` | ML-DSA-87 + SDitH3-L5-gf2-short | liboqs |
+| `ECDSA-P384-MLDSA65-MAYO-3-SHA512-PAR` | ECDSA-P384-SHA384 + ML-DSA-65 + MAYO-3 | liboqs |
+| `ECDSA-P384-MLDSA65-SNOVA_III_K-SHA512-PAR` | ECDSA-P384-SHA384 + ML-DSA-65 + SNOVA_III_K | liboqs |
+| `ECDSA-P384-MLDSA65-OV-III-pkc-skc-SHA512-PAR` | ECDSA-P384-SHA384 + ML-DSA-65 + OV-III-pkc-skc | liboqs |
+| `ECDSA-P384-MLDSA65-QRUOV-3q31L10-shake-SHA512-PAR` | ECDSA-P384-SHA384 + ML-DSA-65 + QRUOV-3q31L10-shake | liboqs |
+| `ECDSA-P384-MLDSA65-SQIsign-p500-27-SHA512-PAR` | ECDSA-P384-SHA384 + ML-DSA-65 + SQIsign-p500-27 | liboqs |
+| `ECDSA-P384-MLDSA65-FAEST-EM-192S-SHA512-PAR` | ECDSA-P384-SHA384 + ML-DSA-65 + FAEST-EM-192S | liboqs |
+| `ECDSA-P384-MLDSA65-mqom3_cat3_gf2_shorter_ct-SHA512-PAR` | ECDSA-P384-SHA384 + ML-DSA-65 + mqom3_cat3_gf2_shorter_ct | liboqs |
+| `ECDSA-P384-MLDSA65-SDitH3-L3-gf2-short-SHA512-PAR` | ECDSA-P384-SHA384 + ML-DSA-65 + SDitH3-L3-gf2-short | liboqs |
+| `ECDSA-P384-MLDSA87-MAYO-5-SHA512-PAR` | ECDSA-P384-SHA384 + ML-DSA-87 + MAYO-5 | liboqs |
+| `ECDSA-P384-MLDSA87-SNOVA_V_K-SHA512-PAR` | ECDSA-P384-SHA384 + ML-DSA-87 + SNOVA_V_K | liboqs |
+| `ECDSA-P384-MLDSA87-OV-V-pkc-skc-SHA512-PAR` | ECDSA-P384-SHA384 + ML-DSA-87 + OV-V-pkc-skc | liboqs |
+| `ECDSA-P384-MLDSA87-QRUOV-5q31L10-shake-SHA512-PAR` | ECDSA-P384-SHA384 + ML-DSA-87 + QRUOV-5q31L10-shake | liboqs |
+| `ECDSA-P384-MLDSA87-SQIsign-p664-17-SHA512-PAR` | ECDSA-P384-SHA384 + ML-DSA-87 + SQIsign-p664-17 | liboqs |
+| `ECDSA-P384-MLDSA87-FAEST-EM-256S-SHA512-PAR` | ECDSA-P384-SHA384 + ML-DSA-87 + FAEST-EM-256S | liboqs |
+| `ECDSA-P384-MLDSA87-mqom3_cat5_gf2_shorter_ct-SHA512-PAR` | ECDSA-P384-SHA384 + ML-DSA-87 + mqom3_cat5_gf2_shorter_ct | liboqs |
+| `ECDSA-P384-MLDSA87-SDitH3-L5-gf2-short-SHA512-PAR` | ECDSA-P384-SHA384 + ML-DSA-87 + SDitH3-L5-gf2-short | liboqs |
+| `ECDSA-P384-MAYO-3-SHA512-PAR` | ECDSA-P384-SHA384 + MAYO-3 | liboqs |
+| `ECDSA-P384-SNOVA_III_K-SHA512-PAR` | ECDSA-P384-SHA384 + SNOVA_III_K | liboqs |
+| `ECDSA-P384-OV-III-pkc-skc-SHA512-PAR` | ECDSA-P384-SHA384 + OV-III-pkc-skc | liboqs |
+| `ECDSA-P384-QRUOV-3q31L10-shake-SHA512-PAR` | ECDSA-P384-SHA384 + QRUOV-3q31L10-shake | liboqs |
+| `ECDSA-P384-SQIsign-p500-27-SHA512-PAR` | ECDSA-P384-SHA384 + SQIsign-p500-27 | liboqs |
+| `ECDSA-P384-FAEST-EM-192S-SHA512-PAR` | ECDSA-P384-SHA384 + FAEST-EM-192S | liboqs |
+| `ECDSA-P384-mqom3_cat3_gf2_shorter_ct-SHA512-PAR` | ECDSA-P384-SHA384 + mqom3_cat3_gf2_shorter_ct | liboqs |
+| `ECDSA-P384-SDitH3-L3-gf2-short-SHA512-PAR` | ECDSA-P384-SHA384 + SDitH3-L3-gf2-short | liboqs |
+| `ECDSA-P384-MAYO-5-SHA512-PAR` | ECDSA-P384-SHA384 + MAYO-5 | liboqs |
+| `ECDSA-P384-SNOVA_V_K-SHA512-PAR` | ECDSA-P384-SHA384 + SNOVA_V_K | liboqs |
+| `ECDSA-P384-OV-V-pkc-skc-SHA512-PAR` | ECDSA-P384-SHA384 + OV-V-pkc-skc | liboqs |
+| `ECDSA-P384-QRUOV-5q31L10-shake-SHA512-PAR` | ECDSA-P384-SHA384 + QRUOV-5q31L10-shake | liboqs |
+| `ECDSA-P384-SQIsign-p664-17-SHA512-PAR` | ECDSA-P384-SHA384 + SQIsign-p664-17 | liboqs |
+| `ECDSA-P384-FAEST-EM-256S-SHA512-PAR` | ECDSA-P384-SHA384 + FAEST-EM-256S | liboqs |
+| `ECDSA-P384-mqom3_cat5_gf2_shorter_ct-SHA512-PAR` | ECDSA-P384-SHA384 + mqom3_cat5_gf2_shorter_ct | liboqs |
+| `ECDSA-P384-SDitH3-L5-gf2-short-SHA512-PAR` | ECDSA-P384-SHA384 + SDitH3-L5-gf2-short | liboqs |
+
+### Nested composites
+
+ML-DSA with ECDSA P-384, or a round 3 additional signature with ML-DSA, with ECDSA P-384, or with
+both. Each component also signs the signatures of the components before it, so no component
+signature can be replaced on its own.
+
+- **Specification:** none: defined by pqhybrid (version 1), the strong-nesting combiner of RFC
+  9955's hybrid signature spectrums.
+- **Details:** [composite_nested_rfc9955.md](docs/constructions/sig/composite_nested_rfc9955.md).
+- **Configurations:** context string: up to 255 bytes.
+
+| Algorithm | Components, in wire order | PQ backend |
+|---|---|---|
+| `ECDSA-P384-MLDSA65-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-65 | OpenSSL, liboqs |
+| `ECDSA-P384-MLDSA87-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-87 | OpenSSL, liboqs |
+| `MLDSA65-MAYO-3-SHA512-NEST` | ML-DSA-65 + MAYO-3 | liboqs |
+| `MLDSA65-SNOVA_III_K-SHA512-NEST` | ML-DSA-65 + SNOVA_III_K | liboqs |
+| `MLDSA65-OV-III-pkc-skc-SHA512-NEST` | ML-DSA-65 + OV-III-pkc-skc | liboqs |
+| `MLDSA65-QRUOV-3q31L10-shake-SHA512-NEST` | ML-DSA-65 + QRUOV-3q31L10-shake | liboqs |
+| `MLDSA65-SQIsign-p500-27-SHA512-NEST` | ML-DSA-65 + SQIsign-p500-27 | liboqs |
+| `MLDSA65-FAEST-EM-192S-SHA512-NEST` | ML-DSA-65 + FAEST-EM-192S | liboqs |
+| `MLDSA65-mqom3_cat3_gf2_shorter_ct-SHA512-NEST` | ML-DSA-65 + mqom3_cat3_gf2_shorter_ct | liboqs |
+| `MLDSA65-SDitH3-L3-gf2-short-SHA512-NEST` | ML-DSA-65 + SDitH3-L3-gf2-short | liboqs |
+| `MLDSA87-MAYO-5-SHA512-NEST` | ML-DSA-87 + MAYO-5 | liboqs |
+| `MLDSA87-SNOVA_V_K-SHA512-NEST` | ML-DSA-87 + SNOVA_V_K | liboqs |
+| `MLDSA87-OV-V-pkc-skc-SHA512-NEST` | ML-DSA-87 + OV-V-pkc-skc | liboqs |
+| `MLDSA87-QRUOV-5q31L10-shake-SHA512-NEST` | ML-DSA-87 + QRUOV-5q31L10-shake | liboqs |
+| `MLDSA87-SQIsign-p664-17-SHA512-NEST` | ML-DSA-87 + SQIsign-p664-17 | liboqs |
+| `MLDSA87-FAEST-EM-256S-SHA512-NEST` | ML-DSA-87 + FAEST-EM-256S | liboqs |
+| `MLDSA87-mqom3_cat5_gf2_shorter_ct-SHA512-NEST` | ML-DSA-87 + mqom3_cat5_gf2_shorter_ct | liboqs |
+| `MLDSA87-SDitH3-L5-gf2-short-SHA512-NEST` | ML-DSA-87 + SDitH3-L5-gf2-short | liboqs |
+| `ECDSA-P384-MLDSA65-MAYO-3-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-65 + MAYO-3 | liboqs |
+| `ECDSA-P384-MLDSA65-SNOVA_III_K-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-65 + SNOVA_III_K | liboqs |
+| `ECDSA-P384-MLDSA65-OV-III-pkc-skc-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-65 + OV-III-pkc-skc | liboqs |
+| `ECDSA-P384-MLDSA65-QRUOV-3q31L10-shake-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-65 + QRUOV-3q31L10-shake | liboqs |
+| `ECDSA-P384-MLDSA65-SQIsign-p500-27-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-65 + SQIsign-p500-27 | liboqs |
+| `ECDSA-P384-MLDSA65-FAEST-EM-192S-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-65 + FAEST-EM-192S | liboqs |
+| `ECDSA-P384-MLDSA65-mqom3_cat3_gf2_shorter_ct-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-65 + mqom3_cat3_gf2_shorter_ct | liboqs |
+| `ECDSA-P384-MLDSA65-SDitH3-L3-gf2-short-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-65 + SDitH3-L3-gf2-short | liboqs |
+| `ECDSA-P384-MLDSA87-MAYO-5-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-87 + MAYO-5 | liboqs |
+| `ECDSA-P384-MLDSA87-SNOVA_V_K-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-87 + SNOVA_V_K | liboqs |
+| `ECDSA-P384-MLDSA87-OV-V-pkc-skc-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-87 + OV-V-pkc-skc | liboqs |
+| `ECDSA-P384-MLDSA87-QRUOV-5q31L10-shake-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-87 + QRUOV-5q31L10-shake | liboqs |
+| `ECDSA-P384-MLDSA87-SQIsign-p664-17-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-87 + SQIsign-p664-17 | liboqs |
+| `ECDSA-P384-MLDSA87-FAEST-EM-256S-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-87 + FAEST-EM-256S | liboqs |
+| `ECDSA-P384-MLDSA87-mqom3_cat5_gf2_shorter_ct-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-87 + mqom3_cat5_gf2_shorter_ct | liboqs |
+| `ECDSA-P384-MLDSA87-SDitH3-L5-gf2-short-SHA512-NEST` | ECDSA-P384-SHA384 + ML-DSA-87 + SDitH3-L5-gf2-short | liboqs |
+| `ECDSA-P384-MAYO-3-SHA512-NEST` | ECDSA-P384-SHA384 + MAYO-3 | liboqs |
+| `ECDSA-P384-SNOVA_III_K-SHA512-NEST` | ECDSA-P384-SHA384 + SNOVA_III_K | liboqs |
+| `ECDSA-P384-OV-III-pkc-skc-SHA512-NEST` | ECDSA-P384-SHA384 + OV-III-pkc-skc | liboqs |
+| `ECDSA-P384-QRUOV-3q31L10-shake-SHA512-NEST` | ECDSA-P384-SHA384 + QRUOV-3q31L10-shake | liboqs |
+| `ECDSA-P384-SQIsign-p500-27-SHA512-NEST` | ECDSA-P384-SHA384 + SQIsign-p500-27 | liboqs |
+| `ECDSA-P384-FAEST-EM-192S-SHA512-NEST` | ECDSA-P384-SHA384 + FAEST-EM-192S | liboqs |
+| `ECDSA-P384-mqom3_cat3_gf2_shorter_ct-SHA512-NEST` | ECDSA-P384-SHA384 + mqom3_cat3_gf2_shorter_ct | liboqs |
+| `ECDSA-P384-SDitH3-L3-gf2-short-SHA512-NEST` | ECDSA-P384-SHA384 + SDitH3-L3-gf2-short | liboqs |
+| `ECDSA-P384-MAYO-5-SHA512-NEST` | ECDSA-P384-SHA384 + MAYO-5 | liboqs |
+| `ECDSA-P384-SNOVA_V_K-SHA512-NEST` | ECDSA-P384-SHA384 + SNOVA_V_K | liboqs |
+| `ECDSA-P384-OV-V-pkc-skc-SHA512-NEST` | ECDSA-P384-SHA384 + OV-V-pkc-skc | liboqs |
+| `ECDSA-P384-QRUOV-5q31L10-shake-SHA512-NEST` | ECDSA-P384-SHA384 + QRUOV-5q31L10-shake | liboqs |
+| `ECDSA-P384-SQIsign-p664-17-SHA512-NEST` | ECDSA-P384-SHA384 + SQIsign-p664-17 | liboqs |
+| `ECDSA-P384-FAEST-EM-256S-SHA512-NEST` | ECDSA-P384-SHA384 + FAEST-EM-256S | liboqs |
+| `ECDSA-P384-mqom3_cat5_gf2_shorter_ct-SHA512-NEST` | ECDSA-P384-SHA384 + mqom3_cat5_gf2_shorter_ct | liboqs |
+| `ECDSA-P384-SDitH3-L5-gf2-short-SHA512-NEST` | ECDSA-P384-SHA384 + SDitH3-L5-gf2-short | liboqs |
 
 ## Documentation
 
