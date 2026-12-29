@@ -159,7 +159,8 @@ ML-KEM with X25519 or ECDH; the shared secret is the concatenation of the compon
 
 - **Specification:** RFC 10024.
 - **Details:** [rfc10024.md](docs/constructions/kem/rfc10024.md).
-- **Configurations:** shared secret: the raw secret, or one of the six key combiners (see below).
+- **Configurations:** shared secret: the raw secret, or one of the six
+  [key combiners](#key-combiners).
 
 | Algorithm | Components, in wire order | PQ backend |
 |---|---|---|
@@ -173,7 +174,8 @@ ML-KEM with X448; the shared secret is the concatenation of the components' secr
 
 - **Specification:** draft-preussmattsson-tls-mlkem1024-x448-04.
 - **Details:** [tls_mlkem_x448_04.md](docs/constructions/kem/tls_mlkem_x448_04.md).
-- **Configurations:** shared secret: the raw secret, or one of the six key combiners (see below).
+- **Configurations:** shared secret: the raw secret, or one of the six
+  [key combiners](#key-combiners).
 
 | Algorithm | Components, in wire order | PQ backend |
 |---|---|---|
@@ -187,7 +189,8 @@ components' secrets.
 
 - **Specification:** draft-preussmattsson-tls-hqckem-03.
 - **Details:** [tls_hqckem_03.md](docs/constructions/kem/tls_hqckem_03.md).
-- **Configurations:** shared secret: the raw secret, or one of the six key combiners (see below).
+- **Configurations:** shared secret: the raw secret, or one of the six
+  [key combiners](#key-combiners).
 
 | Algorithm | Components, in wire order | PQ backend |
 |---|---|---|
@@ -234,7 +237,8 @@ concatenation of the components' secrets.
 
 - **Specification:** RFC 9954.
 - **Details:** [rfc9954.md](docs/constructions/kem/rfc9954.md).
-- **Configurations:** shared secret: the raw secret, or one of the six key combiners (see below).
+- **Configurations:** shared secret: the raw secret, or one of the six
+  [key combiners](#key-combiners).
 
 | Algorithm | Components, in wire order | PQ backend |
 |---|---|---|
@@ -262,9 +266,9 @@ The hybrid KEMs of oqs-provider, in its default encodings: the public and secret
 
 - **Specification:** oqs-provider 0.13.0-dev (commit 9850e3e).
 - **Details:** [oqsprovider.md](docs/constructions/kem/oqsprovider.md).
-- **Configurations:** shared secret: the raw secret, or one of the six key combiners (see below).
-  Wire order: PQ first for x25519_mlkem512 and x448_mlkem768, as oqs-provider does, classical first
-  for the others.
+- **Configurations:** shared secret: the raw secret, or one of the six
+  [key combiners](#key-combiners). Wire order: PQ first for x25519_mlkem512 and x448_mlkem768, as
+  oqs-provider does, classical first for the others.
 
 | Algorithm | Components, in wire order | PQ backend |
 |---|---|---|
@@ -278,26 +282,61 @@ The hybrid KEMs of oqs-provider, in its default encodings: the public and secret
 | `p384_frodo976aes` | ECDH-P384 + FrodoKEM-976-AES | liboqs |
 | `x448_frodo976aes` | X448 + FrodoKEM-976-AES | liboqs |
 
-### Key combiners
+## Key combiners
 
-The algorithms of RFC 10024, the two TLS drafts, RFC 9954 and oqs-provider return the
-concatenation of their components' secrets, as TLS 1.3 expects. `PQH_KEM_new_with_combiner()`
-gives the same algorithm with a key combiner applied to those secrets and the ciphertext, and an
-optional domain separator.
+The KEMs of RFC 10024, the two TLS drafts, RFC 9954 and oqs-provider return the concatenation of
+their components' secrets, as TLS 1.3 expects. `PQH_KEM_new_with_combiner()` gives the same
+algorithm with one of the combiners below applied, which outputs a 32-byte key instead. X-Wing,
+LAMPS and the CFRG KEMs have their own combiner and take none.
 
-- **Specification:** none: defined by pqhybrid, from the key derivation of NIST SP 800-227 and SP
-  800-56C, and the PRF-then-XOR combiners of Giacon, Heuer and Poettering (PKC 2018).
-- **Details:** [key_combiners.md](docs/constructions/kem/key_combiners.md).
-- **Configurations:** the domain separator; by default `pqhybrid:<algorithm>:<combiner>`.
+Each combiner below gives its family, what it computes, and its security: the assumption under
+which the combined KEM is IND-CCA as soon as one of its components is (GHP18: Giacon, Heuer and
+Poettering, "KEM Combiners", PKC 2018). In the formulas:
 
-| Combiner | Family |
-|---|---|
-| `SHA3-256-CT` | SP 800-56C |
-| `HKDF-SHA256-CT` | SP 800-56C |
-| `KMAC256-CT` | SP 800-56C |
-| `KMAC256-PRF-XOR-CT` | PRF-then-XOR |
-| `HMAC-SHA256-PRF-XOR-CT` | PRF-then-XOR |
-| `HMAC-SHA256-PRF-XOR-CT-OTHERS` | improved PRF-then-XOR |
+- K = K₁ ‖ … ‖ Kₙ is the concatenation of the components' secrets, and Kᵢ is component i's;
+- c is the algorithm's ciphertext;
+- domain_sep is the domain separator: by default `pqhybrid:<algorithm>:<combiner>`, or the one
+  given to `PQH_KEM_new_with_combiner()`, which may be empty.
+
+The combiners are defined by pqhybrid, from the key derivation of NIST SP 800-227 and SP 800-56C
+and the PRF-then-XOR combiners of GHP18; see
+[key_combiners.md](docs/constructions/kem/key_combiners.md).
+
+### SHA3-256-CT
+
+- **Family:** SP 800-56C, one-step.
+- **Computes:** `SHA3-256(K ‖ c ‖ domain_sep)`.
+- **Security:** IND-CCA in the random oracle model.
+
+### HKDF-SHA256-CT
+
+- **Family:** SP 800-56C, two-step.
+- **Computes:** `HKDF-Expand(HKDF-Extract(salt = empty, K), info = c ‖ domain_sep, 32)`.
+- **Security:** IND-CCA with HMAC as a random oracle.
+
+### KMAC256-CT
+
+- **Family:** SP 800-56C, one-step.
+- **Computes:** `KMAC256(key = K, data = c, L = 256, S = domain_sep)`.
+- **Security:** IND-CCA with KMAC as a random oracle.
+
+### KMAC256-PRF-XOR-CT
+
+- **Family:** PRF-then-XOR.
+- **Computes:** `⊕ᵢ KMAC256(key = Kᵢ, data = c, L = 256, S = domain_sep)`.
+- **Security:** IND-CCA if KMAC256 is a PRF.
+
+### HMAC-SHA256-PRF-XOR-CT
+
+- **Family:** PRF-then-XOR.
+- **Computes:** `⊕ᵢ HMAC-SHA256(Kᵢ, c ‖ domain_sep)`.
+- **Security:** IND-CCA if HMAC-SHA256 is a PRF.
+
+### HMAC-SHA256-PRF-XOR-CT-OTHERS
+
+- **Family:** improved PRF-then-XOR: the i-th PRF takes the other components' ciphertexts, not cᵢ.
+- **Computes:** `⊕ᵢ HMAC-SHA256(Kᵢ, c₁ ‖ … ‖ cᵢ₋₁ ‖ cᵢ₊₁ ‖ … ‖ cₙ ‖ domain_sep)`.
+- **Security:** IND-CCA if HMAC-SHA256 is a PRF.
 
 ## Hybrid signatures
 
