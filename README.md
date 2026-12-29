@@ -290,8 +290,9 @@ algorithm with one of the combiners below applied, which outputs a 32-byte key i
 LAMPS and the CFRG KEMs have their own combiner and take none.
 
 Each combiner below gives its family, what it computes, and its security: the assumption under
-which the combined KEM is IND-CCA as soon as one of its components is (GHP18: Giacon, Heuer and
-Poettering, "KEM Combiners", PKC 2018). In the formulas:
+which the combined KEM is IND-CCA as soon as one of its components is, with the result of GHP18
+that shows it (F. Giacon, F. Heuer and B. Poettering, "KEM Combiners", PKC 2018,
+[eprint 2018/024](https://eprint.iacr.org/2018/024)). In the formulas:
 
 - K = K₁ ‖ … ‖ Kₙ is the concatenation of the components' secrets, and Kᵢ is component i's;
 - c is the algorithm's ciphertext;
@@ -299,44 +300,45 @@ Poettering, "KEM Combiners", PKC 2018). In the formulas:
   given to `PQH_KEM_new_with_combiner()`, which may be empty.
 
 The combiners are defined by pqhybrid, from the key derivation of NIST SP 800-227 and SP 800-56C
-and the PRF-then-XOR combiners of GHP18; see
+and the PRF-then-XOR core functions of GHP18; see
 [key_combiners.md](docs/constructions/kem/key_combiners.md).
 
 ### SHA3-256-CT
 
 - **Family:** SP 800-56C, one-step.
 - **Computes:** `SHA3-256(K ‖ c ‖ domain_sep)`.
-- **Security:** IND-CCA in the random oracle model.
+- **Security:** IND-CCA with SHA3-256 as a random oracle (GHP18, Lemma 6 and Theorem 1).
 
 ### HKDF-SHA256-CT
 
 - **Family:** SP 800-56C, two-step.
 - **Computes:** `HKDF-Expand(HKDF-Extract(salt = empty, K), info = c ‖ domain_sep, 32)`.
-- **Security:** IND-CCA with HMAC as a random oracle.
+- **Security:** IND-CCA with HMAC as a random oracle (GHP18, Lemma 6 and Theorem 1).
 
 ### KMAC256-CT
 
 - **Family:** SP 800-56C, one-step.
 - **Computes:** `KMAC256(key = K, data = c, L = 256, S = domain_sep)`.
-- **Security:** IND-CCA with KMAC as a random oracle.
+- **Security:** IND-CCA with KMAC as a random oracle (GHP18, Lemma 6 and Theorem 1).
 
 ### KMAC256-PRF-XOR-CT
 
-- **Family:** PRF-then-XOR.
+- **Family:** PRF-then-XOR (GHP18, section 5).
 - **Computes:** `⊕ᵢ KMAC256(key = Kᵢ, data = c, L = 256, S = domain_sep)`.
-- **Security:** IND-CCA if KMAC256 is a PRF.
+- **Security:** IND-CCA if KMAC256 is a PRF (GHP18, Lemma 8 and Theorem 1).
 
 ### HMAC-SHA256-PRF-XOR-CT
 
-- **Family:** PRF-then-XOR.
+- **Family:** PRF-then-XOR (GHP18, section 5).
 - **Computes:** `⊕ᵢ HMAC-SHA256(Kᵢ, c ‖ domain_sep)`.
-- **Security:** IND-CCA if HMAC-SHA256 is a PRF.
+- **Security:** IND-CCA if HMAC-SHA256 is a PRF (GHP18, Lemma 8 and Theorem 1).
 
 ### HMAC-SHA256-PRF-XOR-CT-OTHERS
 
-- **Family:** improved PRF-then-XOR: the i-th PRF takes the other components' ciphertexts, not cᵢ.
+- **Family:** improved PRF-then-XOR (GHP18, section 5): the i-th PRF takes the other components'
+  ciphertexts, not cᵢ.
 - **Computes:** `⊕ᵢ HMAC-SHA256(Kᵢ, c₁ ‖ … ‖ cᵢ₋₁ ‖ cᵢ₊₁ ‖ … ‖ cₙ ‖ domain_sep)`.
-- **Security:** IND-CCA if HMAC-SHA256 is a PRF.
+- **Security:** IND-CCA if HMAC-SHA256 is a PRF, with a factor 2 in the bound (GHP18, Theorem 3).
 
 ## Hybrid signatures
 
